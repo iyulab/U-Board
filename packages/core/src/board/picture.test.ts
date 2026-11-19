@@ -256,6 +256,16 @@ describe('the picture model of a v2 board', () => {
     expect(nodeOf(doc, 'bar').widget.props).toMatchObject({ mapping: { x: 'hour', y: 'count' } });
   });
 
+  it("draws a chart's category axis in the words its x field's `names` give — as a table's column shows them — and reads the source's word where none is named", () => {
+    const own = board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', y: 'count' } }, { kind: 'grid', items: ['bar'] });
+    own.data!.hourly = { ...own.data!.hourly, fields: { hour: { names: { '09:00': 'Nine', '*': '?' } } } } as never;
+    const bar = nodeOf(view(own), 'bar').widget;
+    expect(bar.props).toMatchObject({ mapping: { x: 'hour$name', y: 'count' } });
+    expect((drawn(bar).data as Array<Record<string, unknown>>).map(r => r['hour$name'])).toEqual(['Nine', '?']);
+    // No names: the mapping is the field itself, as before.
+    expect(nodeOf(view(board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', y: 'count' } }, { kind: 'grid', items: ['bar'] })), 'bar').widget.props).toMatchObject({ mapping: { x: 'hour', y: 'count' } });
+  });
+
   it('draws stats, a stat list, a gauge and a chart in a grid, each in the order and span the layout gives', () => {
     const doc = view(board(
       {

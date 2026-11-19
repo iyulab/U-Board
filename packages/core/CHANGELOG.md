@@ -6,18 +6,16 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- A field whose value is a list of codes (`["erp", "wms"]`) is now named code by code through the field's `names` and read as one text joined by ` · ` (`ERP · WMS`); before, the whole list went through the map as if it were one value, so a row showed the `"*"` name for every list, or the codes unnamed and run together with nothing between them (`erpwms`).
-
 ### Changed
 
 - On a screen that cannot hover the zoom buttons are no longer drawn on their own: two fingers pinch the board, which `@canvas-kit/viewer` 0.12 does and the library now takes at `^0.12.0`. The `zoomButtons` option of `ViewerPage` and `canvasButtons` of `GridBoard` still draw them on any screen.
 
 ### Fixed
 
+- A field whose value is a list of codes (`["erp", "wms"]`) is now named code by code through the field's `names` and read as one text joined by ` · ` (`ERP · WMS`); before, the whole list went through the map as if it were one value, so a row showed the `"*"` name for every list, or the codes unnamed and run together with nothing between them (`erpwms`).
 - A template element no longer replaces its drawn parts when a redraw comes out the same. On a board that re-reads its data on an interval (`pollIntervalMs`), the refresh used to rebuild every part, so a press that began on a part ended on one that was no longer in the page and the browser fired no `click`; the part under a pointer — and the focus a keyboard user holds on a listened region — now stays put.
 - A `click` trigger is no longer held to «once a second». Choosing one part after another within a second used to drop the later presses without a word, though every one reached the viewer; the limit stays on state changes (`enter`, `leave`) and element events, where a flapping value or a looping element is the risk it guards against.
+- A chart's category axis follows the `names` of its `x` field, as a table, a list and a stat already do: a field whose values are `1`, `2`, `3` and whose `names` say `Jan`, `Feb`, `Mar` is labelled with the names, not the codes.
 
 ## [0.45.0] - 2026-11-19
 

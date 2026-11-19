@@ -847,6 +847,18 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
               delete mapping['value'];
             }
           }
+          // A category named by a field whose `names` give its words is drawn in them, as a table's column and a list's rows are:
+          // the rows gain the field's `$name` column and the mapping reads that.
+          if (bindings['data'] !== undefined) {
+            const gained: Record<string, ItemField> = {};
+            for (const key of ['x', 'name'] as const) {
+              const named = mapping[key];
+              if (typeof named !== 'string' || field(named).names === undefined) continue;
+              gained[`${named}$name`] = { from: source(named), map: mapOf(field(named).names!, w => w) };
+              mapping[key] = `${named}$name`;
+            }
+            if (Object.keys(gained).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...gained } };
+          }
           return {
             type: kind.widget,
             props: {
