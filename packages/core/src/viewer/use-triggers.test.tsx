@@ -70,6 +70,17 @@ describe('useTriggers', () => {
     expect(open).toHaveBeenCalledWith('https://cmms.example.com/assets/pump', '_blank', 'noopener,noreferrer');
   });
 
+  it('hears every click, however fast a person picks — a click is one deliberate input, not a loop', () => {
+    vi.useFakeTimers({ now: 0 });
+    vi.spyOn(window, 'open').mockReturnValue(null);
+    const { hook, onTrigger } = setup();
+    for (let i = 0; i < 3; i += 1) {
+      act(() => hook.result.current.activate('pump'));
+      vi.setSystemTime(100 * (i + 1));
+    }
+    expect(onTrigger.mock.calls.filter(c => c[0].name === 'pump-clicked')).toHaveLength(3);
+  });
+
   it('enters a state once when it changes between draws, and brings the part into view', () => {
     vi.useFakeTimers({ now: 0 });
     const { hook, onTrigger, focus } = setup();

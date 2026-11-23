@@ -37,8 +37,10 @@ export interface Triggers {
 
 /**
  * Runs a board's triggers in a viewer: `open` once when the board is first drawn, `enter`/`leave` when a part's state
- * changes between two draws, `click` and element events as they come — each trigger at most once a second
- * (`FiringLimit`), so a flapping value or an element raising events in a loop cannot drive its actions without end.
+ * changes between two draws, `click` and element events as they come — each trigger fired by a state change or an
+ * element event at most once a second (`FiringLimit`), so a flapping value or an element raising events in a loop
+ * cannot drive its actions without end. A `click` is not limited: it is one deliberate input, and a person choosing one
+ * part after another is not a loop.
  * The actions it carries out only show, move and tell: a link in a new tab, a part brought into view, an event or a
  * request to navigate handed to the host.
  */
@@ -55,7 +57,7 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
     const { doc: current, handlers: on } = latest.current;
     const triggers = current.triggers ?? [];
     for (const trigger of firedBy(triggers, event, states.current ?? {})) {
-      if (!limit.current.allow(triggers.indexOf(trigger), Date.now())) continue;
+      if (event.event !== 'click' && !limit.current.allow(triggers.indexOf(trigger), Date.now())) continue;
       const node = 'node' in event ? event.node : undefined;
       const state = event.event === 'enter' || event.event === 'leave' ? event.state : node !== undefined ? states.current?.[node] : undefined;
       for (const action of trigger.do) carryOut(action, { node, state }, on);

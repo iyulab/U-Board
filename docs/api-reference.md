@@ -518,7 +518,7 @@ tell: nothing a trigger does writes to the systems a board reads.
 - An element raises an event with `ub.emit(name)` in a script element, or, in a template, from a region marked
   `data-ub-event="name"` that is clicked; a marked region some trigger listens for is focusable and a button to
   assistive technology, and Enter or Space raise its event.
-- Each trigger fires at most once a second, so a value hovering at a band's edge cannot drive it without end.
+- A trigger fired by a state change (`enter`, `leave`) or by an element event fires at most once a second, so a value hovering at a band's edge, or an element raising events in a loop, cannot drive it without end. A `click` is not limited — every press is heard.
 
 The viewer runs them; `BoardAuthoring` runs them in View only. Both take the host's side:
 
@@ -934,7 +934,7 @@ states)` — the triggers an event fires, given the parts' states now; `clickabl
 does something on now, those a `click` trigger names whose `when` holds; `stateChanges(before, now)` — the `leave` and
 `enter` events between two draws; `linkFor(url, { node, state, board }, { origins })` — the address an `open-link` opens,
 or `undefined` when it may not open; `elementListeners(triggers)` — by part, the element events triggers listen for;
-`FiringLimit` — once a second per trigger. In the picture a trigger names a part as `node` and a status as `state`.
+`FiringLimit` — once a second per trigger; the viewer applies it to state changes and element events, not to `click`. In the picture a trigger names a part as `node` and a status as `state`.
 
 ### `HttpRef`
 

@@ -13,6 +13,7 @@ All notable changes to this package are documented here. The format follows
 ### Fixed
 
 - A template element no longer replaces its drawn parts when a redraw comes out the same. On a board that re-reads its data on an interval (`pollIntervalMs`), the refresh used to rebuild every part, so a press that began on a part ended on one that was no longer in the page and the browser fired no `click`; the part under a pointer — and the focus a keyboard user holds on a listened region — now stays put.
+- A `click` trigger is no longer held to «once a second». Choosing one part after another within a second used to drop the later presses without a word, though every one reached the viewer; the limit stays on state changes (`enter`, `leave`) and element events, where a flapping value or a looping element is the risk it guards against.
 
 ## [0.45.0] - 2026-11-19
 

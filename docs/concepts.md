@@ -66,7 +66,7 @@ element raises, a part entering or leaving a status, the board opened), only `wh
 trigger says so, `do` its actions in order — open a link, bring a part into view, hand the page the board is on an event,
 or ask that page to show another board. Triggers only show, move and tell: nothing a trigger does writes to the systems a
 board reads. An input widget in a picture (a `form`, a `confirm`) tells its host what a person typed or confirmed (`onInput`) in the same way: the
-viewer writes nothing, and what the host does with it is the host's. (The board language offers no input kind of its own yet.) Each trigger fires at most once a second. An editor runs none while editing — a click there selects.
+viewer writes nothing, and what the host does with it is the host's. (The board language offers no input kind of its own yet.) A trigger fired by a state change or an element event fires at most once a second; a click is always heard. An editor runs none while editing — a click there selects.
 
 **Adapter** — what reads a board's data from one external system. The core reading surface is generic; system-specific
 knowledge lives in an adapter, not in the core. The hosted server's HTTP connector is one; a host application gives the
