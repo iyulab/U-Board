@@ -194,6 +194,32 @@ describe('ElementView — events of a template element', () => {
   });
 });
 
+describe('ElementView — a redraw that changes nothing', () => {
+  // A host that re-reads its data on an interval hands the element a new `props` object each time, usually with the same values.
+  // A press that began on a part of the markup ends on that same part only if the part is still there — a part that was replaced
+  // while the pointer was down is detached at release, and the browser fires no `click` for it.
+  const marker: ElementDefinition = { render: 'template', template: '<svg viewBox="0 0 10 10"><g data-ub-event="pick"><circle r="{{r}}"/></g></svg>' };
+  const nodes = (container: HTMLElement) => Array.from(container.querySelector('[data-element]')!.shadowRoot!.querySelectorAll('*'));
+
+  it('keeps the drawn parts when the values are the same', () => {
+    const view = render(<ElementView definition={marker} name="m" props={{ r: 3 }} events={new Set(['pick'])} />);
+    const before = nodes(view.container);
+    view.rerender(<ElementView definition={marker} name="m" props={{ r: 3 }} events={new Set(['pick'])} />);
+    const after = nodes(view.container);
+    expect(after.length).toBe(before.length);
+    after.forEach((node, i) => expect(node).toBe(before[i]));
+  });
+
+  it('draws again when a value changed', () => {
+    const view = render(<ElementView definition={marker} name="m" props={{ r: 3 }} />);
+    const circle = view.container.querySelector('[data-element]')!.shadowRoot!.querySelector('circle')!;
+    view.rerender(<ElementView definition={marker} name="m" props={{ r: 4 }} />);
+    const now = view.container.querySelector('[data-element]')!.shadowRoot!.querySelector('circle')!;
+    expect(now.getAttribute('r')).toBe('4');
+    expect(now).not.toBe(circle);
+  });
+});
+
 describe('ElementView — a template element’s events from the keyboard', () => {
   const valve: ElementDefinition = {
     render: 'template',

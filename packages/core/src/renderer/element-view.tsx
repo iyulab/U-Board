@@ -146,12 +146,19 @@ function TemplateElement({ definition, name, props, theme, skin, symbols, onEven
     const element = host.current;
     if (!element) return;
     const root = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
-    root.replaceChildren(renderTemplateElement(drawn, props, element.ownerDocument, origins, symbols));
-    for (const region of root.querySelectorAll('[data-ub-event]')) {
+    const next = renderTemplateElement(drawn, props, element.ownerDocument, origins, symbols);
+    for (const region of next.querySelectorAll('[data-ub-event]')) {
       if (!events?.has(region.getAttribute('data-ub-event') ?? '')) continue;
       if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '0');
       if (!region.hasAttribute('role')) region.setAttribute('role', 'button');
     }
+    // A redraw that comes out the same leaves the parts where they are. A host that re-reads its data on an interval
+    // hands over new `props` each time; replacing the parts would detach the one a pointer is pressed on (the browser
+    // then fires no `click` at release) and drop the focus a keyboard user holds on a listened region.
+    const here = Array.from(root.childNodes);
+    const there = Array.from(next.childNodes);
+    if (here.length === there.length && here.every((node, i) => node.isEqualNode(there[i]))) return;
+    root.replaceChildren(next);
   }, [drawn, props, origins, symbols, events]);
   return <div ref={host} style={{ ...FILL, ...(theme as CSSProperties) }} data-element={name} />;
 }

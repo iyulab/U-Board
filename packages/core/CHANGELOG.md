@@ -10,6 +10,10 @@ All notable changes to this package are documented here. The format follows
 
 - On a screen that cannot hover the zoom buttons are no longer drawn on their own: two fingers pinch the board, which `@canvas-kit/viewer` 0.12 does and the library now takes at `^0.12.0`. The `zoomButtons` option of `ViewerPage` and `canvasButtons` of `GridBoard` still draw them on any screen.
 
+### Fixed
+
+- A template element no longer replaces its drawn parts when a redraw comes out the same. On a board that re-reads its data on an interval (`pollIntervalMs`), the refresh used to rebuild every part, so a press that began on a part ended on one that was no longer in the page and the browser fired no `click`; the part under a pointer — and the focus a keyboard user holds on a listened region — now stays put.
+
 ## [0.45.0] - 2026-11-19
 
 ### Added
