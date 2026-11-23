@@ -494,6 +494,26 @@ describe('value maps', () => {
     expect(withItemFields({ label: { from: 'id' } }, { id: 'P1' })).toEqual({ id: 'P1', label: 'P1' });
   });
 
+  it('names a list of codes element by element and reads it as one text; an unmapped list and a list of objects stay as they are', () => {
+    const names = { values: { erp: 'ERP', wms: 'WMS' }, otherwise: 'Other' };
+    const items = [
+      { id: 'D1', sources: ['erp', 'wms'] },
+      { id: 'D2', sources: ['wms', 'mes'] },
+      { id: 'D3', sources: [] },
+      { id: 'D4', sources: 'erp' },
+    ];
+    const gained = withItemFields({ shown: { from: 'sources', map: names } }, items) as Record<string, unknown>[];
+    expect(gained.map(i => i.shown)).toEqual(['ERP · WMS', 'WMS · Other', '', 'ERP']);
+    // Without `otherwise` a code the map does not name is shown as the source wrote it, as a lone value is.
+    const open = withItemFields({ shown: { from: 'sources', map: { values: { erp: 'ERP' } } } }, items) as Record<string, unknown>[];
+    expect(open.map(i => i.shown)).toEqual(['ERP · wms', 'wms · mes', '', 'ERP']);
+    // A field with no map keeps its list (numbers a part draws as a line); a list of objects is not codes.
+    const plain = withItemFields({ same: { from: 'sources' } }, [{ sources: ['erp', 'wms'] }]) as Record<string, unknown>[];
+    expect(plain[0].same).toEqual(['erp', 'wms']);
+    const objects = withItemFields({ shown: { from: 'sources', map: names } }, [{ sources: [{ code: 'erp' }] }]) as Record<string, unknown>[];
+    expect(objects[0].shown).toBe('Other');
+  });
+
   it('reads an item field by a JSON Pointer when `from` starts with a slash, nothing where the item has none', () => {
     const items = [{ id: 'q1', properties: { mag: 4.5, tags: ['a', 'b'] } }, { id: 'q2' }, { id: 'q3', properties: null }];
     const gained = withItemFields({ mag: { from: '/properties/mag' }, first: { from: '/properties/tags/0' }, band: { from: '/properties/mag', map: { ranges: [{ min: 4, value: 'strong' }], otherwise: 'weak' } } }, items) as Record<string, unknown>[];

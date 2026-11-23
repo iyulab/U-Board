@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A field whose value is a list of codes (`["erp", "wms"]`) is now named code by code through the field's `names` and read as one text joined by ` · ` (`ERP · WMS`); before, the whole list went through the map as if it were one value, so a row showed the `"*"` name for every list, or the codes unnamed and run together with nothing between them (`erpwms`).
+
 ### Changed
 
 - On a screen that cannot hover the zoom buttons are no longer drawn on their own: two fingers pinch the board, which `@canvas-kit/viewer` 0.12 does and the library now takes at `^0.12.0`. The `zoomButtons` option of `ViewerPage` and `canvasButtons` of `GridBoard` still draw them on any screen.

@@ -317,8 +317,21 @@ export function deriveValue(derive: Derive, value: unknown): number | undefined 
   return undefined;
 }
 
+/** Between the names of a list of codes read as one text (`["erp", "wms"]` → `ERP · WMS`). */
+const CODE_JOINER = ' · ';
+
+/** An item field's value through its `map`. A list of codes — a source that answers `["erp", "wms"]` for a row — is named
+ *  element by element, each as a lone value is, and read as one text; a list holding anything but plain values has no
+ *  name of its own and goes through the map whole, as it always did. */
+function mapField(map: ValueMap, value: unknown, now: number): unknown {
+  const isCode = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+  if (!Array.isArray(value) || !value.every(isCode)) return applyValueMap(map, value, now);
+  return value.map(v => applyValueMap(map, v, now)).join(CODE_JOINER);
+}
+
 /** A list `value` whose items have gained `fields` (`Binding.itemFields`): each the value of the item's `from` field — a
- *  key, or a JSON Pointer when it starts with `/` — mapped when the field has a map. A field the item does not have
+ *  key, or a JSON Pointer when it starts with `/` — mapped when the field has a map (a list of codes: each code, read as one
+ *  text — `mapField`). A field the item does not have
  *  gains nothing to show. A value that is not a list, and an item that is not an object, are left as they are. A field
  *  mapped against the clock (`relativeTo: 'now'`) reads `now` (epoch milliseconds) — the moment the document was read, the same
  *  one the binding's own map reads, however long the source took to answer. */
@@ -334,7 +347,7 @@ export function withItemFields(fields: Record<string, ItemField>, value: unknown
     }
   };
   const gain = (item: unknown) => (isObject(item) && !Array.isArray(item)
-    ? { ...item, ...Object.fromEntries(entries.map(([name, f]) => [name, f.map ? applyValueMap(f.map, read(item, f.from), now) : read(item, f.from)])) }
+    ? { ...item, ...Object.fromEntries(entries.map(([name, f]) => [name, f.map ? mapField(f.map, read(item, f.from), now) : read(item, f.from)])) }
     : item);
   return Array.isArray(value) ? value.map(gain) : gain(value);
 }
