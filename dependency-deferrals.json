@@ -1,4 +1,12 @@
 {
   "about": "Breaking releases not yet adopted — a new major, or below 1.0 a new minor (give `minor` too) — each with why and until when. Read by scripts/check-dependency-drift.mjs: an entry past its reviewBy date, or one matching nothing outdated, fails the check. Remove an entry in the commit that adopts the major.",
-  "deferrals": []
+  "deferrals": [
+    {
+      "package": "@iyulab/u-widgets",
+      "major": 0,
+      "minor": 52,
+      "reason": "0.52.0 only adds a validation warning for an unknown axis-format word, but taking it now would change the drawing path of a build that is held fixed for a comparison; adopt it in the commit that takes the next board library release, with the mcp package's range raised in the same commit",
+      "reviewBy": "2026-12-03"
+    }
+  ]
 }
