@@ -12,6 +12,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Follows `@iyulab/u-widgets` `^0.52.0`.
 - The `patch` argument's description no longer repeats that a patch is applied entirely or not at all; `patch_board`'s own description says it.
 
 ## [0.30.0] - 2026-11-19

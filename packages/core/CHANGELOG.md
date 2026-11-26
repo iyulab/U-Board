@@ -8,6 +8,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Follows `@iyulab/u-widgets` `^0.52.0`. Nothing is drawn differently.
 - On a screen that cannot hover the zoom buttons are no longer drawn on their own: two fingers pinch the board, which `@canvas-kit/viewer` 0.12 does and the library now takes at `^0.12.0`. The `zoomButtons` option of `ViewerPage` and `canvasButtons` of `GridBoard` still draw them on any screen.
 
 ### Fixed
