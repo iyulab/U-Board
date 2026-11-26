@@ -1245,3 +1245,41 @@ describe('the variables of a board', () => {
     expect(problems(b)).toContain("/parts/c/title: { \"variable\": \"line\" } is read in a data's where — a text takes {{$line}}, an of takes …[$line]");
   });
 });
+
+describe('a kind that draws rows, given one item', () => {
+  const rest = (kind: string) => `and a ${kind} draws rows — it would draw nothing. Read the data ("of": "equipment") and keep the rows you want with the data's "where"; a stat, a stat list or a status card shows one item`;
+  const picked = (path: string, kind: string) => `${path}: "equipment[PR-01]" is one item, ${rest(kind)}`;
+  const kinds: [string, Record<string, unknown>][] = [
+    ['chart.bar', { x: 'name', y: 'load' }],
+    ['chart.histogram', { value: 'load' }],
+    ['list', { primary: 'name' }],
+    ['table', {}],
+    ['bar-list', { label: 'name', value: 'load' }],
+    ['status-grid', { label: 'name', value: 'load' }],
+  ];
+
+  it.each(kinds)('refuses a %s that reads one item, and takes it reading the data', (kind, options) => {
+    expect(issues(canvas({ a: { as: kind, of: 'equipment[PR-01]', ...options } }))).toEqual([picked('/parts/a/of', kind)]);
+    expect(issues(canvas({ a: { as: kind, of: 'equipment', ...options } }))).toEqual([]);
+  });
+
+  it('refuses it as well when the item is the one its group reads', () => {
+    const group = { as: 'group', of: 'equipment[PR-01]', size: [150, 70], parts: { inner: { as: 'table' } }, place: { inner: [0, 0, 150, 70] } };
+    expect(issues(canvas({ g: group }))).toEqual([picked('/parts/g/parts/inner/of', 'table')]);
+    // a part of that group with a read of its own is judged by its own
+    const own = { ...group, parts: { inner: { as: 'table', of: 'equipment' } } };
+    expect(issues(canvas({ g: own }))).toEqual([]);
+  });
+
+  it('refuses it for a part or a group made once per item of keyed data', () => {
+    const made = (path: string) => `${path}: "each": "equipment" gives one item at a time, ${rest('table')}`;
+    const board = (parts: Record<string, unknown>, id: string) => ({ ...canvas(parts), layout: { kind: 'canvas', size: [400, 600], place: { [id]: { flow: { cell: [150, 70], columns: 1 } } } } });
+    expect(issues(board({ t: { as: 'table', each: 'equipment' } }, 't'))).toEqual([made('/parts/t/each')]);
+    const group = { as: 'group', each: 'equipment', size: [150, 70], parts: { inner: { as: 'table' } }, place: { inner: [0, 0, 150, 70] } };
+    expect(issues(board({ g: group }, 'g'))).toEqual([made('/parts/g/parts/inner/of')]);
+  });
+
+  it('leaves the kinds that show one item as they are', () => {
+    expect(issues(canvas({ a: { as: 'stat', of: 'equipment[PR-01]', show: 'load' }, b: { as: 'stat-list', of: 'equipment[PR-01]', show: ['load'] }, c: { as: 'status-card', of: 'equipment[PR-01]', show: ['load'] } }))).toEqual([]);
+  });
+});

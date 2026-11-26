@@ -81,6 +81,10 @@ const OWN_TITLE_KINDS = ['stat', 'status-card', 'gauge', 'header'];
 /** The kinds that show a state by its colour (and a glyph, a word) and draw none of its emphasis — a stat, a status card, a table's rows, a status grid and a marker do. (A table's cells are checked apart: a column's state is its colour only.) */
 const COLOUR_ONLY_KINDS = ['stat-list', 'gauge', 'list', 'bar-list', 'header'];
 
+/** The kinds that draw rows — a chart, a list, a table, a bar list, a status grid. Given one item they draw nothing: the widget answers
+ *  its «invalid spec» card, or (a bar list, a status grid, a histogram) an empty card that reports no problem. */
+const drawsRows = (kind: string) => kind.startsWith('chart.') || ['list', 'table', 'bar-list', 'status-grid'].includes(kind);
+
 /** The spans (twelfths) that take whole columns of a cell `cell` columns wide. */
 const spanSteps = (cell: number) => list(Array.from({ length: 12 }, (_, i) => i + 1).filter(s => (cell * s) % 12 === 0).map(String));
 
@@ -563,7 +567,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
    * data name, `null` when it reads none, or `undefined` when its `of` or `each` is wrong — already reported, so the
    * checks that build on it are skipped rather than reporting the same mistake again.
    */
-  const checkPart = (raw: unknown, at: string, group?: { reads: string | null | undefined }): Obj | undefined => {
+  const checkPart = (raw: unknown, at: string, group?: { reads: string | null | undefined; one: string | undefined }): Obj | undefined => {
     if (!isObj(raw)) { fail(at, 'a part is an object: { "as": …, "of": … }'); return undefined; }
     const part = resolve(raw, at);
     if (part.each !== undefined && part.of !== undefined) fail(`${at}/of`, 'a part with "each" takes its items from "each" — leave "of" out');
@@ -593,6 +597,12 @@ export function validateBoard(input: unknown): BoardIssue[] {
       fail(`${at}/of`, `a ${kind.kind} shows data — give "of": "<data>" or "<data>[<key>]"`);
     }
     if (kind.of === 'no' && (part.of !== undefined || part.each !== undefined)) fail(`${at}/of`, `a ${kind.kind} reads no data — leave "of" out`);
+    // How the part's read is one item, when it is: its own "of" or "each", else its group's. A read of its own is judged by itself.
+    const one = part.of !== undefined ? pickedItem(part.of) : part.each !== undefined ? itemPerPart(part.each) : group?.one;
+    if (one !== undefined && typeof reads === 'string' && drawsRows(kind.kind)) {
+      const key = part.of === undefined && part.each !== undefined ? 'each' : 'of';
+      fail(`${at}/${key}`, `${one}, and a ${kind.kind} draws rows — it would draw nothing. Read the data ("of": "${reads}") and keep the rows you want with the data's "where"; a stat, a stat list or a status card shows one item`);
+    }
     checkShown(part, kind.kind, at, reads);
     if ((COLOUR_ONLY_KINDS.includes(kind.kind) || kind.kind === 'table') && typeof reads === 'string') checkEmphasisDrawn(part, kind.kind, at, reads);
     checkTexts(part, at, reads);
@@ -622,7 +632,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         fail(`${at}/state`, noStateMessage(part.state, reads, 'the field that colours the rows'));
       }
     }
-    if (kind.kind === 'group') checkGroup(part, at, reads);
+    if (kind.kind === 'group') checkGroup(part, at, reads, one);
     if (kind.kind === 'element') checkElementPart(part, at, reads);
     return part;
   };
@@ -943,8 +953,16 @@ export function validateBoard(input: unknown): BoardIssue[] {
     return m[1];
   };
 
+  /** A read that is one item, said as a message says it — or `undefined` when it is rows, or cannot be told (a pointer into the list
+   *  inside a group's item). A picked item and an item of keyed data carry their key, so neither is a set of columns a chart could read. */
+  const pickedItem = (of: unknown): string | undefined => (typeof of === 'string' && /^[\w-]+\[[^\]]+\]$/.test(of) ? `"${of}" is one item` : undefined);
+  const itemPerPart = (each: unknown): string | undefined => {
+    const query = typeof each === 'string' ? data[each] : undefined;
+    return isObj(query) && query.key !== undefined ? `"each": "${String(each)}" gives one item at a time` : undefined;
+  };
+
   /** A group: its parts, each placed on its own small canvas, reading what the group reads unless they name their own. */
-  const checkGroup = (group: Obj, at: string, reads: string | null | undefined) => {
+  const checkGroup = (group: Obj, at: string, reads: string | null | undefined, one: string | undefined) => {
     if (!isSize(group.size) && !(group.size === undefined && groupReach(group) !== undefined)) {
       fail(`${at}/size`, group.size === undefined ? 'a group needs "size": [width, height] — or a box [x, y, width, height] for every part, which sizes the canvas as far as they reach' : typeof group.size === 'string' ? '"size" of a group is [width, height] — how large a heading or a text is, is "scale" on a header or a label' : 'a group needs "size": [width, height]');
     }
@@ -956,7 +974,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
     for (const [id, raw] of Object.entries(inner)) {
       const innerAt = `${at}/parts/${id}`;
       if (id.includes('/')) fail(innerAt, `a part id has no "/" — "/" joins a group and its parts ("<group>/${id.replace(/\//g, '-')}")`);
-      const part = checkPart(raw, innerAt, { reads });
+      const part = checkPart(raw, innerAt, { reads, one });
       const insideEach = typeof part?.each === 'string' && part.each.startsWith('/');
       if (part?.each !== undefined && !insideEach) fail(`${innerAt}/each`, 'a part inside a group is one part — repeat the group with "each" instead, or "each": "/<list in the item of the group>" for one per item of a list inside it; a part made per item of a list of the data goes on the board canvas, placed there by a rule at the panel: "<part>": { "flow": { "at": [x, y], "cell": [w, h], "columns": n } }');
       if (insideEach) madePerItem.add(id);
