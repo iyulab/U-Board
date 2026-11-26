@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Follows `@iyulab/u-widgets` `^0.53.0`: a board drawn for `look` or by `u-board-render` shows the value of a chart's reference line that has no label in full.
+
 ## [0.31.0] - 2026-11-26
 
 ### Added
