@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-11-26
+
 ### Changed
 
 - Follows `@iyulab/u-widgets` `^0.52.0`. Nothing is drawn differently.
