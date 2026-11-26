@@ -12,6 +12,8 @@ import { checkBoard } from '../dist/lib/check-entry.js';
 const packageDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const good = { data: { d: { from: 'x', path: '/x', fields: { v: { at: '/v' } } } }, parts: { a: { as: 'status-card', of: 'd', show: 'v' } }, layout: { kind: 'grid', items: ['a'] } };
 const one = (name, about, board) => ({ name, about, board, paths: [...new Set(checkBoard(board).issues.map(i => i.path))].sort() });
+const keyed = { rows: { from: 'x', path: '/x', list: '/items', key: 'id', fields: { name: { at: '/name' } } } };
+const onlyPart = part => ({ data: keyed, parts: { a: part }, layout: { kind: 'grid', items: ['a'] } });
 const vectors = [
   one('valid-grid', 'A part that reads a read and is placed: nothing to say.', good),
   one('unknown-data', 'A part reads data the board does not define.', { ...good, parts: { a: { as: 'status-card', of: 'nope', show: 'v' } } }),
@@ -29,6 +31,8 @@ const vectors = [
   one('font-at-an-https-address', 'A web font the board loads from an https address: nothing to say.', { ...good, board: { fonts: [{ family: 'Noto Sans KR', src: 'https://fonts.example.com/noto-sans-kr.woff2', weight: 400, style: 'normal' }] } }),
   one('font-from-plain-http', 'A web font at an address that is not https.', { ...good, board: { fonts: [{ family: 'Noto Sans KR', src: 'http://fonts.example.com/noto-sans-kr.woff2' }] } }),
   one('font-family-is-a-list', 'A web font whose family names several families at once.', { ...good, board: { fonts: [{ family: 'Noto Sans KR, serif', src: 'https://fonts.example.com/noto-sans-kr.woff2' }] } }),
+  one('list-reads-one-item', 'A list reads one picked item: it draws rows, so one item would draw nothing.', onlyPart({ as: 'list', of: 'rows[first]', primary: 'name' })),
+  one('status-grid-made-once-per-item', 'A status grid made once per item of keyed data: each copy gets one item and draws no cell.', onlyPart({ as: 'status-grid', each: 'rows', label: 'name' })),
   one('trigger-opens-plain-http', 'A trigger that opens an address that is not https.', { ...good, triggers: [{ on: { event: 'click', part: 'a' }, do: [{ action: 'open-link', url: 'http://plain.example' }] }] }),
 ];
 writeFileSync(resolve(packageDir, 'check-vectors.json'), JSON.stringify({

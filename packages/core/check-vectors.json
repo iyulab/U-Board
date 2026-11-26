@@ -599,6 +599,76 @@
       ]
     },
     {
+      "name": "list-reads-one-item",
+      "about": "A list reads one picked item: it draws rows, so one item would draw nothing.",
+      "board": {
+        "data": {
+          "rows": {
+            "from": "x",
+            "path": "/x",
+            "list": "/items",
+            "key": "id",
+            "fields": {
+              "name": {
+                "at": "/name"
+              }
+            }
+          }
+        },
+        "parts": {
+          "a": {
+            "as": "list",
+            "of": "rows[first]",
+            "primary": "name"
+          }
+        },
+        "layout": {
+          "kind": "grid",
+          "items": [
+            "a"
+          ]
+        }
+      },
+      "paths": [
+        "/parts/a/of"
+      ]
+    },
+    {
+      "name": "status-grid-made-once-per-item",
+      "about": "A status grid made once per item of keyed data: each copy gets one item and draws no cell.",
+      "board": {
+        "data": {
+          "rows": {
+            "from": "x",
+            "path": "/x",
+            "list": "/items",
+            "key": "id",
+            "fields": {
+              "name": {
+                "at": "/name"
+              }
+            }
+          }
+        },
+        "parts": {
+          "a": {
+            "as": "status-grid",
+            "each": "rows",
+            "label": "name"
+          }
+        },
+        "layout": {
+          "kind": "grid",
+          "items": [
+            "a"
+          ]
+        }
+      },
+      "paths": [
+        "/parts/a/each"
+      ]
+    },
+    {
       "name": "trigger-opens-plain-http",
       "about": "A trigger that opens an address that is not https.",
       "board": {
