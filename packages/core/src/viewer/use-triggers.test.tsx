@@ -97,6 +97,20 @@ describe('useTriggers', () => {
     expect(focus).toHaveBeenCalledTimes(2);
   });
 
+  it('does not enter a state on a part that reads something else than before — only on one that still reads the same', () => {
+    const reading = (path: string): GridView => ({ ...doc, items: [{ id: 'pump', widget: { type: 'status', bindings: { 'data.value': { adapter: 'plant', ref: { path } } } } }, doc.items[1]!] });
+    const onTrigger = vi.fn();
+    const p1 = reading('/pumps/P1');
+    const p2 = reading('/pumps/P2');
+    const hook = renderHook(({ d, r }) => useTriggers(d, r, { onTrigger }), { initialProps: { d: p1, r: resolved('ok') } });
+    hook.rerender({ d: p2, r: resolved('ok') });
+    hook.rerender({ d: p1, r: resolved('fault') });
+    expect(onTrigger.mock.calls.map(c => c[0].name)).toEqual(['opened']);
+    hook.rerender({ d: p1, r: resolved('ok') });
+    hook.rerender({ d: p1, r: resolved('fault') });
+    expect(onTrigger.mock.calls.map(c => c[0].name)).toEqual(['opened', 'fault']);
+  });
+
   it('asks the host to go to another board, and does nothing when no host listens', () => {
     const onNavigate = vi.fn();
     const withHost = setup({ onNavigate });

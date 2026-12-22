@@ -1187,14 +1187,30 @@ describe('validateBoard — triggers', () => {
       { on: { event: 'click', part: 'eq' }, when: { part: 'card', field: 'count', status: 'ok' }, do: [{ action: 'open-link', url: '/x/{{node}}' }, { action: 'write' }] },
     ]))).toEqual([
       '/triggers/0/on/part: no part "pump" — parts: card, t, eq',
-      '/triggers/0/do: a trigger does something: "do": [{ "action": "open-link" | "focus" | "emit" | "go-to-board", … }]',
+      '/triggers/0/do: a trigger does something: "do": [{ "action": "open-link" | "focus" | "emit" | "go-to-board" | "set-variable", … }]',
       '/triggers/1/on/field: a stat has no state of its own — say whose state: "field": "<a field of what it reads, with a state>"',
       expect.stringMatching(/^\/triggers\/1\/on\/status: "busy" is not a status — /),
       '/triggers/1/do/0/url: a link is an https:// address or a path here ("/…")',
       '/triggers/2/when/field: "count" has no "state" in /data/equipment/fields — a status is a field\'s state',
       '/triggers/2/do/0/url: "{{node}}" is not a field of "equipment" — declare it in /data/equipment/fields, or write {{key}} (fields: state)',
-      '/triggers/2/do/1/action: "write" is not an action — open-link · focus · emit · go-to-board',
+      '/triggers/2/do/1/action: "write" is not an action — open-link · focus · emit · go-to-board · set-variable',
     ]);
+  });
+
+  it('lets a click choose a value for a variable — one it takes, or the clicked item’s — and nothing else choose', () => {
+    const variables = { line: { options: ['L1', 'L2'], default: 'L1' }, eq: { options: { from: 'equipment', key: 'id' } }, day: { kind: 'date', default: '2026-01-01' } };
+    const on = (event: Record<string, unknown>, action: Record<string, unknown>) => issues({ ...withTriggers([{ on: event, do: [{ action: 'set-variable', ...action }] }]), variables });
+    const card = { event: 'click', part: 'card' };
+    expect(on(card, { variable: 'line', value: 'L2' })).toEqual([]);
+    expect(on(card, { variable: 'day', value: '2026-02-01' })).toEqual([]);
+    expect(on({ event: 'click', part: 'eq' }, { variable: 'eq', value: '{{key}}' })).toEqual([]);
+    expect(on({ event: 'click', part: 'eq' }, { variable: 'eq', value: '{{state}}' })).toEqual([]);
+    expect(on(card, { variable: 'line', value: 'L9' })).toEqual(['/triggers/0/do/0/value: "L9" is not one of the options of "line" — L1, L2']);
+    expect(on(card, { variable: 'day', value: 'soon' })).toEqual(['/triggers/0/do/0/value: "soon" is not a date — what "day" takes']);
+    expect(on(card, { variable: 'shift', value: 'A' })).toEqual(['/triggers/0/do/0/variable: no variable "shift" — declared: line, eq, day']);
+    expect(on(card, { variable: 'eq', value: '{{key}}' })).toEqual([expect.stringMatching(/^\/triggers\/0\/do\/0\/value: "\{\{key\}\}" is an item's/)]);
+    expect(on({ event: 'click', part: 'eq' }, { variable: 'eq', value: '{{nope}}' })).toEqual([expect.stringMatching(/^\/triggers\/0\/do\/0\/value: "\{\{nope\}\}" is not a field of "equipment"/)]);
+    expect(on({ event: 'open' }, { variable: 'line', value: 'L2' })).toEqual([expect.stringMatching(/^\/triggers\/0\/do\/0: a variable is set by a click/)]);
   });
 });
 

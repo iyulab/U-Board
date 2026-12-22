@@ -124,7 +124,7 @@ own header, a sound.
 
 A board’s triggers (`triggers` — a part clicked, an element’s event, a status entered or left, the board opened) run in
 the viewer. What they ask of the page is the host’s: `onTrigger` receives an `emit`’s event (its name, the part and
-status it came from, never a value), `onNavigate` a request to show another board — nothing happens without it — and
+status it came from, never a value), `onNavigate` a request to show another board — nothing happens without it —, `onVariable` the value a click gave one of the board’s variables, and
 `linkOrigins` narrows where a trigger’s link may go. `boardId` is what `{{board}}` in a link becomes.
 
 How long ago a value was obtained is measured against `clock` (default `Date.now`). Its

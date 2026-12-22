@@ -34,6 +34,9 @@ export interface Placed {
   /** The reading (as `highlight`'s) that fades the part while it is true — the others among those like it, when one set is
    *  marked out by the ones left dim. Absent: nothing fades it. */
   dim?: { from: string };
+  /** The part is one a click chooses among (`set-variable`): whether it is the one chosen now — marked as `highlight` marks,
+   *  and told to assistive technology as a pressed button. Absent: a click on it chooses nothing. */
+  chosen?: boolean;
 }
 
 /** A web font the board loads once; its `family` is what the skin's font stacks and an element's CSS call it by. `src` is an `https://` address
@@ -566,7 +569,7 @@ export interface StateLook {
 export const TRIGGER_EVENTS = ['click', 'element', 'enter', 'leave', 'open'] as const;
 
 /** What a trigger does (`Trigger.do`). */
-export const TRIGGER_ACTIONS = ['open-link', 'focus', 'emit', 'go-to-board'] as const;
+export const TRIGGER_ACTIONS = ['open-link', 'focus', 'emit', 'go-to-board', 'set-variable'] as const;
 
 /** Something that happens on a board: a part clicked (or activated from the keyboard), an event an element raises, a
  *  part entering or leaving one of its states, the board opened in a viewer. `node` names a canvas node or a grid item. */
@@ -579,12 +582,13 @@ export type TriggerEvent =
 /** What a trigger does. `open-link` opens `url` in a new tab — an `https://` address, or a path on the installation
  *  the board is served from; `{{node}}`, `{{state}}` and `{{board}}` in it are filled in. `focus` brings a part into
  *  view. `emit` hands the host page an event of that name. `go-to-board` asks the host to show another board of the
- *  same workspace. */
+ *  same workspace. `set-variable` asks for the board drawn with one of its variables at `value` — on a click only. */
 export type TriggerAction =
   | { action: 'open-link'; url: string }
   | { action: 'focus'; node: string }
   | { action: 'emit'; name: string }
-  | { action: 'go-to-board'; board: string };
+  | { action: 'go-to-board'; board: string }
+  | { action: 'set-variable'; variable: string; value: string };
 
 /**
  * What a board does when something happens on it: `on` an event, only `when` a part is in one of the given states (if

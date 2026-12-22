@@ -17,6 +17,8 @@ describe('NodeFrame highlight', () => {
     expect(marked.props.style.outlineOffset).toBe(2);
     expect(marked.props.style.boxShadow).toBe('0 0 0 3px #dc2626');
     expect(marked.props['data-highlighted']).toBe('');
+    // It follows the corners the skin gives the parts.
+    expect(frame({ highlighted: true, skin: { radius: 16 } }).props.style.borderRadius).toBe(16);
     expect(frame({ highlighted: true, accent: '#0f766e' }).props.style.outline).toBe('3px solid #0f766e');
     const plain = frame({});
     expect(plain.props.style.outline).toBeUndefined();

@@ -74,7 +74,7 @@ export async function resolveDocument(doc: ViewDocument, adapters: readonly Adap
       placed.map(async (p): Promise<Resolved<T>> => {
         const { widget, readings } = await resolveWidgetReadings(p.widget, adapters, now);
         const state = stateOf(p.states, readings, widget.quality, now);
-        return { ...p, widget, ...(state !== undefined && { state }), ...(isHighlighted(p.highlight, readings) && { highlighted: true as const }), ...(isHighlighted(p.dim, readings) && { dimmed: true as const }) };
+        return { ...p, widget, ...(state !== undefined && { state }), ...((p.chosen === true || isHighlighted(p.highlight, readings)) && { highlighted: true as const }), ...(isHighlighted(p.dim, readings) && { dimmed: true as const }) };
       })
     );
   const connectors = (list: readonly Connector[]) => Promise.all(list.map(c => resolveConnector(c, adapters)));

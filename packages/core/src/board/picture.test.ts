@@ -1346,6 +1346,24 @@ describe('the picture model of a v2 board — triggers', () => {
     expect(toViewDocument(grid, { keysOf: () => ['P2'] }).triggers).toEqual(doc.triggers);
   });
 
+  it('fills in what a click on an item sets a variable to, and says which item is the one chosen', () => {
+    const b: Board = {
+      ...board(parts, layout),
+      variables: { pump: { options: { from: 'pumps', key: 'id' }, default: 'first' } },
+      triggers: [{ on: { event: 'click', part: 'pump' }, do: [{ action: 'set-variable', variable: 'pump', value: '{{key}}' }] }],
+    };
+    const chosen = (variables?: Record<string, string>) => {
+      const doc = toViewDocument(b, { keysOf: () => ['P1', 'P2'], variables });
+      return { triggers: doc.triggers, P1: nodeOf(doc, 'pump/P1').chosen, P2: nodeOf(doc, 'pump/P2').chosen, card: nodeOf(doc, 'card').chosen };
+    };
+    expect(chosen()).toMatchObject({ P1: true, P2: false, card: undefined });
+    expect(chosen({ pump: 'P2' })).toMatchObject({ P1: false, P2: true });
+    expect(chosen().triggers).toEqual([
+      { on: { event: 'click', node: 'pump/P1' }, do: [{ action: 'set-variable', variable: 'pump', value: 'P1' }] },
+      { on: { event: 'click', node: 'pump/P2' }, do: [{ action: 'set-variable', variable: 'pump', value: 'P2' }] },
+    ]);
+  });
+
   it('refuses a trigger on a status a part does not show', () => {
     const b: Board = { ...board(parts, layout), triggers: [{ on: { event: 'enter', part: 'card', field: 'rpm', status: 'tripped' }, do: [{ action: 'emit', name: 'x' }] }] };
     expect(() => toViewDocument(b, { keysOf: () => ['P1'] })).toThrow(new PictureError('/triggers/0/on/field', '"card" does not show "rpm"\'s status — a trigger reads a status the part shows'));

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import '@testing-library/jest-dom/vitest';
 import type { Adapter } from '../adapter';
@@ -62,6 +62,31 @@ describe('BoardView', () => {
     });
     const source = answering();
     const items = (region: HTMLElement) => [...region.querySelectorAll<HTMLElement>('[data-item-id]')].map(item => item.dataset.itemId);
+
+    it('draws a value a click on the board chose, marks the part, tells the host, and yields when the host gives another', async () => {
+      const choosing: Board = {
+        ...lines,
+        parts: { ...lines.parts, l1: { as: 'label', text: 'one' }, l2: { as: 'label', text: 'two' } },
+        layout: { kind: 'grid', items: ['l1', 'l2', 'pump'] },
+        triggers: ['L1', 'L2'].map((value, i) => ({ on: { event: 'click', part: `l${i + 1}` }, do: [{ action: 'set-variable', variable: 'line', value }] })),
+      };
+      const told: unknown[] = [];
+      const view = (variables: Record<string, string>) => <BoardView board={choosing} adapters={[source]} variables={variables} onVariable={c => told.push(c)} ariaLabel="Lines" />;
+      const { rerender } = render(view({ day: '2026-11-01' }));
+      const region = await screen.findByRole('region', { name: 'Lines' });
+      const pressed = () => screen.getAllByRole('button').map(b => b.getAttribute('aria-pressed'));
+      await waitFor(() => expect(items(region)).toEqual(['l1', 'l2', 'pump/A']));
+      expect(pressed()).toEqual(['true', 'false']);
+      fireEvent.click(screen.getAllByRole('button')[1]!);
+      await waitFor(() => expect(items(region)).toEqual(['l1', 'l2', 'pump/B']));
+      await waitFor(() => expect(pressed()).toEqual(['false', 'true']));
+      expect(told).toEqual([{ variable: 'line', value: 'L2' }]);
+      // Another variable the host changes leaves the choice; the chosen one, given another value, takes the host's.
+      rerender(view({ day: '2026-11-02' }));
+      await waitFor(() => expect(items(region)).toEqual(['l1', 'l2', 'pump/C']));
+      rerender(view({ day: '2026-11-01', line: 'L1' }));
+      await waitFor(() => expect(items(region)).toEqual(['l1', 'l2', 'pump/A']));
+    });
 
     it('draws the board at its defaults until a host gives values', async () => {
       render(<BoardView board={lines} adapters={[source]} ariaLabel="Lines" />);

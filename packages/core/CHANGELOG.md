@@ -12,6 +12,13 @@ All notable changes to this package are documented here. The format follows
 - `flow` on a link, and on a `line` or `path` shape: dots travel along it, always (`true`) or while a field of what it reads is true — a belt that runs, a pipe that carries. They stand still for a reader who asks for less motion.
 - The frame `glass`: a see-through pane that blurs the drawing under it.
 - `segments` as a form of a status card's `meter`, a `bar-list` and a `gauge` — a scale cut as an instrument's is — and `lastValue` on `chart.line` and `chart.area`, the newest value written at the line's end.
+- The trigger action `set-variable`: a click on a part gives one of the board's variables a value — written out, or the `{{key}}` or a field of the item clicked — and what reads the variable is drawn again. The part chosen is marked, and is a pressed button to assistive technology. `BoardView` draws the choice itself and tells it to `onVariable`; `ViewerPage` tells it to its host.
+
+### Fixed
+
+- The ring of `highlight` follows the rounded corners a skin gives the parts.
+- `dim` fades a part laid out by a grid too, not only one on a canvas.
+- A trigger on `enter` or `leave` no longer fires on a part that reads something else because a variable changed.
 
 ## [0.49.0] - 2026-12-26
 

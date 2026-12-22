@@ -418,6 +418,7 @@ export function boardSchema(): Schema {
                 { type: 'object', additionalProperties: false, required: ['action', 'part'], properties: { action: { const: 'focus' }, part: { type: 'string' } } },
                 { type: 'object', additionalProperties: false, required: ['action', 'name'], properties: { action: { const: 'emit' }, name: { type: 'string' } } },
                 { type: 'object', additionalProperties: false, required: ['action', 'board'], properties: { action: { const: 'go-to-board' }, board: { type: 'string' } } },
+                { type: 'object', additionalProperties: false, required: ['action', 'variable', 'value'], properties: { action: { const: 'set-variable' }, variable: { type: 'string' }, value: { type: 'string', description: 'What the variable becomes: written out, or {{key}} · {{field}} of the item clicked. On a click only.' } } },
               ],
             },
           },

@@ -345,7 +345,8 @@ export function keysIn(board: Board, data: string, value: unknown): string[] {
 /** Make the view document that draws `board`. */
 export function toViewDocument(input: Board, options: PictureOptions = {}): ViewDocument {
   // A board that reads variables is drawn with their values written out — the ones asked for that are among the options, else the defaults.
-  const board = expandVariables(input, variableValues(variablesOf(input), options.variables, options.keysOf));
+  const values = variableValues(variablesOf(input), options.variables, options.keysOf);
+  const board = expandVariables(input, values);
   // The board's data, and — as parts that a group makes per item of a list inside its item need them — the lists inside
   // an item, each as a data of its own (`insideOf`).
   const data: Record<string, Query> = { ...board.data };
@@ -1582,14 +1583,21 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         }
       });
     });
+    // A part a click on chooses a value with: whether that value is the one the board is drawn at.
+    for (const { on, do: actions } of drawnTriggers) {
+      if (on.event !== 'click') continue;
+      const sets = actions.filter(a => a.action === 'set-variable');
+      const placed = [...nodes.values()].find(p => p.id === on.node);
+      if (placed && sets.length > 0) placed.chosen = placed.chosen !== false && sets.every(a => values[a.variable] === a.value);
+    }
     return { ...doc, triggers: drawnTriggers };
 
     /**
-     * A link's URL for the item an event is about: `{{key}}` its key and `{{<field>}}` that field's value, each as one URL
-     * component. The address stays as written (validation keeps the holes out of it); an item that has no value for a
-     * field cannot make the link and gets no trigger.
+     * A text about the item an event is about, filled in: `{{key}}` its key and `{{<field>}}` that field's value, each written by
+     * `write` — as one URL component in a link, whose address stays as written (validation keeps the holes out of it). An item
+     * that has no value for a field cannot fill it in and gets no trigger.
      */
-    function itemUrl(url: string, part: string | undefined, at: string): string {
+    function itemText(url: string, part: string | undefined, at: string, write: (value: string) => string): string {
       const head = part?.split('/')[0];
       const query = head !== undefined && board.parts[head] !== undefined ? resolve(board.parts[head]!).each : undefined;
       if (part === undefined || head === undefined || typeof query !== 'string' || part === head) return url;
@@ -1597,7 +1605,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       let row: Record<string, unknown> | undefined;
       return url.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (whole, name: string) => {
         if (name === 'part' || name === 'status' || name === 'board') return whole;
-        if (name === 'key') return encodeURIComponent(key);
+        if (name === 'key') return write(key);
         if (row === undefined) {
           const rows = options.rowsOf?.(query);
           if (rows === undefined) throw new PictureError(at, `the items of "${query}" are not known — give rowsOf`);
@@ -1606,7 +1614,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         }
         const value = row === undefined ? undefined : valueAtPointer(row, fieldOf(query, name).at ?? `/${name}`);
         if (typeof value !== 'string' && typeof value !== 'number' && typeof value !== 'boolean') throw absent;
-        return encodeURIComponent(String(value));
+        return write(String(value));
       });
     }
 
@@ -1617,7 +1625,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           : t.on.event === 'element' ? { event: 'element', node: nodeFor(t.on.part, `${at}/on/part`).id, name: t.on.name }
             : { event: t.on.event, node: stateOf(t.on, `${at}/on`), state: t.on.status };
       const actions = t.do.map((a, j): ViewTriggerAction => a.action === 'focus' ? { action: 'focus', node: nodeFor(a.part, `${at}/do/${j}/part`).id }
-        : a.action === 'open-link' ? { action: 'open-link', url: itemUrl(a.url, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/url`).replace(/\{\{\s*part\s*\}\}/g, '{{node}}').replace(/\{\{\s*status\s*\}\}/g, '{{state}}') }
+        : a.action === 'open-link' ? { action: 'open-link', url: itemText(a.url, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/url`, encodeURIComponent).replace(/\{\{\s*part\s*\}\}/g, '{{node}}').replace(/\{\{\s*status\s*\}\}/g, '{{state}}') }
+          : a.action === 'set-variable' ? { ...a, value: itemText(a.value, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/value`, String) }
           : a);
       return { on, ...(t.when !== undefined ? { when: { node: stateOf(t.when, `${at}/when`), state: t.when.status } } : {}), do: actions };
     }

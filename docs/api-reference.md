@@ -502,6 +502,7 @@ interface Trigger {
     | { action: 'focus'; part: string }         // bring a part into view
     | { action: 'emit'; name: string }          // hand the host an event
     | { action: 'go-to-board'; board: string }  // ask the host to show another board
+    | { action: 'set-variable'; variable: string; value: string }  // on a click: give a variable of the board a value
   >;
 }
 ```
@@ -519,7 +520,14 @@ tell: nothing a trigger does writes to the systems a board reads.
   lives), each URL-encoded as one component. The address (scheme, host and port) is written out — the holes go in the path,
   query or fragment, so no data value chooses where a link goes — and `linkOrigins` still applies to the result. An item
   with no text, number or boolean for a field gets no link.
-- `enter` and `leave` fire on a change between two draws of one viewer, never on the first draw — `open` is for that.
+- `set-variable` gives one of the board's `variables` a value, and what reads it is drawn again: tiles that choose what the
+  chart beside them shows. Only a `click` does it, so a board never changes what it shows on its own. `value` is written out — one of
+  the variable's options, or a value of its `kind` — or, on a part made per item, holds `{{key}}` or `{{field}}` of the item
+  clicked: `{ "on": { "event": "click", "part": "pumps" }, "do": [{ "action": "set-variable", "variable": "pump", "value": "{{key}}" }] }`.
+  The part whose value the board is drawn at is marked as `highlight` marks, and is a pressed button to assistive technology. The choice is
+  the viewer's own: it is not kept in the board, and another viewer of the same board does not see it.
+- `enter` and `leave` fire on a change between two draws of one viewer, never on the first draw — `open` is for that — nor on a
+  part that reads something else than before because a variable changed.
 - A part with a `click` trigger becomes a button: Enter and Space press it. A drag that starts on it pans the board and
   presses nothing. It is a button only while a click trigger of it can run — one whose `when` does not hold now leaves the
   part as it is, neither focusable nor a button, until it does.
@@ -536,6 +544,7 @@ The viewer runs them; `BoardAuthoring` runs them in View only. Both take the hos
 | `onTrigger(event: BoardEvent)` | An `emit`: `{ name, board?, node?, state? }` — the event's name and the part and status it came from, never a value. |
 | `onInput(input: BoardInput)` | A person typed into an input widget of the picture or confirmed on it (a `form`, a `confirm`): `{ type: 'change', part, name, value }` for an edited field, `{ type: 'submit', part, values }` for a submit (a confirm or a pick: `{ value }`), `{ type: 'element', part, name, value }` for an event a script element raised with a value (`ub.emit(name, value)`). A picture a host draws itself (`ViewerPage`'s `document`) can hold an input widget; the board language offers no input kind of its own, so a board drawn by `BoardView` is heard only through its script elements. The board tells and writes nothing — it is not a binding, and nothing reaches a data source; whether to ask for a confirmation, where the values go and who may send them is the host's. Without it an input part shows, and its values go nowhere. |
 | `onNavigate({ board })` | A `go-to-board`. Without it, nothing happens: the viewer does not go anywhere on its own. |
+| `onVariable({ variable, value })` | A `set-variable`. `BoardView` has already drawn the board at the value, and holds it until the host's `variables` give that variable another; a host listens to keep the choice — in its address, say. `ViewerPage` draws a document made at given values, so there the host answers with the document for the new ones; without it nothing happens. |
 | `linkOrigins` | The origins an `open-link` may open besides this installation's paths. Left out: any `https` address. |
 
 The view of a canvas board has two more `ViewerPage` options:

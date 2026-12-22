@@ -1438,15 +1438,21 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (!isObj(t.when)) fail(`${at}/when`, '"when" is { "part", "field"?, "status": "<status>" | [ … ] }');
       else checkStatusOf(t.when, `${at}/when`, t.when.status, true);
     }
-    if (!Array.isArray(t.do) || t.do.length === 0) { fail(`${at}/do`, 'a trigger does something: "do": [{ "action": "open-link" | "focus" | "emit" | "go-to-board", … }]'); continue; }
+    if (!Array.isArray(t.do) || t.do.length === 0) { fail(`${at}/do`, 'a trigger does something: "do": [{ "action": "open-link" | "focus" | "emit" | "go-to-board" | "set-variable", … }]'); continue; }
     for (const [j, a] of t.do.entries()) {
       const actionAt = `${at}/do/${j}`;
       if (!isObj(a)) { fail(actionAt, 'an action is { "action": … }'); continue; }
+      // The item an event is about, when the part it names is made per item: {{key}} and {{<field>}} are its.
+      const onPart = isObj(on) && typeof on.part === 'string' ? on.part : undefined;
+      const eachQuery = onPart !== undefined ? ids.get(onPart.split('/')[0]!)?.part.each : undefined;
+      const eachItem = eachQuery !== undefined;
+      // A hole no field answers would leave every item without what it does, unseen: a field is one the data declares.
+      const checkItemHole = (hole: string, where: string) => {
+        if (hole === 'key' || typeof eachQuery !== 'string' || fieldOf(eachQuery, hole) !== undefined) return;
+        const declared = isObj(data[eachQuery]) && isObj((data[eachQuery] as Obj).fields) ? Object.keys((data[eachQuery] as Obj).fields as Obj) : [];
+        fail(where, `"{{${hole}}}" is not a field of "${eachQuery}" — declare it in /data/${eachQuery}/fields, or write {{key}} (fields: ${declared.length > 0 ? declared.join(', ') : 'none'})`);
+      };
       if (a.action === 'open-link') {
-        // The item an event is about, when the part it names is made per item: {{key}} and {{<field>}} are its.
-        const onPart = isObj(on) && typeof on.part === 'string' ? on.part : undefined;
-        const eachQuery = onPart !== undefined ? ids.get(onPart.split('/')[0]!)?.part.each : undefined;
-        const eachItem = eachQuery !== undefined;
         if (!isTriggerLink(a.url)) fail(`${actionAt}/url`, 'a link is an https:// address or a path here ("/…")');
         else {
           const authority = /^https:\/\/[^/?#]*/.exec(a.url)?.[0] ?? '';
@@ -1456,17 +1462,33 @@ export function validateBoard(input: unknown): BoardIssue[] {
             if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for an event of a part made per item (each)`);
             else if (!/^[\w.-]+$/.test(hole)) fail(`${actionAt}/url`, `"{{${name}}}" — write {{key}} for the item's key or {{field}} with a field name`);
             else if (authority.includes('{{')) fail(`${actionAt}/url`, 'an item’s value fills the path, query or fragment of a link — not the address it goes to (the scheme, host and port stay written out)');
-            // A hole no field answers would leave every item without its link, unseen: a field is one the data declares.
-            else if (hole !== 'key' && typeof eachQuery === 'string' && fieldOf(eachQuery, hole) === undefined) {
-              const declared = isObj(data[eachQuery]) && isObj((data[eachQuery] as Obj).fields) ? Object.keys((data[eachQuery] as Obj).fields as Obj) : [];
-              fail(`${actionAt}/url`, `"{{${hole}}}" is not a field of "${eachQuery}" — declare it in /data/${eachQuery}/fields, or write {{key}} (fields: ${declared.length > 0 ? declared.join(', ') : 'none'})`);
-            }
+            else checkItemHole(hole, `${actionAt}/url`);
           }
         }
       } else if (a.action === 'focus') targetOf(a.part, `${actionAt}/part`);
       else if (a.action === 'emit') { if (typeof a.name !== 'string' || a.name === '' || a.name.length > 64) fail(`${actionAt}/name`, 'an event is named, 1 to 64 characters: "name": "<event>"'); }
       else if (a.action === 'go-to-board') { if (typeof a.board !== 'string' || a.board === '' || a.board.length > 100) fail(`${actionAt}/board`, '"board" is the id of another board of this workspace'); }
-      else fail(`${actionAt}/action`, `"${String(a.action)}" is not an action — open-link · focus · emit · go-to-board`);
+      else if (a.action === 'set-variable') {
+        // Only a person's click chooses: a status or the board's opening that did would let a board turn its own pages.
+        if (on !== undefined && on.event !== 'click') fail(actionAt, 'a variable is set by a click on a part — "on": { "event": "click", "part": … }');
+        const variables = variablesOf(board);
+        const variable = typeof a.variable === 'string' && Object.keys(variables).includes(a.variable) ? variables[a.variable] : undefined;
+        if (variable === undefined) fail(`${actionAt}/variable`, `no variable "${String(a.variable)}" — ${Object.keys(variables).length > 0 ? `declared: ${list(Object.keys(variables))}` : 'the board declares none; declare it under /variables'}`);
+        if (typeof a.value !== 'string' || a.value === '' || a.value.length > 200) fail(`${actionAt}/value`, '"value" is what the variable becomes, as text: written out, or {{key}} for the key of the item clicked');
+        else {
+          const holes = matchesOf(a.value, HOLE).map(m => m[1]!.trim());
+          for (const hole of holes) {
+            if (!eachItem) fail(`${actionAt}/value`, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each)`);
+            else if (!/^[\w.-]+$/.test(hole)) fail(`${actionAt}/value`, `"{{${hole}}}" — write {{key}} for the item's key or {{field}} with a field name`);
+            else checkItemHole(hole, `${actionAt}/value`);
+          }
+          if (holes.length === 0 && variable !== undefined) {
+            if (Array.isArray(variable.options) && !variable.options.includes(a.value)) fail(`${actionAt}/value`, `"${a.value}" is not one of the options of "${String(a.variable)}" — ${list(variable.options)}`);
+            else if (isFree(variable) && !isValueOfKind(variable.kind!, a.value)) fail(`${actionAt}/value`, `"${a.value}" is not a ${variable.kind} — what "${String(a.variable)}" takes`);
+          }
+        }
+      }
+      else fail(`${actionAt}/action`, `"${String(a.action)}" is not an action — open-link · focus · emit · go-to-board · set-variable`);
     }
   }
 

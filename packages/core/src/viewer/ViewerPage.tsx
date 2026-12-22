@@ -21,7 +21,7 @@ import { AttributionLine, boardAttributions, showsExampleData } from './attribut
 import { ElementHost } from '../renderer/element-view.js';
 import { boardStateOf, type BoardState } from '../board-state.js';
 import type { BoardInput, PartInput } from '../board-input.js';
-import { focusPart, useTriggers, type BoardEvent } from './use-triggers.js';
+import { focusPart, useTriggers, type BoardEvent, type VariableChoice } from './use-triggers.js';
 
 export interface ViewerPageProps {
   /** Where the values come from. The page reads again when this is another array (by identity) and not when it is the same one — so a host
@@ -91,6 +91,10 @@ export interface ViewerPageProps {
   /** Called when a trigger asks to show another board of the same workspace (`go-to-board`). Without it, nothing
    *  happens — the viewer does not go anywhere on its own. */
   onNavigate?: (target: { board: string }) => void;
+  /** Called when a click on a part gives one of the board's variables a value (`set-variable`). A document is drawn at the
+   *  values it was made with, so the host answers with the document for the new one; `BoardView` does that itself.
+   *  Without it, nothing happens. */
+  onVariable?: (choice: VariableChoice) => void;
   /** The origins a trigger's link may open (`open-link`), besides paths on this installation. Left out: any `https`
    *  address. */
   linkOrigins?: readonly string[];
@@ -135,6 +139,7 @@ export function ViewerPage({
   boardId,
   onTrigger,
   onNavigate,
+  onVariable,
   linkOrigins,
   contextMenu = true,
   zoomButtons = false,
@@ -187,7 +192,7 @@ export function ViewerPage({
     if (resolved?.kind === 'grid' && !surface.current) pendingFocus.current = node;
     else focusPart(resolved, node, focusOn, surface.current);
   }, [resolved, focusOn]);
-  const triggers = useTriggers(document, resolved, { boardId, onTrigger, onNavigate, linkOrigins, focus });
+  const triggers = useTriggers(document, resolved, { boardId, onTrigger, onNavigate, onVariable, linkOrigins, focus });
   const { activatable, activate, elementEvent } = triggers;
   // Fit whenever a document covering a new area is shown — not on a preview refresh, which is only
   // new values for the same document, nor on a document replaced within the same area.

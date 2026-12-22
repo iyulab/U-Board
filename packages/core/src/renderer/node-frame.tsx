@@ -118,6 +118,8 @@ export interface NodeFrameProps {
   looks?: Record<string, StateLook>;
   /** The part is marked out from the others like it (`Placed.highlight`) — a ring in the board's accent around it, apart from its state. */
   highlighted?: boolean;
+  /** Whether the part is the one chosen among those a click chooses from (`Placed.chosen`) — said as a pressed button. */
+  chosen?: boolean;
   /** The part is faded (`Placed.dim`) — drawn at a fraction of its strength while the rest of its kind stands out. */
   dimmed?: boolean;
   /** What a click on the part does (a board’s `click` trigger) — the frame then is a button, Enter and Space included. */
@@ -145,7 +147,7 @@ export interface NodeFrameProps {
  * When it has states, the one it is in is named on it and drawn by its look around the frame — never in place of the
  * quality’s border.
  */
-export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, state, looks, highlighted, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps) {
+export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, state, looks, highlighted, chosen, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
@@ -169,11 +171,12 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
         ...(look?.outline && { boxShadow: `0 0 0 3px ${drawingColor(look.outline, appearance ?? 'light', accent)}` }),
         ...(look?.hidden && { visibility: 'hidden' as const }),
         ...(dimmed && { opacity: 0.35 }),
-        ...(highlighted && { outline: `3px solid ${drawingColor('accent', appearance ?? 'light', accent)}`, outlineOffset: 2 }),
+        ...(highlighted && { outline: `3px solid ${drawingColor('accent', appearance ?? 'light', accent)}`, outlineOffset: 2, ...(skin?.radius !== undefined && { borderRadius: skin.radius }) }),
         ...(onActivate && { cursor: 'pointer' }),
       }}
       {...(onActivate && {
         role: 'button',
+        ...(chosen !== undefined && { 'aria-pressed': chosen }),
         'aria-label': name?.trim() || nodeId,
         tabIndex: 0,
         onClick: onActivate,

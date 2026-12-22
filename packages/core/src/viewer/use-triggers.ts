@@ -13,6 +13,12 @@ export interface BoardEvent {
   board?: string;
 }
 
+/** A value a person chose for one of the board's variables by clicking a part (`set-variable`). */
+export interface VariableChoice {
+  variable: string;
+  value: string;
+}
+
 export interface TriggerHandlers {
   /** The board's id, for `{{board}}` in a link and for the events it hands the host. */
   boardId?: string;
@@ -20,6 +26,8 @@ export interface TriggerHandlers {
   onTrigger?: (event: BoardEvent) => void;
   /** Called for a `go-to-board` action. Without it, the action does nothing. */
   onNavigate?: (target: { board: string }) => void;
+  /** Called for a `set-variable` action. Without it, the action does nothing. */
+  onVariable?: (choice: VariableChoice) => void;
   /** The origins an `open-link` may open besides this installation's own paths — any `https` origin when left out. */
   linkOrigins?: readonly string[];
   /** Brings a part into view — a `focus` action. */
@@ -42,7 +50,7 @@ export interface Triggers {
  * cannot drive its actions without end. A `click` is not limited: it is one deliberate input, and a person choosing one
  * part after another is not a loop.
  * The actions it carries out only show, move and tell: a link in a new tab, a part brought into view, an event or a
- * request to navigate handed to the host.
+ * request to navigate handed to the host, or a variable of the board given another value.
  */
 export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | null, handlers: TriggerHandlers): Triggers {
   const latest = useRef({ doc, handlers });
@@ -50,6 +58,7 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
     latest.current = { doc, handlers };
   });
   const states = useRef<Record<string, string | undefined> | undefined>(undefined);
+  const reads = useRef<{ doc: ViewDocument; of: Map<string, string> } | undefined>(undefined);
   const opened = useRef(false);
   const limit = useRef(new FiringLimit());
 
@@ -73,6 +82,15 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
       return;
     }
     const now = Object.fromEntries(placedIn(resolved).map(part => [part.id, part.state]));
+    // A part that reads something else than before — its variable took another value — has not entered or left a state: it
+    // is about another thing now, seen for the first time.
+    const { doc: shown } = latest.current;
+    if (reads.current?.doc !== shown) {
+      const of = new Map(placedIn(shown).map(part => [part.id, JSON.stringify(part.widget.bindings ?? {})]));
+      const before = reads.current?.of;
+      if (before && states.current) states.current = Object.fromEntries(Object.entries(states.current).filter(([id]) => before.get(id) === of.get(id)));
+      reads.current = { doc: shown, of };
+    }
     const changes = stateChanges(states.current, now);
     states.current = now;
     if (!opened.current) {
@@ -107,6 +125,9 @@ function carryOut(action: TriggerAction, from: { node?: string; state?: string }
       return;
     case 'go-to-board':
       on.onNavigate?.({ board: action.board });
+      return;
+    case 'set-variable':
+      on.onVariable?.({ variable: action.variable, value: action.value });
       return;
   }
 }

@@ -136,9 +136,9 @@ A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "e
 raises (\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
 \`field\` whose state it is unless the part has its own) or the board opened
 (\`"open"\`); \`when\` keeps it to a part in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
-\`{{status}}\` · \`{{board}}\` filled in), brings a part into view (\`focus\`), hands the host an event (\`emit\`) or asks for
-another board (\`go-to-board\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
-item at once: \`open-link\`'s \`url\` may then hold
+\`{{status}}\` · \`{{board}}\` filled in), brings a part into view (\`focus\`), hands the host an event (\`emit\`), asks for
+another board (\`go-to-board\`) or, on a click, sets a variable (\`set-variable\`, \`variable\` and \`value\`): what reads it redraws, the chosen part is marked. A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
+item at once: \`open-link\`'s \`url\` and \`set-variable\`'s \`value\` may then hold
 \`{{key}}\` and \`{{field}}\` of the item: \`"/orders/{{key}}?line={{line}}"\`, holes in the path, query or fragment only.`,
 
     `## Rules

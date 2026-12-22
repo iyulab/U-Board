@@ -8,7 +8,7 @@ go. [Concepts](concepts.md) explains the terms; the [API reference](api-referenc
 |---|---|
 | Where a board is stored, and who may read or change it | The board language, its check, and a viewer that draws a board from a document |
 | An adapter for each system whose values the board shows | The contract an adapter meets, and what the viewer does with a value's quality, age and note |
-| The values a person chooses (a line, a day) | `variables`: the board is drawn at them, and again when they change |
+| The values a person chooses (a line, a day) | `variables`: the board is drawn at them, and again when they change. A part of the board can choose one itself (`set-variable`), told to `onVariable` |
 | What happens when a person acts on a part | Calls to your code (`onTrigger`, `onInput`) — nothing is written anywhere |
 | A chat panel and a model, if an assistant should draw boards | The same tools as an MCP server, as functions you give your own model (`@iyulab/u-board-mcp/tools`) |
 | A board as a file — for a report, a record, a share | A picture of it as a PNG (`renderBoard` in `@iyulab/u-board-mcp/render`, with Chrome or Edge on the computer), and a print that keeps its colours |
