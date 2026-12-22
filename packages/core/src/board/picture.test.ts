@@ -707,6 +707,37 @@ describe('the picture model of a v2 board', () => {
     expect([read('style.stroke'), read('style.dash'), read('style.strokeWidth'), read('label')]).toEqual(['alarm', 'flowing', 2, 0]);
   });
 
+  it('makes dots travel along a link or a line — always, or while a field says so — and a status that dashes still dashes it', () => {
+    const b = board(
+      { P1: { as: 'stat', of: 'pumps[P1]', show: 'flow' }, P2: { as: 'stat', of: 'pumps[P2]', show: 'flow' } },
+      {
+        kind: 'canvas', size: [600, 300], place: { P1: [10, 10, 150, 80], P2: [300, 10, 150, 80] },
+        links: { always: { from: 'P1', to: 'P2', flow: true }, field: { from: 'P1', to: 'P2', of: 'pumps[P2]', flow: 'on', dash: true }, state: { from: 'P1', to: 'P2', of: 'pumps[P2]', show: 'state', flow: true } },
+        shapes: { always: { line: [[0, 0], [90, 0]], flow: true }, field: { path: 'M0 0 L90 0', of: 'pumps[P2]', show: 'state', flow: 'on' } },
+      },
+    );
+    b.statuses = { running: { tone: 'ok', label: 'Running' }, tripped: { tone: 'alarm', label: 'Tripped', emphasis: 'hatch' } };
+    const doc = view(b);
+    if (doc.kind !== 'canvas') throw new Error('a canvas');
+    const link = (id: string) => doc.connectors.find(c => c.id === `link.${id}`)!;
+    expect(link('always').style!.dash).toBe('flowing');
+    expect(link('field').bindings!['style.dash']!.map).toEqual({ values: { true: 'flowing' }, otherwise: 'dashed' });
+    expect((link('state').bindings!['style.dash']!.map as { values: Record<string, string> }).values).toMatchObject({ run: 'flowing', trip: 'dashed' });
+    expect(nodeOf(doc, 'shape.always').widget.props).toMatchObject({ form: 'flowing', tone: 'idle' });
+    expect(nodeOf(doc, 'shape.always').widget.bindings).toBeUndefined();
+    expect(nodeOf(doc, 'shape.field').widget.bindings!.form!.map).toEqual({ values: { true: 'flowing' }, otherwise: '' });
+  });
+
+  it("reads how much a stat moved from a field, with that field's unit and the polarity", () => {
+    const b = board({ s: { as: 'stat', of: 'totals', show: 'output', change: 'moved', polarity: 'lower-better' } }, { kind: 'grid', items: ['s'] });
+    b.data!.totals!.fields!.moved = { at: '/oee', unit: 'pt' };
+    const widget = nodeOf(view(b), 's').widget;
+    expect(widget.props).toMatchObject({ data: { changeUnit: 'pt', polarity: 'lower-better' } });
+    expect(widget.bindings!['data.change']).toBeDefined();
+    const plain = board({ s: { as: 'stat', of: 'totals', show: 'output' } }, { kind: 'grid', items: ['s'] });
+    expect(nodeOf(view(plain), 's').widget.props).not.toHaveProperty('data.changeUnit');
+  });
+
   it('leaves a link without a label for the value whose name is empty — the normal one says nothing', () => {
     const b = board(
       { P1: { as: 'stat', of: 'pumps[P1]', show: 'flow' }, P2: { as: 'stat', of: 'pumps[P2]', show: 'flow' } },
@@ -1769,7 +1800,7 @@ describe('a word a kind reads itself changes its picture', () => {
   const OWN: Record<string, Record<string, unknown>> = {
     'status-card': { meter: 'flow', subtitle: 'Line 1', note: 'checked', state: 'state', numerals: { scale: 'large' } },
     header: { kicker: 'Plant', subtitle: 'Shift A', clock: true, time: 'updatedAt', date: 'updatedAt', since: 'updatedAt', scale: 'large', kickerInk: 'accent' },
-    stat: { trend: 'oee', numerals: { scale: 'large' } },
+    stat: { trend: 'oee', change: 'oee', polarity: 'lower-better', numerals: { scale: 'large' } },
     'stat-list': { state: 'temp', numerals: { scale: 'large' } },
     list: { primary: 'flow', secondary: 'state', trailing: 'rpm', badge: 'state', time: 'updatedAt', state: 'state', max: 1, variant: 'tiles', numerals: { scale: 'large' } },
     table: { state: 'state' },
@@ -1779,7 +1810,7 @@ describe('a word a kind reads itself changes its picture', () => {
     label: { scale: 'small', ink: 'muted', face: 'pill' },
   };
   // Words whose picture needs more than this sample holds, each with what covers it instead.
-  const NOT_SHOWN: Record<string, string> = {};
+  const NOT_SHOWN: Record<string, string> = { 'stat.polarity': 'colours a change: «reads how much a stat moved»' };
   for (const kind of PART_KINDS.filter(k => OWN[k.kind] !== undefined)) {
     it(`${kind.kind}: ${kind.own.join(' · ')}`, () => {
       const drawing = (extra: Record<string, unknown>) => {

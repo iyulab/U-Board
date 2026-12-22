@@ -39,7 +39,7 @@ export interface WidgetLibraryTools {
  * raised for what it fixes without the language growing by itself — a word comes in here being taken off, with its line in the
  * rulebook and the reference.
  */
-export const NOT_YET_NAMED: { options: readonly string[]; words: readonly string[] } = { options: ['lastValue'], words: ['segments', 'glass'] };
+export const NOT_YET_NAMED: { options: readonly string[]; words: readonly string[] } = { options: [], words: [] };
 
 /** The catalog as the library reports it now, without what the language does not name yet. */
 export function readWidgetCatalog(tools: WidgetLibraryTools): WidgetCatalogEntry[] {

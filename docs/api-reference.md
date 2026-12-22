@@ -314,8 +314,8 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
 - **General built-ins**, each drawn by a widget of [`@iyulab/u-widgets`](https://github.com/iyulab/u-widgets):
   `status-card`, `header`, `stat`, `stat-list`, `list`, `table`, `bar-list`, `status-grid`, `gauge`. The board reads
   some options itself, as fields of what the part reads — a `status-card`'s `meter` (`"<field>"`, or
-  `{ field, min?, max?, form?: 'bar' | 'ring' }`, where `min` and `max` are numbers or the name of a field of the item, as a gauge's
-  `max` is) and `state`, a `stat`'s `trend` (a field of the item holding its recent values, a list of numbers, drawn as a line under the value), a `list`'s `primary` · `secondary` ·
+  `{ field, min?, max?, form?: 'bar' | 'segments' | 'ring' }`, where `min` and `max` are numbers or the name of a field of the item, as a gauge's
+  `max` is) and `state`, a `stat`'s `trend` (a field of the item holding its recent values, a list of numbers, drawn as a line under the value) and `change` (a field holding how much the value moved, written with that field's `unit`, its arrow from its sign; `polarity` — `higher-better` · `lower-better` · `neutral` — says whether a rise is good, and colours it), a `list`'s `primary` · `secondary` ·
   `trailing` · `badge` · `time` — and hands any other option to the widget, which takes only those it lists. A part also sets how it is
   drawn with words, never pixels or colour codes: a `header`'s `scale` (`small` · `regular` · `large` · `xlarge` · `xxlarge` — its heading) and
   `kickerInk` (`muted` · `accent`, the line above it); a `header` also shows the time and the date its data gives — `time` and `date` each name a field
@@ -360,7 +360,7 @@ type GridItem =
 
 - **Canvas** — parts placed by coordinates over a drawing. A part placed without a size takes its kind's. `shapes` are
   purely visual: a `box` (`[x, y, w, h]`, with a `label`), a `text` `at` a point (`size`), a `line` through points or a
-  `path` (absolute `M` · `L` · `C` · `Q` · `Z`), each with an optional `tone`, `width` and `dash`. A `box`, a `line` or a `path` can show a
+  `path` (absolute `M` · `L` · `C` · `Q` · `Z`), each with an optional `tone`, `width` and `dash` — and, for a line or a path, `flow`, as a link's: a pipe or a belt something travels along, in the order of its points. A `box`, a `line` or a `path` can show a
   state as a link does: `of` the data item it reads (a shape in a group reads the group's data), `show` a field with a `state` — its
   outline takes the state's tone — and, for a box or a path, `fill`: `tone` fills it in that tone, `hatch` draws diagonal lines in it
   (which read without colour); a status whose `emphasis` is `hatch` hatches a `tone` fill too. The outline of a line or a path takes the
@@ -399,6 +399,7 @@ type GridItem =
     width?: number;
     weight?: { field: string; bands?: number[]; map?: Record<string, number> };
     dash?: boolean;
+    flow?: boolean | string                                // dots travel along it: always, or while this field is true
     arrow?: 'end' | 'start' | 'both'                       // fixed arrowheads
       | { field: string; map?: Record<string, 'end' | 'start' | 'both' | 'none'>; bands?: (string | number)[] };
   }
@@ -408,7 +409,8 @@ type GridItem =
   `invert` thick. `orthogonal` runs with one turn between the two parts, as pipes and wiring are drawn;
   `curved` bows to the left of the way it runs, as flows on a map are drawn. `weight` reads the width from a field —
   an amount, not a status: bands from the width below the first number up (`[2, 8, 3.5, 15, 5]`), or a map of raw
-  values (`"*"` for the rest). `arrow` puts arrowheads at the `end` (toward `to`), the `start` (toward `from`) or
+  values (`"*"` for the rest). `flow` says something travels along it, from `from` toward `to` — `true` always, or the name of a
+  field that is true while it does (a pump that runs). `arrow` puts arrowheads at the `end` (toward `to`), the `start` (toward `from`) or
   `both` — or reads them from a field when a flow reverses: a map of its words
   (`{ "field": "dir", "map": { "forward": "end", "reverse": "start", "*": "none" } }`) or bands of its sign
   (`{ "field": "power", "bands": ["start", 0, "end"] }` — zero falls in the band from 0 up, so map the word when zero

@@ -212,6 +212,7 @@ export function boardSchema(): Schema {
           tone: ref('tone'),
           width: { type: 'number', exclusiveMinimum: 0 },
           dash: { type: 'boolean' },
+          flow: { type: ['boolean', 'string'], description: 'A line or a path: dots travel along it, in the order of its points — true always, or the name of a field of the item it reads, while it is true.' },
           of: { type: 'string', description: 'A box, a line or a path: the data item it reads — for show.' },
           show: { type: 'string', description: 'The field whose state colours its outline, and fills it with fill.' },
           fill: { enum: ['tone', 'hatch'], description: 'A box or a path that shows a state: filled in its tone, or hatched in it (a second channel that reads without colour).' },
@@ -244,6 +245,7 @@ export function boardSchema(): Schema {
             },
           },
           dash: { type: 'boolean', description: 'Dashed always.' },
+          flow: { type: ['boolean', 'string'], description: 'Dots travel along it, from from toward to: true always, or the name of a field of the item it reads — while it is true.' },
           arrow: {
             description: 'Its arrowheads: "end" (toward to), "start" (toward from) or "both" — or from a field of the item it reads, as a direction that reverses: a map { "<raw>": "end", "*": "none" } or bands of a number ["start", 0, "end"] (the ends below the first number, then from each number up).',
             oneOf: [

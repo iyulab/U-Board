@@ -105,6 +105,8 @@ const PALETTE_KEYS = ['paper', 'ink', 'muted', 'rule', 'ground', 'backdrop'];
 /** The sides of a marker's point its words may go on. */
 const MARKER_SIDES = ['right', 'left', 'above', 'below', 'auto'];
 /** The shapes a marker's point is drawn in — the same three its drawing (`MARKER` in `builtins.ts`) takes. */
+/** Whether a rise is good news — the widget library's words. */
+const POLARITIES = ['higher-better', 'lower-better', 'neutral'];
 const MARKER_SHAPES = ['dot', 'pin', 'ring'];
 const BOARD_SECTIONS = ['board', 'statuses', 'symbols', 'elements', 'variables', 'data', 'presets', 'parts', 'layout', 'triggers'] as const;
 
@@ -115,7 +117,7 @@ const PROP_TYPES = ['number', 'string', 'boolean', 'list', 'object'];
 const HOLE = /\{\{([^}]*)\}\}/g;
 
 /** What a link has (`Link`). */
-const LINK_KEYS = ['from', 'to', 'of', 'show', 'label', 'tone', 'route', 'width', 'weight', 'dash', 'arrow'] as const;
+const LINK_KEYS = ['from', 'to', 'of', 'show', 'label', 'tone', 'route', 'width', 'weight', 'dash', 'flow', 'arrow'] as const;
 
 /** The `{{$name}}` and `[$name]` a text reads, and the names they say. */
 const VARIABLE_NAMES = /\{\{\s*\$([\w-]+)\s*\}\}|\[\$([\w-]+)\]/g;
@@ -622,6 +624,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
     if (kind.kind === 'marker' && part.shape !== undefined && !MARKER_SHAPES.includes(part.shape as string)) fail(`${at}/shape`, `"shape" is how the point is drawn — ${MARKER_SHAPES.join(' · ')} (a drawing of the board's own is "symbol")`);
     checkStyleOptions(part, kind.kind, at);
     if (kind.kind === 'stat' && part.trend !== undefined && typeof part.trend !== 'string') fail(`${at}/trend`, '"trend" names a field of the item holding its recent values, a list of numbers');
+    if (kind.kind === 'stat' && part.change !== undefined && typeof part.change !== 'string') fail(`${at}/change`, '"change" names a field of the item holding how much the value moved, a number — its unit is that field’s');
+    if (kind.kind === 'stat' && part.polarity !== undefined) {
+      if (!POLARITIES.includes(part.polarity as string)) fail(`${at}/polarity`, `"polarity" is whether a rise is good — ${POLARITIES.join(' · ')}`);
+      else if (part.change === undefined) fail(`${at}/polarity`, '"polarity" colours the change — name the field that holds it with "change"');
+    }
     // A `state` option names the field whose state colours the rows (or the card): it needs a state to give.
     if (part.state !== undefined && kind.own.includes('state')) {
       if (typeof part.state !== 'string') fail(`${at}/state`, '"state" names a field of what the part reads');
@@ -699,7 +706,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
    */
   const checkMeter = (meter: unknown, at: string) => {
     if (typeof meter === 'string') return;
-    const shape = 'a meter is "<field>" or { "field": "<field>", "min"?, "max"?, "form"?: "bar" | "ring" }';
+    const shape = 'a meter is "<field>" or { "field": "<field>", "min"?, "max"?, "form"?: "bar" | "segments" | "ring" }';
     if (!isObj(meter) || typeof meter.field !== 'string') { fail(at, shape); return; }
     for (const key of Object.keys(meter)) if (!['field', 'min', 'max', 'form'].includes(key)) fail(`${at}/${key}`, shape);
     for (const key of ['min', 'max'] as const) {
@@ -712,7 +719,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
       const max = isNum(meter.max) ? meter.max : meter.max === undefined ? 100 : null;
       if (min !== null && max !== null && max <= min) fail(`${at}/max`, `a meter’s max is above its min (${min})`);
     }
-    if (meter.form !== undefined && meter.form !== 'bar' && meter.form !== 'ring') fail(`${at}/form`, 'a meter’s form is "bar" or "ring"');
+    if (meter.form !== undefined && !['bar', 'segments', 'ring'].includes(meter.form as string)) fail(`${at}/form`, 'a meter’s form is "bar", "segments" or "ring"');
   };
 
   /** Preset options already reported — a preset many parts use is reported once. */
@@ -1052,6 +1059,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
         fail(`${shapeAt}/${key}`, key === 'width' ? `a shape's width is a number above 0 — or 0, for a box or a path that has a "fill" and no outline` : `a shape's ${key} is a number above 0`);
       }
       if (s.dash !== undefined && typeof s.dash !== 'boolean') fail(`${shapeAt}/dash`, 'dash is true or false');
+      if (s.flow !== undefined) {
+        if (s.line === undefined && s.path === undefined) fail(`${shapeAt}/flow`, 'something travels along a line or a path — a box and a text have no way to run; leave "flow" out');
+        else if (typeof s.flow !== 'boolean' && !(typeof s.flow === 'string' && s.flow !== '')) fail(`${shapeAt}/flow`, 'flow is true — dots travel along the line, in the order of its points — or the name of a field that is true while it flows');
+        else if (typeof s.flow === 'string' && s.of === undefined && !groupReads) fail(`${shapeAt}/flow`, 'a flow from a field reads it "of" a data item — give "of" too');
+      }
       checkShapeState(s, shapeAt, groupReads);
     }
   };
@@ -1073,7 +1085,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
     if (s.show === undefined) {
       // A fill with no state is the shape's own tone, drawn the same way (`tone`: a tint of it, `hatch`: lines of it).
       if (s.of === undefined && s.fill !== undefined) return;
-      if (s.of !== undefined) fail(`${at}/show`, 'a shape shows the state of a field "of" a data item — give "show": "<field>"');
+      if (s.of !== undefined && typeof s.flow !== 'string') fail(`${at}/show`, 'a shape shows the state of a field "of" a data item — give "show": "<field>"');
       return;
     }
     if (typeof s.show !== 'string') { fail(`${at}/show`, '"show" names a field of the item the shape reads'); return; }
@@ -1115,6 +1127,8 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (l.width !== undefined && !(isNum(l.width) && l.width > 0)) fail(`${linkAt}/width`, 'a link\u2019s width is a number above 0');
       if (l.label !== undefined && typeof l.label !== 'string') fail(`${linkAt}/label`, 'a link\u2019s label is words — a string, with {{field}} for a value');
       if (l.dash !== undefined && typeof l.dash !== 'boolean') fail(`${linkAt}/dash`, 'dash is true or false');
+      if (l.flow !== undefined && typeof l.flow !== 'boolean' && !(typeof l.flow === 'string' && l.flow !== '')) fail(`${linkAt}/flow`, 'flow is true — dots travel along the link, from "from" toward "to" — or the name of a field that is true while it flows');
+      else if (typeof l.flow === 'string' && l.of === undefined && !groupReads) fail(`${linkAt}/flow`, 'a flow from a field reads it "of" a data item — give "of" too');
       if (l.weight !== undefined) checkWeight(l, `${linkAt}/weight`, groupReads);
       if (l.arrow !== undefined) checkArrow(l, `${linkAt}/arrow`, groupReads);
       checkTexts(l, linkAt, reads);

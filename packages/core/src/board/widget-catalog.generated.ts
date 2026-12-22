@@ -104,6 +104,7 @@ export const WIDGET_CATALOG: readonly WidgetCatalogEntry[] = [
       "grid",
       "animate",
       "showLabel",
+      "lastValue",
       "echarts"
     ],
     "mappingKeys": [
@@ -184,6 +185,7 @@ export const WIDGET_CATALOG: readonly WidgetCatalogEntry[] = [
       "grid",
       "animate",
       "showLabel",
+      "lastValue",
       "echarts"
     ],
     "mappingKeys": [
@@ -539,6 +541,7 @@ export const WIDGET_CATALOG: readonly WidgetCatalogEntry[] = [
     "choices": {
       "form": [
         "arc",
+        "segments",
         "vertical",
         "tank",
         "thermometer"
@@ -574,6 +577,7 @@ export const WIDGET_CATALOG: readonly WidgetCatalogEntry[] = [
     "choices": {
       "form": [
         "bar",
+        "segments",
         "pictogram"
       ],
       "sort": [
@@ -742,6 +746,7 @@ export const WIDGET_CATALOG: readonly WidgetCatalogEntry[] = [
       ],
       "frame": [
         "card",
+        "glass",
         "flat",
         "glow",
         "plate",
@@ -884,6 +889,7 @@ export const WIDGET_CATALOG: readonly WidgetCatalogEntry[] = [
     "choices": {
       "frame": [
         "card",
+        "glass",
         "flat",
         "glow",
         "plate",

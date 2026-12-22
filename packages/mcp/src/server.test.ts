@@ -208,7 +208,7 @@ describe('u-board-mcp', () => {
     const { value: several } = await call('describe', { topic: 'kind:gauge, stat,gauge,nope' });
     expect(Object.keys(several)).toEqual(['gauge', 'stat', 'nope']);
     expect(several.gauge).toEqual(gauge);
-    expect(several.stat).toMatchObject({ kind: 'stat', own: ['trend', 'numerals'] });
+    expect(several.stat).toMatchObject({ kind: 'stat', own: ['trend', 'change', 'polarity', 'numerals'] });
     expect(several.nope.error).toMatch(/no kind "nope" — the kinds are/);
     // An option or a word the installed widget library has and the board language does not name yet would be refused.
     for (const kind of PART_KINDS) {

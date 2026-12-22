@@ -262,7 +262,30 @@ describe('validateBoard', () => {
     ]);
     // A key a link does not have would be stored and never drawn.
     expect(issues(board({ a: { from: 'P1', to: 'pumps/P2', color: 'blue' } }))).toEqual([
-      '/layout/links/a/color: a link has no "color" — it has from, to, of, show, label, tone, route, width, weight, dash, arrow',
+      '/layout/links/a/color: a link has no "color" — it has from, to, of, show, label, tone, route, width, weight, dash, flow, arrow',
+    ]);
+  });
+
+  it('takes a flow on a link, a line or a path — always, or from a field of the item read — and not on a box', () => {
+    const board = (links: Record<string, unknown>, shapes: Record<string, unknown> = {}) => canvas(
+      { a: { as: 'marker', of: 'equipment[P1]' }, b: { as: 'marker', of: 'equipment[P2]' } },
+      { kind: 'canvas', size: [100, 100], place: { a: [0, 0], b: [50, 50] }, links, shapes },
+    );
+    expect(issues(board({ l: { from: 'a', to: 'b', flow: true }, m: { from: 'a', to: 'b', of: 'equipment[P1]', flow: 'on' } }, { p: { line: [[0, 0], [9, 9]], flow: true }, q: { path: 'M0 0 L9 9', of: 'equipment[P1]', flow: 'on' } }))).toEqual([]);
+    expect(issues(board({ l: { from: 'a', to: 'b', flow: 'on' }, m: { from: 'a', to: 'b', flow: 3 } }, { x: { box: [0, 0, 9, 9], flow: true }, y: { line: [[0, 0], [9, 9]], flow: 'on' } }))).toEqual([
+      '/layout/shapes/x/flow: something travels along a line or a path — a box and a text have no way to run; leave "flow" out',
+      '/layout/shapes/y/flow: a flow from a field reads it "of" a data item — give "of" too',
+      '/layout/links/l/flow: a flow from a field reads it "of" a data item — give "of" too',
+      '/layout/links/m/flow: flow is true — dots travel along the link, from "from" toward "to" — or the name of a field that is true while it flows',
+    ]);
+  });
+
+  it('takes a stat’s change from a field, with a polarity only beside it', () => {
+    expect(issues(canvas({ s: { as: 'stat', of: 'totals', show: 'load', change: 'delta', polarity: 'lower-better' } }))).toEqual([]);
+    expect(issues(canvas({ s: { as: 'stat', of: 'totals', show: 'load', change: 5 }, t: { as: 'stat', of: 'totals', show: 'load', polarity: 'neutral' }, u: { as: 'stat', of: 'totals', show: 'load', change: 'delta', polarity: 'up' } }))).toEqual([
+      '/parts/s/change: "change" names a field of the item holding how much the value moved, a number — its unit is that field’s',
+      '/parts/t/polarity: "polarity" colours the change — name the field that holds it with "change"',
+      '/parts/u/polarity: "polarity" is whether a rise is good — higher-better · lower-better · neutral',
     ]);
   });
 
@@ -285,7 +308,7 @@ describe('validateBoard', () => {
 
   it("names the values a closed option takes — a widget given another would draw it its own way, without a word", () => {
     expect(issues(canvas({ g: { as: 'gauge', of: 'totals', show: 'load', form: 'dial' } }))).toEqual([
-      '/parts/g/form: "dial" is not a form of a gauge — arc · vertical · tank · thermometer',
+      '/parts/g/form: "dial" is not a form of a gauge — arc · segments · vertical · tank · thermometer',
     ]);
     expect(issues(canvas({ g: { as: 'gauge', of: 'totals', show: 'load', form: 'thermometer' } }))).toEqual([]);
     // An option the board reads itself, or one that takes any text, is not closed by a widget's list.
@@ -324,7 +347,7 @@ describe('validateBoard', () => {
       m: { as: 'marker', of: 'equipment[PR-01]', shape: 'ring' },
     }))).toEqual([]);
     expect(issues(canvas({ s: { as: 'stat', of: 'totals', show: 'load', colour: 'red' }, l: { as: 'label', title: 'Line 1', weight: 700 } }))).toEqual([
-      '/parts/s/colour: "colour" is not an option — options of a stat: trend, numerals, format',
+      '/parts/s/colour: "colour" is not an option — options of a stat: trend, change, polarity, numerals, format',
       '/parts/l/weight: "weight" is not an option — options of a label: scale, ink, face',
     ]);
     // A part has no `where` — the data it reads is what a `where` narrows.
@@ -346,10 +369,10 @@ describe('validateBoard', () => {
       g: { as: 'status-card', show: 'v', of: 'equipment[PR-07]', meter: { field: 'load', min: 5, max: 'capacity' } },
       h: { as: 'status-card', show: 'v', of: 'equipment[PR-08]', meter: { field: 'load', max: '' } },
     }))).toEqual([
-      '/parts/b/meter/colour: a meter is "<field>" or { "field": "<field>", "min"?, "max"?, "form"?: "bar" | "ring" }',
+      '/parts/b/meter/colour: a meter is "<field>" or { "field": "<field>", "min"?, "max"?, "form"?: "bar" | "segments" | "ring" }',
       '/parts/b/meter/max: a meter’s max is above its min (10)',
-      '/parts/b/meter/form: a meter’s form is "bar" or "ring"',
-      '/parts/c/meter: a meter is "<field>" or { "field": "<field>", "min"?, "max"?, "form"?: "bar" | "ring" }',
+      '/parts/b/meter/form: a meter’s form is "bar", "segments" or "ring"',
+      '/parts/c/meter: a meter is "<field>" or { "field": "<field>", "min"?, "max"?, "form"?: "bar" | "segments" | "ring" }',
       '/parts/e/meter/min: "min" is a number, or the name of a field of what the part reads',
       '/parts/h/meter/max: "max" is a number, or the name of a field of what the part reads',
     ]);
@@ -457,7 +480,7 @@ describe('validateBoard', () => {
     const at = (part: Record<string, unknown>) => validateBoard(canvas({ p: part }, { kind: 'canvas', size: [100, 100], place: { p: [0, 0, 50, 50] } }) as never).filter(i => !i.hint).map(i => `${i.at}: ${i.message}`);
     expect(at({ as: 'header', title: 'T', frame: 'block', titles: 'tab' })).toEqual([]);
     expect(at({ as: 'chart.line', of: 'equipment', x: 'id', y: 'flow', frame: 'none', titles: 'plain' })).toEqual([]);
-    expect(at({ as: 'header', title: 'T', frame: 'frilly' })).toEqual(['/parts/p/frame: "frilly" is not a frame of a header — card · flat · glow · plate · ticket · postage · tape · bevel · well · block · double · none']);
+    expect(at({ as: 'header', title: 'T', frame: 'frilly' })).toEqual(['/parts/p/frame: "frilly" is not a frame of a header — card · glass · flat · glow · plate · ticket · postage · tape · bevel · well · block · double · none']);
     expect(at({ as: 'header', title: 'T', titles: 'ribbon' })).toEqual(['/parts/p/titles: "ribbon" is not a titles of a header — plain · band · tab']);
     expect(at({ as: 'legend', frame: 'block' })).toEqual([expect.stringContaining('/parts/p/frame: "frame" is not an option')]);
     expect(at({ as: 'label', title: 'T', titles: 'band' })).toEqual([expect.stringContaining('/parts/p/titles: "titles" is not an option')]);
@@ -737,7 +760,7 @@ describe('validateBoard', () => {
     };
     expect(issues(board)).toEqual([
       '/board/theme: a theme is "light" or "dark"',
-      '/board/skin/frame: "stamp" is not a frame — use card · flat · glow · plate · ticket · postage · tape · bevel · well · block · double',
+      '/board/skin/frame: "stamp" is not a frame — use card · glass · flat · glow · plate · ticket · postage · tape · bevel · well · block · double',
       '/layout/shapes/bad/line: a line is two or more [x, y] points',
       '/layout/shapes/rel/path: a path uses absolute M · L · C · Q · Z and numbers only',
       '/layout/shapes/two: a shape is one of a "box", a "text" with "at", a "line" or a "path"',

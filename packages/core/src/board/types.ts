@@ -16,7 +16,7 @@ export { EMPHASES, TONES } from '../tones.js';
 export type { Emphasis, Tone };
 
 /** The panel a framed part is drawn in. */
-export const FRAMES = ['card', 'flat', 'glow', 'plate', 'ticket', 'postage', 'tape', 'bevel', 'well', 'block', 'double'] as const;
+export const FRAMES = ['card', 'glass', 'flat', 'glow', 'plate', 'ticket', 'postage', 'tape', 'bevel', 'well', 'block', 'double'] as const;
 export { NUMERAL_FACES, NUMERAL_SCALES, type NumeralFace, type NumeralScale } from '../numerals.js';
 export type Frame = (typeof FRAMES)[number];
 
@@ -167,11 +167,11 @@ export interface GroupPart extends Part {
 }
 
 /**
- * A status card's meter: one field against its range, as a bar or a ring — the field's name, or the field with its
+ * A status card's meter: one field against its range, as a bar, a bar cut into segments or a ring — the field's name, or the field with its
  * range (`min` 0 and `max` 100 when absent) and its form. An end of the range is a number written in the board, or the
  * name of a field of what the part reads — a capacity — as a gauge's `max` is. The field's unit, format and state go with it.
  */
-export type Meter = string | { field: string; min?: number | string; max?: number | string; form?: 'bar' | 'ring' };
+export type Meter = string | { field: string; min?: number | string; max?: number | string; form?: 'bar' | 'segments' | 'ring' };
 
 /** `[x, y]`, or `[x, y, width, height]`, on the canvas. */
 export type Place = [number, number] | [number, number, number, number];
@@ -189,6 +189,9 @@ export interface Shape {
   tone?: Tone;
   width?: number;
   dash?: boolean;
+  /** A line or a path something travels along, in the order of its points — a pipe, a belt: always (`true`), or while a field of the
+   *  item it reads is true. As a link's `flow`. */
+  flow?: boolean | string;
   /** A box, a line or a path reads a state as a link does — the data item it reads and the field whose state colours its outline.
    *  A text is drawn as it is. */
   of?: string;
@@ -219,6 +222,10 @@ export interface Link {
    *  width below the first number up (`[2, 8, 3.5, 15, 5]`), or a `map` of raw values (`"*"` for the rest). */
   weight?: Weight;
   dash?: boolean;
+  /** Something travels along it, from `from` toward `to`: always (`true`), or while a field of the item it reads is true — a pump
+   *  that runs, a line that carries. Drawn as dots that travel, which stand still for a reader who asks for less motion. A
+   *  status's `hatch` still dashes a link that always flows. */
+  flow?: boolean | string;
   /** Its arrowheads: at its `end` (toward `to`), its `start` (toward `from`) or `both` — or read from a field of the item
    *  it reads, as a direction is (a flow that reverses): a `map` of raw values, or `bands` of a number (its sign). */
   arrow?: ArrowEnds | Arrow;

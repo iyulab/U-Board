@@ -48,7 +48,7 @@ export function chartMapping(widget: string): readonly string[] {
 const GENERAL: readonly (readonly [kind: string, widget: string, of: PartKind['of'], own?: readonly string[], stands?: Readonly<Record<string, string>>])[] = [
   ['status-card', 'status-card', 'needs', ['meter', 'subtitle', 'note', 'state', 'numerals']],
   ['header', 'header', 'may', ['kicker', 'subtitle', 'clock', 'time', 'date', 'since', 'scale', 'kickerInk']],
-  ['stat', 'metric', 'needs', ['trend', 'numerals']],
+  ['stat', 'metric', 'needs', ['trend', 'change', 'polarity', 'numerals']],
   ['stat-list', 'kv', 'needs', ['state', 'numerals']],
   ['list', 'list', 'needs', ['primary', 'secondary', 'trailing', 'badge', 'time', 'state', 'max', 'variant', 'numerals'], { max: 'maxItems', variant: 'layout' }],
   ['table', 'table', 'needs', ['state']],

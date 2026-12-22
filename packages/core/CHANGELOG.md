@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `change` and `polarity` on a `stat`: how much the value moved, read from a field and written with that field's unit, with an arrow from its sign and — with `polarity` — the good or bad colour.
+- `flow` on a link, and on a `line` or `path` shape: dots travel along it, always (`true`) or while a field of what it reads is true — a belt that runs, a pipe that carries. They stand still for a reader who asks for less motion.
+- The frame `glass`: a see-through pane that blurs the drawing under it.
+- `segments` as a form of a status card's `meter`, a `bar-list` and a `gauge` — a scale cut as an instrument's is — and `lastValue` on `chart.line` and `chart.area`, the newest value written at the line's end.
+
 ## [0.49.0] - 2026-12-26
 
 ### Added
