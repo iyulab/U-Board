@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-22
+
 ### Changed
 
 - Follows `@iyulab/u-widgets` `^0.54.0`: the value of a chart's reference line that has no label is no longer cut off at the plot's right end (on a wide chart `26` showed as `2`). An app that also uses `@iyulab/components` needs its version 4: it is what the widget library's optional peer now asks for.
