@@ -481,6 +481,11 @@ export interface Binding {
    *  value for it: it is read as `disconnected` for the reason `format` — saying so in `message` — and the prop keeps its static value,
    *  where it would be drawn as "[object Object]". Not for a binding whose widget takes a structure (a list, a series, a template's data). */
   scalar?: boolean;
+  /** The value is the rows of a widget that draws a list — a chart, a table, a list, a bar list, a status grid. A reading that is anything
+   *  else — an object keyed by names, a number — is then no value for it: it is read as `disconnected` for the reason `format`, saying so
+   *  in `message`, and the prop keeps its static value, where the widget would draw an error with the reading `live`. A source's `null`
+   *  is taken as it comes. */
+  list?: boolean;
 }
 
 /** What a list value is reduced to: see `Binding.derive`. */

@@ -566,7 +566,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
      */
     const bindList = (key: string, gained: Record<string, ItemField>) => {
       bind(key, undefined);
-      if (bindings[key] && Object.keys(gained).length > 0) bindings[key] = { ...bindings[key]!, itemFields: gained };
+      if (bindings[key]) bindings[key] = { ...bindings[key]!, list: true, ...(Object.keys(gained).length > 0 ? { itemFields: gained } : {}) };
     };
     /** The fields a row gains for `name`: its tone (and mark) when the field has a state, its words when it names them. */
     const rowFields = (name: string | undefined): Record<string, ItemField> => {
@@ -833,7 +833,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       default: {
         if (kind.widget !== undefined && kind.widget.startsWith('chart.')) {
           // A chart reads a list; its mapping (x, y, …) and options sit on the part.
-          bind('data', undefined);
+          bindList('data', {});
           const mappingKeys = chartMapping(kind.widget);
           const mapping = Object.fromEntries(Object.entries(options).filter(([k]) => mappingKeys.includes(k)));
           const rest = Object.fromEntries(Object.entries(options).filter(([k]) => !mappingKeys.includes(k)));

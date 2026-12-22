@@ -12,6 +12,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- A chart, a table, a list, a bar list or a status grid whose read finds something other than a list — an object keyed by names, `{ "p50": 0, "p90": 70 }` — is `disconnected` for the reason `format`, with a message that names what was found. Its reading was `live` while the widget drew an error, so a host that watches the board's state saw a healthy board.
 - The check refuses a chart, a list, a table, a bar list or a status grid that is given one item — `"of": "<data>[<key>]"`, a part or a group made once per item of keyed data (`each`), or a part inside such a group that reads what its group reads. These kinds draw rows: given one item they drew the widget's «invalid spec» card, and a bar list, a status grid and a histogram drew an empty card that reported no problem, on boards the check had accepted. The message says to read the data and keep the rows with the data's `where`, and which kinds show one item.
 
 ## [0.46.0] - 2026-11-26

@@ -852,7 +852,7 @@ element's).
 
 ```ts
 interface Widget { type: string; props?: Record<string, unknown>; bindings?: Record<string, Binding> }
-interface Binding { adapter: string; ref: unknown; at?: string; map?: ValueMap; itemFields?: Record<string, ItemField>; text?: string; scalar?: boolean }
+interface Binding { adapter: string; ref: unknown; at?: string; map?: ValueMap; itemFields?: Record<string, ItemField>; text?: string; scalar?: boolean; list?: boolean }
 ```
 
 A widget's `type` is a widget of the widget library, or a drawing of U-Board's own (`element:<name>`); `bindings` map a
@@ -865,7 +865,9 @@ in an item gains a name the widget reads it by; an item without it gains nothing
 value the widget shows as a text or a number: a reading that is an object or a list is no value for it, so it is read as
 `disconnected` for the reason `format` (the `message` says where in the answer the value has to be named) and the prop keeps
 its static value — it would otherwise be drawn as `[object Object]` with its quality `live`. The picture marks what a part
-shows (a figure, a reading, a state's word), and not what takes a structure (an element's data).
+shows (a figure, a reading, a state's word), and not what takes a structure (an element's data). A binding marked `list` is the
+rows of a widget that draws a list: a reading that is anything but an array — an object keyed by names — is `disconnected` for the
+reason `format` in the same way, where the widget would draw its own error with the quality `live`; `null` is taken as it comes.
 
 ### `resolveDocument(picture, adapters)`
 
