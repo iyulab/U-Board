@@ -5,6 +5,7 @@
 // parts — their kinds, what they read, how they are reused — and every layout with its shapes and links.
 
 import { matchesOf } from '../portable.js';
+import { unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
 import { PART_KINDS, boardWordFor, partKind, type PartKind } from './kinds.js';
 import { isTriggerLink, type ViewSkin } from '../view-document.js';
@@ -115,8 +116,6 @@ const PROP_TYPES = ['number', 'string', 'boolean', 'list', 'object'];
 
 /** `{{…}}` in a text: the name inside, as written. */
 const HOLE = /\{\{([^}]*)\}\}/g;
-/** The chart kinds whose value axis `echarts` reaches (`yAxis`, or `xAxis` for a horizontal bar) — where a `max` / `min` has nowhere else to go. */
-const VALUE_AXIS_KINDS: ReadonlySet<string> = new Set(['chart.bar', 'chart.line', 'chart.area']);
 
 /** What a link has (`Link`). */
 const LINK_KEYS = ['from', 'to', 'of', 'show', 'label', 'tone', 'route', 'width', 'weight', 'dash', 'arrow'] as const;
@@ -406,8 +405,12 @@ export function validateBoard(input: unknown): BoardIssue[] {
       }
       if (f.digits !== undefined && !(Number.isInteger(f.digits) && (f.digits as number) >= 0)) fail(`${fieldAt}/digits`, '"digits" is a whole number of decimal places');
       if (f.format !== undefined && typeof f.format !== 'string') fail(`${fieldAt}/format`, 'a format is a string, as the widgets write values: "number:1", "percent", "time" …');
-      // The widgets read these words, then a number code (`#,##0.0`); anything else is written as the source wrote it.
-      if (typeof f.format === 'string' && !/^(number|compact|currency|percent|date|datetime|time|bytes)(:.*)?$/.test(f.format) && !/[0#]/.test(f.format)) {
+      // The widgets read these words. A number code (`#,##0.0`) is read only in an app that imports the widget library's components entry,
+      // which a board cannot see; anything else is written as the source wrote it.
+      const isWord = typeof f.format !== 'string' || /^(number|compact|currency|percent|date|datetime|time|bytes)(:.*)?$/.test(f.format);
+      if (!isWord && /[0#]/.test(f.format as string)) {
+        issues.push({ at: `${fieldAt}/format`, message: `"${String(f.format)}" is a spreadsheet number code — it is read only where the app imports "@iyulab/u-widgets/components"; elsewhere the value is shown as the source wrote it. A word needs no import: "number:1", "percent:1" (73 is written 73%)`, hint: true });
+      } else if (!isWord) {
         fail(`${fieldAt}/format`, `"${f.format}" is not a format the widgets read — number · compact · currency · percent · date · datetime · time · bytes (digits after a colon: "number:1"), or a number code such as "#,##0.0"`);
       }
       if (typeof f.format === 'string' && /^percent\b/.test(f.format) && typeof f.unit === 'string' && /^\s*[%％]\s*$/.test(f.unit)) {
@@ -609,6 +612,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
     if (kind.kind === 'header') checkHeaderOptions(part, at, reads);
     checkOptions(raw, part, kind, at);
     checkKeyAsField(part, kind.kind, at, reads);
+    if (VALUE_AXIS_KINDS.has(kind.kind)) checkChartValues(part, at, reads);
     if (kind.kind === 'status-card' && part.meter !== undefined) checkMeter(part.meter, `${at}/meter`);
     // `highlight` marks one item out from the others like it, apart from its status: a boolean field of the item the part reads.
     // `dim` is its opposite — the same field, and while it is true the part is drawn faded.
@@ -871,6 +875,23 @@ export function validateBoard(input: unknown): BoardIssue[] {
         issues.push({ at: `${at}/${option}`, message: `"key" is not a field — "${option}" names a field of each item, and the items of "${reads}" are named by their "${keyField}" field: write "${keyField}"`, hint: true });
       }
     }
+  };
+
+  /**
+   * A chart writes its value axis one way. Fields that write their values differently leave it plain numbers — advice, since the chart
+   * is drawn; a chart that gives a series an axis of its own (`yAxisIndex`) has said which values stand apart.
+   */
+  const checkChartValues = (part: Obj, at: string, reads: string | null | undefined) => {
+    if (typeof reads !== 'string' || !Array.isArray(part.y)) return;
+    if (Array.isArray(part.series) && part.series.some(s => isObj(s) && s.yAxisIndex !== undefined)) return;
+    const names = part.y.filter((y): y is string => typeof y === 'string');
+    const unsettled = unsettledValues(names.map(y => fieldOf(reads, y) ?? {}), part);
+    if (unsettled.length === 0) return;
+    issues.push({
+      at: `${at}/y`,
+      message: `${names.map(n => `"${n}"`).join(', ')} do not declare the same ${unsettled.map(u => (u === 'format' ? 'format (or digits)' : u)).join(' and ')}, and a chart writes one value axis — it stays plain numbers: ${unsettled.map(u => (u === 'format' ? `give the part "${part.horizontal ? 'xFormat' : 'yFormat'}"` : 'give it "unit"')).join(' and ')}, or draw values of different kinds in charts of their own`,
+      hint: true,
+    });
   };
 
   /**
