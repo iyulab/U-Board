@@ -60,7 +60,7 @@ ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.propertie
 
 A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) or one item of it (\`"pumps[P1]"\`, by its \`key\`). Data stays raw —
 names, units, places and statuses live in \`fields\`. \`variables\` take values from outside: \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text. A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
-read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item; the answer's own is \`answerTime\` (only beside a \`list\`). Set \`fresh\` only when you know how often the source changes: an older value is marked late.
+read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item; the answer's own is \`answerTime\`. Set \`fresh\` only when you know how often the source changes: an older value is marked late.
 
 ${keys('query')}
 
@@ -96,7 +96,8 @@ Every \`chart.*\` also takes ${code(sharedChartOptions())}. A \`chart.gantt\`'s 
     `## layout — where, per view kind
 
 - canvas: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
-  an \`each\` part is placed item by item (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
+  \`background\` is an image (a plain colour is the skin's \`backdrop\`);
+  an \`each\` part is placed item by item, by the read's \`key\` (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
   at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; the projection is linear — \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it: (x, y) lands at (a·x + c·y + e, b·x + d·y + f). Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` are grouped into labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
   a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` dots that travel, \`invert\` thicker), as a link does; a box or path with \`fill\` (\`tone\` or \`hatch\`) is filled with it too — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
 - grid: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
@@ -142,7 +143,7 @@ item at once: \`open-link\`'s \`url\` may then hold
 
     `## Rules
 
-- Ids are the keys of each map. Never address by index.
+- Ids are the keys of each map, never an index.
 - Every part is placed by the layout: a patch that adds a part places it too.
 
 ## Example

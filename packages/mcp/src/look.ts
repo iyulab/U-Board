@@ -131,7 +131,7 @@ export async function photograph(
     placed: placedParts(document),
     limit: MAX_CONTRAST_PROBLEMS,
   });
-  const design = request.focus ? [] : await designNotes(page, document);
+  const design = request.focus ? [] : await designNotes(page, document, scale);
   return {
     image: png.toString('base64'),
     report: {
@@ -241,10 +241,16 @@ async function problems(page: Page, doc: ViewDocument): Promise<LookReport['prob
   return page.evaluate(findProblems, placedParts(doc));
 }
 
-async function designNotes(page: Page, doc: ViewDocument): Promise<string[]> {
-  const { faceless, args } = designInput(doc);
+async function designNotes(page: Page, doc: ViewDocument, scale: Scale | undefined): Promise<string[]> {
+  const shapes = doc.kind !== 'canvas' || !scale ? [] : (doc.decorations ?? []).flatMap(d => {
+    const { x, y, width, height } = d as { x?: number; y?: number; width?: number; height?: number };
+    if (x === undefined || y === undefined || !width || !height) return [];
+    const [left, top] = [scale.originX + x * scale.factor, scale.originY + y * scale.factor];
+    return [{ left, top, right: left + width * scale.factor, bottom: top + height * scale.factor }];
+  });
+  const { known, args } = designInput(doc, shapes);
   const measured = await page.evaluate(findDesignNotes, args);
-  return [...(faceless !== undefined ? [faceless] : []), ...measured].slice(0, MAX_DESIGN_NOTES);
+  return [...known, ...measured].slice(0, MAX_DESIGN_NOTES);
 }
 
 async function quality(page: Pick<Page, 'evaluate'>): Promise<Record<string, number>> {

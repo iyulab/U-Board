@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Browser, Page } from 'playwright-core';
-import { findDesignNotes } from './look-design.js';
+import type { ViewDocument } from '@iyulab/u-board/picture';
+import { designInput, findDesignNotes } from './look-design.js';
 import { findProblems } from './look-page.js';
 import { launch } from './look.js';
 
@@ -55,9 +56,37 @@ describe('findDesignNotes', () => {
     ]);
   });
 
+  it('says where a large area is left with nothing in it, and not where a box of the layout stands', async () => {
+    const three = wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))).slice(0, 3);
+    expect(await notes(...three)).toEqual([expect.stringMatching(/^nothing stands in an area of \d+ × \d+ px at 8\d\d, 4\d\d/)]);
+    const placed = ['lead', 'b', 'c'].map(id => ({ id, name: id, attr: 'data-node-id', element: 'tile' }));
+    expect(await page.evaluate(findDesignNotes, { canvas: true, placed, shapes: [{ left: 812, top: 462, right: 1552, bottom: 852 }] })).toEqual([]);
+  });
+
   it('says a long number has no separators, and a picture leaves the sides blank', async () => {
     const found = await notes(part('a', [400, 48, 800, 804], card(words(200, '12480') + words(24, 'Orders of the day, by the hour and by the line').repeat(18))));
     expect(found).toEqual([expect.stringMatching(/^50% of the screen's width is blank/), expect.stringMatching(/^"12480"/)]);
+  });
+});
+
+describe('designInput', () => {
+  const board = (types: string[], rest: Record<string, unknown> = {}) => ({
+    kind: 'canvas', background: {}, ...rest,
+    nodes: types.map((type, i) => ({ id: `n${i}`, x: 0, y: 0, widget: { type, ...(type === 'chart.bar' && { props: { options: { valueAxisZero: false } } }) } })),
+  }) as unknown as ViewDocument;
+
+  it('knows a board of built-ins as they come, a bar cut at its foot and a picture with no colour behind it', () => {
+    expect(designInput(board(['header', 'stat', 'stat', 'list', 'element:tile', 'chart.line'])).known).toEqual([expect.stringMatching(/^4 of the 5 parts beside charts and tables are built-ins/)]);
+    expect(designInput(board(['element:a', 'chart.bar'])).known).toEqual([expect.stringMatching(/^the bars of "n1" do not start at zero/)]);
+    const image = { background: { image: { src: 'https://x.example.com/a.png', width: 10, height: 10 } } };
+    expect(designInput(board(['element:a'], image)).known).toEqual([expect.stringContaining('set skin.palette.backdrop')]);
+    expect(designInput(board(['element:a'], { ...image, skin: { palette: { backdrop: '#123456' } } })).known).toEqual([]);
+  });
+
+  it('counts a part made per item once', () => {
+    const doc = board(['element:mast', 'element:tile', 'stat', 'stat', 'stat']);
+    (doc as { nodes: Array<{ id: string }> }).nodes.forEach((n, i) => { if (i >= 2) n.id = `rows/${i}`; });
+    expect(designInput(doc).known).toEqual([]);
   });
 });
 

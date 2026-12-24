@@ -997,7 +997,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         // Placed by the place of each item in its list: { "0": [x, y, w, h], … } — or by the items' fields (`at`).
         const byFields = isObj(p) && Array.isArray(p.at);
         if (!isObj(p)) fail(`${at}/place/${id}`, 'a part made per item of a list is placed by item: { "0": [x, y, width?, height?], … } — an item is named by its place in the list — or by the fields of its items: { "at": [x, y], … }');
-        else if (!byFields) for (const [key, one] of Object.entries(p)) if (!isPlace(one)) fail(`${at}/place/${id}/${key}`, 'a place is [x, y] or [x, y, width, height]');
+        else if (!byFields) for (const [key, one] of Object.entries(p)) if (!isPlace(one)) fail(`${at}/place/${id}/${key}`, `a place is [x, y] or [x, y, width, height] — "${key}" is read as the key of an item; to lay every item out by a rule, write { "flow": { "at": [x, y], "cell": [width, height], "columns": n, "gap": [across, down] } }`);
       } else if (!isPlace(p)) fail(`${at}/place/${id}`, 'a place is [x, y] or [x, y, width, height]');
     }
     checkShapes(group.shapes, `${at}/shapes`, reads);

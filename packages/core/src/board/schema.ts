@@ -143,11 +143,11 @@ export function boardSchema(): Schema {
         properties: {
           from: { type: 'string', minLength: 1, description: 'The connector, or the adapter.' },
           path: { type: 'string', pattern: '^/', description: 'The request — {{now:yyyyMMdd}}-style places take the request time.' },
-          ref: { description: 'What an adapter that is not an HTTP connector reads, as it defines it: one item, its fields under fields (at "" when the item is the value). Takes nothing but fields.' },
+          ref: { description: 'What an adapter that is no HTTP connector reads: one item, its fields under fields (at "" for the item itself).' },
           list: { type: 'string', description: 'A JSON Pointer to the list of items in the answer.' },
           key: { type: 'string', description: 'The field that names each item: parts address one as <data>[<key>].' },
           where: map({ anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', required: ['variable'], additionalProperties: false, properties: { variable: { type: 'string' } } }, ...whereOperators] }, 'Only the items whose fields are what these say — a value (equal), { "not": value } or { "in": [values] }; or a variable of the board: { "variable": "line" }.'),
-          time: { type: 'string', description: 'The field of each item holding when the source observed it. A whole list has one time of its own: answerTime.' },
+          time: { type: 'string', description: 'The field of each item holding when the source observed it.' },
           pivot: {
             type: 'object',
             required: ['key', 'value'],
@@ -155,7 +155,7 @@ export function boardSchema(): Schema {
             description: 'A list of one row per name read as one item: each row’s key field names a field, its value field is the value.',
             properties: { key: { type: 'string' }, value: { type: 'string' } },
           },
-          answerTime: { type: 'string', pattern: '^/', description: 'Where the answer says when it was observed as a whole, a JSON Pointer ("/updatedAt") — the time of a part that reads the whole list.' },
+          answerTime: { type: 'string', pattern: '^/', description: 'Where the answer says when it was observed as a whole, a JSON Pointer ("/updatedAt") — the time of a part that reads the whole list. Only beside a list: without one, time names the field.' },
           fresh: { type: 'number', exclusiveMinimum: 0, description: 'Seconds a value may be old and still be current.' },
           now: {
             description: 'For a source asked for a given time: the delay after a time it has its data, and how often it has new data (seconds).',

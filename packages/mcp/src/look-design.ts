@@ -11,7 +11,7 @@ export const MAX_DESIGN_NOTES = 6;
  * each other by a few px, a picture not filled, long numbers written without separators. Runs inside the page
  * (`page.evaluate`). None of it is a fault — a report with notes is still a board that works.
  */
-export function findDesignNotes(args: { placed: Array<{ id: string; name: string; attr: string; element?: string }>; canvas: boolean }): string[] {
+export function findDesignNotes(args: { placed: Array<{ id: string; name: string; attr: string; element?: string }>; canvas: boolean; shapes?: Array<{ left: number; right: number; top: number; bottom: number }> }): string[] {
   // Everything this function uses is inside it: the page runs it from its source alone.
   type Box = { left: number; right: number; top: number; bottom: number };
   // Sizes are said for a screen 1600 px across, whatever size the picture is.
@@ -127,7 +127,7 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
   // ── parts mostly empty ──
   const hollow: string[] = [];
   for (const { name, box, frame } of parts) {
-    if (area(box) < screen * 0.03) continue;
+    if (area(box) < screen * 0.012) continue;
     const held: Box[] = [...texts.filter(t => t.part === name).map(t => t.box), ...drawnIn(frame, box).map(e => e.getBoundingClientRect())].filter(b => b.right > box.left && b.left < box.right && b.bottom > box.top && b.top < box.bottom);
     if (held.length === 0) continue;
     const reach = { left: Math.min(...held.map(b => b.left)), right: Math.max(...held.map(b => b.right)), top: Math.min(...held.map(b => b.top)), bottom: Math.max(...held.map(b => b.bottom)) };
@@ -144,6 +144,31 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     const down = 1 - (reach.bottom - reach.top) / window.innerHeight;
     if (across > 0.14) notes.push(`${Math.round(across * 100)}% of the screen's width is blank at the sides — the parts together are taller than a 16:9 screen; lay them out on 1600 × 900`);
     else if (down > 0.2) notes.push(`${Math.round(down * 100)}% of the screen's height is blank — the parts together are wider than a 16:9 screen; lay them out on 1600 × 900, down to the bottom margin`);
+
+    // ── a large area nothing stands in ──
+    // Read on a grid of cells: the largest rectangle inside the margins that no part, title or box of the layout reaches.
+    const [columns, rows, margin] = [48, 27, 48 * unit];
+    const cell = { w: window.innerWidth / columns, h: window.innerHeight / rows };
+    const cover = [...all, ...(args.shapes ?? []).filter(b => area(b) < screen * 0.5)];
+    const free = Array.from({ length: rows }, (_, r) => Array.from({ length: columns }, (_, c) => {
+      const [x, y] = [c * cell.w, r * cell.h];
+      if (x < margin - 1 || y < margin - 1 || x + cell.w > window.innerWidth - margin + 1 || y + cell.h > window.innerHeight - margin + 1) return false;
+      return !cover.some(b => b.left < x + cell.w - 1 && b.right > x + 1 && b.top < y + cell.h - 1 && b.bottom > y + 1);
+    }));
+    let widest = { cells: 0, x: 0, y: 0, w: 0, h: 0 };
+    const heights = Array<number>(columns).fill(0);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < columns; c++) heights[c] = free[r]![c] ? heights[c]! + 1 : 0;
+      for (let c = 0; c < columns; c++) {
+        let lowest = Infinity;
+        for (let e = c; e < columns && heights[e]! > 0; e++) {
+          lowest = Math.min(lowest, heights[e]!);
+          const w = e - c + 1;
+          if (lowest >= 3 && w >= 3 && lowest * w > widest.cells) widest = { cells: lowest * w, x: c, y: r - lowest + 1, w, h: lowest };
+        }
+      }
+    }
+    if (across <= 0.14 && down <= 0.2 && widest.cells > columns * rows * 0.06) notes.push(`nothing stands in an area of ${px(widest.w * cell.w)} × ${px(widest.h * cell.h)} px at ${px(widest.x * cell.w)}, ${px(widest.y * cell.h)} — grow what is beside it, or move what matters there`);
 
     // ── edges that miss each other ──
     const big = parts.filter(p => (p.box.right - p.box.left) / unit >= 160 && (p.box.bottom - p.box.top) / unit >= 40);
@@ -181,13 +206,29 @@ function facelessNote(doc: ViewDocument): string | undefined {
   return `${plain.length} of the ${face.length} parts beside charts and tables are built-ins as they come, so the board has no face of its own — draw the masthead, the figure that leads and the tiles that repeat as elements`;
 }
 
-/** What `findDesignNotes` needs of a board, and what is known of its look without a page. */
-export function designInput(doc: ViewDocument): { faceless?: string; args: Parameters<typeof findDesignNotes>[0] } {
-  const faceless = facelessNote(doc);
+/** Bars drawn from a value other than zero: their lengths then compare nothing. */
+function cutBarsNote(doc: ViewDocument): string | undefined {
+  const cut = placedAt(doc).map(({ placed }) => placed).filter(placed => {
+    const widget = (placed as { widget?: { type?: string } }).widget;
+    return widget?.type === 'chart.bar' && JSON.stringify(widget).includes('"valueAxisZero":false');
+  });
+  return cut.length === 0 ? undefined : `the bars of "${cut[0]!.id}" do not start at zero, so their lengths say nothing — take valueAxisZero out, or draw a line`;
+}
+
+/** A background picture with no colour behind it: past the picture's edge the screen shows white. */
+function backdropNote(doc: ViewDocument): string | undefined {
+  if (doc.kind !== 'canvas' || !doc.background?.image || doc.skin?.palette?.backdrop) return undefined;
+  return 'the background picture ends before the screen does and white shows around it — set skin.palette.backdrop to the picture’s own ground colour';
+}
+
+/** What `findDesignNotes` needs of a board (`shapes`: the boxes its layout draws, in px on the page), and what is known of its look
+ *  without a page. */
+export function designInput(doc: ViewDocument, shapes: Array<{ left: number; right: number; top: number; bottom: number }> = []): { known: string[]; args: Parameters<typeof findDesignNotes>[0] } {
   return {
-    ...(faceless !== undefined && { faceless }),
+    known: [facelessNote(doc), cutBarsNote(doc), backdropNote(doc)].filter(note => note !== undefined),
     args: {
       canvas: doc.kind === 'canvas',
+      shapes,
       placed: placedAt(doc).map(({ placed, at }) => {
         const type = (placed as { widget?: { type?: string } }).widget?.type ?? '';
         return {
