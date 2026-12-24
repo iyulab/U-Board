@@ -1,0 +1,77 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Browser, Page } from 'playwright-core';
+import { findDesignNotes } from './look-design.js';
+import { findProblems } from './look-page.js';
+import { launch } from './look.js';
+
+// The measures of a picture's design, run on small hand-made pages in a real browser: sizes, boxes and edges exist nowhere else.
+
+let browser: Browser;
+let page: Page;
+
+beforeAll(async () => {
+  browser = await launch().catch(async () => (await import('playwright-core')).chromium.launch());
+  page = await browser.newPage({ viewport: { width: 1600, height: 900 } });
+});
+afterAll(async () => {
+  await browser?.close();
+});
+
+/** A part's frame at a box, drawing `markup` as an element does — in a shadow root. */
+const part = (id: string, [x, y, w, h]: number[], markup: string) =>
+  `<div data-node-id="${id}" style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px"><div data-element style="width:100%;height:100%"><template shadowrootmode="open">${markup}</template></div></div>`;
+const card = (inner: string, padding = 24) => `<article style="box-sizing:border-box;height:100%;padding:${padding}px;background:#fff">${inner}</article>`;
+const words = (size: number, text = 'Orders of the day') => `<p style="margin:0;font:${size}px/1.2 sans-serif">${text}</p>`;
+const fill = (size = 18) => card(words(size, 'Orders of the day, by the hour and by the line').repeat(14));
+
+async function notes(...parts: string[]): Promise<string[]> {
+  await page.setContent(`<!doctype html><html><body style="margin:0;background:#eee"><div class="ub-viewer__surface">${parts.join('')}</div></body></html>`);
+  const ids = [...parts.join('').matchAll(/data-node-id="([^"]+)"/g)].map(m => m[1]!);
+  return page.evaluate(findDesignNotes, { canvas: true, placed: ids.map(id => ({ id, name: id, attr: 'data-node-id', element: 'tile' })) });
+}
+
+const wall = (lead: string) => [part('lead', [48, 48, 740, 390], lead), part('b', [812, 48, 740, 390], fill()), part('c', [48, 462, 740, 390], fill()), part('d', [812, 462, 740, 390], fill())];
+
+describe('findDesignNotes', () => {
+  it('says nothing of a filled wall on one grid with a figure that leads', async () => {
+    expect(await notes(...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))))).toEqual([]);
+  });
+
+  it('says when no figure and no drawing leads', async () => {
+    expect(await notes(...wall(fill()))).toEqual([expect.stringMatching(/^nothing leads: the largest type is 18 px/)]);
+    expect(await notes(...wall('<svg viewBox="0 0 10 10" style="width:100%;height:100%"><circle cx="5" cy="5" r="4"/></svg>'))).toEqual([]);
+  });
+
+  it('names type too small to read, with where it is', async () => {
+    expect(await notes(...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(2) + words(10, 'tiny'))))).toEqual([expect.stringMatching(/^a text is under 13 px \(down to 10 px, "tiny"; in lead\)/)]);
+  });
+
+  it('names a text pressed against the edge of its card, a part mostly empty and edges that nearly meet', async () => {
+    const found = await notes(...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3), 2)).slice(0, 2), part('c', [48, 462, 740, 390], card(words(18))), part('d', [820, 462, 732, 390], fill()));
+    expect(found).toEqual([
+      expect.stringContaining('px from the left edge of its card (element "tile")'),
+      expect.stringMatching(/^mostly empty: what "c" \(\d+%\) holds/),
+      expect.stringContaining('the left edges of "b" and "d" are 8 px apart'),
+    ]);
+  });
+
+  it('says a long number has no separators, and a picture leaves the sides blank', async () => {
+    const found = await notes(part('a', [400, 48, 800, 804], card(words(200, '12480') + words(24, 'Orders of the day, by the hour and by the line').repeat(18))));
+    expect(found).toEqual([expect.stringMatching(/^50% of the screen's width is blank/), expect.stringMatching(/^"12480"/)]);
+  });
+});
+
+describe('findProblems, of what an element cuts off itself', () => {
+  it('names a line its own box clips, and not one that fits, scrolls or is put away', async () => {
+    const box = (style: string, inner: string) => `<div style="height:60px;width:200px;${style}">${inner}</div>`;
+    await page.setContent(`<!doctype html><body>${[
+      part('cut', [0, 0, 200, 60], box('overflow:hidden', words(20, 'first') + words(20, 'second') + words(20, 'third'))),
+      part('fits', [0, 100, 200, 60], box('overflow:hidden', words(20, 'first') + words(20, 'second'))),
+      part('scrolls', [0, 200, 200, 60], box('overflow:auto', words(20).repeat(5))),
+    ].join('')}</body>`);
+    const at = (id: string) => ({ id, path: `/nodes/${id}`, attr: 'data-node-id' });
+    expect(await page.evaluate(findProblems, [at('cut'), at('fits'), at('scrolls')])).toEqual([
+      { path: '/nodes/cut', message: 'its element cuts off "third" — it does not fit; give the part more room, or draw less or smaller in it' },
+    ]);
+  });
+});

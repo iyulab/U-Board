@@ -59,7 +59,7 @@ describe('findProblems', () => {
     ]);
   });
 
-  it('does not count what the element cuts off itself — but does count a positioned part its static clip does not cut', async () => {
+  it('does not count what the element cuts off itself as past its box — a text among it is named — but does count a positioned part its static clip does not cut', async () => {
     await show(`
       <div data-node-id="a"><div data-element style="position:relative;width:100px;height:50px">
         <template shadowrootmode="open"><div style="position:relative;width:100px;height:50px;overflow:hidden"><i style="position:absolute;right:-40px;top:0;width:80px;height:20px;display:block"></i><p style="margin:0;width:300px">a long line, cut</p></div></template>
@@ -68,6 +68,7 @@ describe('findProblems', () => {
         <template shadowrootmode="open"><div style="position:relative;width:100px;height:50px"><div style="width:100px;height:50px;overflow:hidden"><i style="position:absolute;right:-40px;top:0;width:80px;height:20px;display:block"></i></div></div></template>
       </div></div>`);
     expect(await page.evaluate(findProblems, [node('a'), node('b')])).toEqual([
+      { path: '/nodes/a', message: 'its element cuts off "a long line, cut" — it does not fit; give the part more room, or draw less or smaller in it' },
       { path: '/nodes/b', message: 'its element draws up to 40 px past its box — over its neighbours; give the node more room or draw smaller' },
     ]);
   });

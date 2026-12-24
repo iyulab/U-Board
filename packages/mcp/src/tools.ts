@@ -41,7 +41,7 @@ function failed(error: unknown): ToolResult {
 
 /** What is left after a look, in one line — first in the answer, so a writer that skims to the picture still reads that
  *  the board is not done while problems or advice stand. A part seen up close says so for the part only. */
-function lookStatus(problems: number, advice: number, focus: string | undefined, disconnected = 0, unchecked = 0, pageErrors = 0): string {
+function lookStatus(problems: number, advice: number, focus: string | undefined, disconnected = 0, unchecked = 0, pageErrors = 0, design = 0): string {
   const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
   // A part whose read answers nothing draws its own «no value» notice — a board with one is not done, however clean the layout.
   const left = [
@@ -55,6 +55,7 @@ function lookStatus(problems: number, advice: number, focus: string | undefined,
   const blind = unchecked > 0 ? `${count(unchecked, 'part is', 'parts are')} drawn as points and not checked — what is wrong with ${unchecked === 1 ? 'it' : 'them'} and how current ${unchecked === 1 ? 'its value is' : 'their values are'} is not in this report; board_state says the values` : '';
   if (left) return `not done — ${left} to fix${focus ? ' on this part' : ''}${blind ? ` — and ${blind}` : ''}`;
   if (blind) return `nothing found in what could be read — but ${blind}`;
+  if (design > 0) return `nothing is broken, but it is not a well-made picture yet — ${count(design, 'design note', 'design notes')} to answer (design), and what you see yourself`;
   return focus ? 'nothing to fix on this part — look at the whole board before finishing' : 'done — nothing to fix';
 }
 
@@ -521,7 +522,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
         ...(focus ? [] : emptyProblems(picture)),
       ];
       const problems = focus ? seen.filter(p => concerns(p, focus)) : seen;
-      const said = { revision: found.revision, status: lookStatus(problems.length, left, focus, focus ? 0 : report.quality.disconnected ?? 0, focus ? 0 : report.unchecked ?? 0, focus ? 0 : report.console.length), ...report, problems, advice };
+      const said = { revision: found.revision, status: lookStatus(problems.length, left, focus, focus ? 0 : report.quality.disconnected ?? 0, focus ? 0 : report.unchecked ?? 0, focus ? 0 : report.console.length, report.design?.length ?? 0), ...report, problems, advice };
       return { image, body: said };
     }
     : undefined;

@@ -1,0 +1,194 @@
+/// <reference lib="dom" />
+import type { ViewDocument } from '@iyulab/u-board/picture';
+import { placedAt } from '@iyulab/u-board/picture';
+
+/** At most this many notes in one look — the few that change the picture most, in the order they are read. */
+export const MAX_DESIGN_NOTES = 6;
+
+/**
+ * What keeps a sound board from being a well-made picture, as far as it can be measured on the drawn page: no figure that
+ * leads, type too small to read across a room, a text pressed against the edge of its card, a part mostly empty, edges that miss
+ * each other by a few px, a picture not filled, long numbers written without separators. Runs inside the page
+ * (`page.evaluate`). None of it is a fault — a report with notes is still a board that works.
+ */
+export function findDesignNotes(args: { placed: Array<{ id: string; name: string; attr: string; element?: string }>; canvas: boolean }): string[] {
+  // Everything this function uses is inside it: the page runs it from its source alone.
+  type Box = { left: number; right: number; top: number; bottom: number };
+  // Sizes are said for a screen 1600 px across, whatever size the picture is.
+  const unit = window.innerWidth / 1600;
+  const px = (v: number) => Math.round(v / unit);
+  const texts: Array<{ text: string; size: number; box: Box; owner: Element; part?: string; element?: string }> = [];
+  const read = (root: Node, part?: string, element?: string) => {
+    for (const child of root.childNodes) {
+      if (child instanceof Element) {
+        if (child instanceof HTMLStyleElement || child instanceof HTMLScriptElement || child.hasAttribute('data-quality-badge')) continue;
+        if (child.shadowRoot) read(child.shadowRoot, part, element);
+        read(child, part, element);
+        continue;
+      }
+      const text = (child.textContent ?? '').trim();
+      const owner = child.parentElement;
+      if (child.nodeType !== Node.TEXT_NODE || !text || !owner) continue;
+      if (owner.closest('symbol, defs, pattern, marker, mask, clipPath') || !owner.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+      const own = owner.getBoundingClientRect();
+      if (own.width <= 2 || own.height <= 2) continue;
+      const range = document.createRange();
+      range.selectNodeContents(child);
+      const r = range.getBoundingClientRect();
+      if (r.width === 0) continue;
+      // The size as drawn: the computed one, times how much the canvas (or the drawing's own view box) scales it.
+      let scale = 1;
+      if (owner instanceof SVGGraphicsElement) scale = Math.abs(owner.getScreenCTM()?.d ?? 1);
+      else {
+        let box: Element | null = owner;
+        while (box && !((box as HTMLElement).offsetHeight > 0)) box = box.parentElement;
+        if (box) scale = box.getBoundingClientRect().height / (box as HTMLElement).offsetHeight;
+      }
+      // The letters, not the line's box: a font's own height is about a third more than its capitals.
+      const pad = r.height * 0.2;
+      texts.push({ text, size: parseFloat(getComputedStyle(owner).fontSize) * scale, box: { left: r.left, right: r.right, top: r.top + pad, bottom: r.bottom - pad }, owner, part, element });
+    }
+  };
+
+  const parts: Array<{ name: string; box: Box; frame: Element }> = [];
+  for (const { id, name, attr, element } of args.placed) {
+    const frame = document.querySelector(`[${attr}="${CSS.escape(id)}"]`);
+    if (!frame) continue;
+    const r = frame.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    parts.push({ name, box: r, frame });
+    read(frame, name, element);
+  }
+  const heads: number[] = [];
+  for (const shape of document.querySelectorAll('.ub-viewer__surface text')) {
+    if (shape instanceof SVGTextElement && !args.placed.some(p => shape.closest(`[${p.attr}]`))) heads.push(parseFloat(getComputedStyle(shape).fontSize) * Math.abs(shape.getScreenCTM()?.d ?? 1));
+  }
+  const notes: string[] = [];
+  if (parts.length === 0 || texts.length === 0) return notes;
+
+  const area = (b: Box) => Math.max(0, b.right - b.left) * Math.max(0, b.bottom - b.top);
+  const screen = window.innerWidth * window.innerHeight;
+  /** What is drawn in a part besides its texts: pictures, and boxes painted inside it (a bar, a ring) — not the ground it all stands on. */
+  const drawnIn = (root: Node, within: Box, out: Element[] = []): Element[] => {
+    for (const child of root.childNodes) {
+      if (!(child instanceof Element) || child.hasAttribute('data-quality-badge')) continue;
+      if (child.shadowRoot) drawnIn(child.shadowRoot, within, out);
+      const style = getComputedStyle(child);
+      const painted = !/^(transparent|rgba\(.*,\s*0\))$/.test(style.backgroundColor) || style.backgroundImage !== 'none' || parseFloat(style.borderTopWidth) > 0;
+      if (/^(svg|canvas|img|iframe)$/i.test(child.tagName) || (painted && area(child.getBoundingClientRect()) < area(within) * 0.8)) out.push(child);
+      else drawnIn(child, within, out);
+    }
+    return out;
+  };
+
+  // ── what leads ──
+  // A large drawing of the board's own leads as a figure does.
+  const drawing = parts.some(p => args.placed.some(a => a.name === p.name && a.element !== undefined) && drawnIn(p.frame, p.box).some(e => /^(svg|canvas|img)$/i.test(e.tagName) && area(e.getBoundingClientRect()) > screen * 0.06));
+  const letters = texts.flatMap(t => Array<number>(Math.min(40, t.text.length)).fill(t.size)).sort((a, b) => a - b);
+  const body = letters[Math.floor(letters.length / 2)]!;
+  const largest = Math.max(...texts.map(t => t.size), ...heads);
+  if (!drawing && parts.length >= 4 && largest / unit < 72 && largest < body * 6) {
+    notes.push(`nothing leads: the largest type is ${px(largest)} px and most of the text ${px(body)} px — decide what the viewer came for and draw that one thing at 100 px or more, or as one large drawing, the rest quieter`);
+  }
+
+  // ── type too small ──
+  const small = texts.filter(t => t.size / unit < 12.5);
+  if (small.length > 0) {
+    const least = small.reduce((a, b) => (b.size < a.size ? b : a));
+    const where = [...new Set(small.map(t => t.part).filter(Boolean))].slice(0, 4).join(', ');
+    notes.push(`${small.length === 1 ? 'a text is' : `${small.length} texts are`} under 13 px (down to ${px(least.size)} px, "${least.text.slice(0, 20)}"; in ${where}) — too small to read from where a board hangs; 16 px or more, and fewer words where they do not fit`);
+  }
+
+  // ── a text against the edge of its card ──
+  const tight = new Map<string, string>();
+  for (const t of texts) {
+    if (!t.element || tight.has(t.element)) continue;
+    for (let a: Element | null = t.owner; a; a = a.parentElement) {
+      const style = getComputedStyle(a);
+      const edges = (['Top', 'Right', 'Bottom', 'Left'] as const).filter(side => style[`border${side}Style`] !== 'none' && parseFloat(style[`border${side}Width`]) > 0);
+      const filled = !/^(transparent|rgba\(.*,\s*0\))$/.test(style.backgroundColor) || style.backgroundImage !== 'none';
+      if (!filled && edges.length < 4) continue;
+      const box = a.getBoundingClientRect();
+      // A pill, a badge or a table's row is meant to hold its text closely.
+      if (box.height / unit < 56 || box.width / unit < 56) break;
+      const near = ([['top', t.box.top - box.top], ['bottom', box.bottom - t.box.bottom], ['left', t.box.left - box.left], ['right', box.right - t.box.right]] as const)
+        .filter(([, gap]) => gap / unit < 8 && gap / unit > -40);
+      if (near.length > 0) tight.set(t.element, `"${t.text.slice(0, 20)}" stands ${Math.max(0, px(near[0]![1]))} px from the ${near[0]![0]} edge of its card (element "${t.element}")`);
+      break;
+    }
+  }
+  if (tight.size > 0) notes.push(`${[...tight.values()].slice(0, 3).join('; ')} — give it even padding on all four sides: a taller box, or less in it`);
+
+  // ── parts mostly empty ──
+  const hollow: string[] = [];
+  for (const { name, box, frame } of parts) {
+    if (area(box) < screen * 0.03) continue;
+    const held: Box[] = [...texts.filter(t => t.part === name).map(t => t.box), ...drawnIn(frame, box).map(e => e.getBoundingClientRect())].filter(b => b.right > box.left && b.left < box.right && b.bottom > box.top && b.top < box.bottom);
+    if (held.length === 0) continue;
+    const reach = { left: Math.min(...held.map(b => b.left)), right: Math.max(...held.map(b => b.right)), top: Math.min(...held.map(b => b.top)), bottom: Math.max(...held.map(b => b.bottom)) };
+    const share = Math.min(1, area(reach) / area(box));
+    if (share < 0.35) hollow.push(`"${name}" (${Math.round(share * 100)}%)`);
+  }
+  if (hollow.length > 0) notes.push(`mostly empty: what ${hollow.slice(0, 4).join(', ')} hold${hollow.length === 1 ? 's' : ''} covers that much of the box — larger type, or a smaller box and the room to what matters`);
+
+  // ── the picture filled ──
+  if (args.canvas) {
+    const reach = { left: Math.min(...parts.map(p => p.box.left)), right: Math.max(...parts.map(p => p.box.right)), top: Math.min(...parts.map(p => p.box.top)), bottom: Math.max(...parts.map(p => p.box.bottom)) };
+    const across = 1 - (reach.right - reach.left) / window.innerWidth;
+    const down = 1 - (reach.bottom - reach.top) / window.innerHeight;
+    if (across > 0.14) notes.push(`${Math.round(across * 100)}% of the screen's width is blank at the sides — the parts together are taller than a 16:9 screen; lay them out on 1600 × 900`);
+    else if (down > 0.2) notes.push(`${Math.round(down * 100)}% of the screen's height is blank — the parts together are wider than a 16:9 screen; lay them out on 1600 × 900, down to the bottom margin`);
+
+    // ── edges that miss each other ──
+    const big = parts.filter(p => (p.box.right - p.box.left) / unit >= 160 && (p.box.bottom - p.box.top) / unit >= 40);
+    const off: string[] = [];
+    for (const side of ['left', 'right', 'top', 'bottom'] as const) {
+      for (let i = 0; i < big.length && off.length < 3; i++) {
+        for (let j = i + 1; j < big.length && off.length < 3; j++) {
+          const [a, b] = [big[i]!, big[j]!];
+          const inside = (x: Box, y: Box) => x.left >= y.left - 1 && x.right <= y.right + 1 && x.top >= y.top - 1 && x.bottom <= y.bottom + 1;
+          if (inside(a.box, b.box) || inside(b.box, a.box)) continue;
+          // Side by side their tops and bottoms are read together, one over the other their sides.
+          const beside = a.box.top < b.box.bottom && b.box.top < a.box.bottom;
+          if (beside !== (side === 'top' || side === 'bottom')) continue;
+          const miss = Math.abs(a.box[side] - b.box[side]) / unit;
+          if (miss >= 2 && miss <= 14) off.push(`the ${side} edges of "${a.name}" and "${b.name}" are ${Math.round(miss)} px apart`);
+        }
+      }
+    }
+    if (off.length > 0) notes.push(`${off.join('; ')} — put them on one line`);
+  }
+
+  // ── long numbers ──
+  const plain = texts.find(t => /^\d{5,}$/.test(t.text));
+  if (plain) notes.push(`"${plain.text}" — if it is a quantity, write it with separators: {{n | grouped:0}} in an element, format "number" on a field`);
+  return notes;
+}
+
+/** Whether a board of several parts is drawn with the built-ins as they come, but for charts and tables. */
+function facelessNote(doc: ViewDocument): string | undefined {
+  // A part made per item counts once: a board of one drawn tile and eleven built-ins is still a board of built-ins.
+  const types = [...new Map(placedAt(doc).map(({ placed }) => [placed.id.split('/')[0], (placed as { widget?: { type?: string } }).widget?.type ?? ''])).values()];
+  const face = types.filter(t => t !== '' && !/^(chart\.|table$)/.test(t));
+  const plain = face.filter(t => !t.startsWith('element:'));
+  if (face.length < 4 || plain.length * 2 <= face.length) return undefined;
+  return `${plain.length} of the ${face.length} parts beside charts and tables are built-ins as they come, so the board has no face of its own — draw the masthead, the figure that leads and the tiles that repeat as elements`;
+}
+
+/** What `findDesignNotes` needs of a board, and what is known of its look without a page. */
+export function designInput(doc: ViewDocument): { faceless?: string; args: Parameters<typeof findDesignNotes>[0] } {
+  const faceless = facelessNote(doc);
+  return {
+    ...(faceless !== undefined && { faceless }),
+    args: {
+      canvas: doc.kind === 'canvas',
+      placed: placedAt(doc).map(({ placed, at }) => {
+        const type = (placed as { widget?: { type?: string } }).widget?.type ?? '';
+        return {
+          id: placed.id, name: placed.id, attr: doc.kind === 'canvas' || at.includes('/canvas/') ? 'data-node-id' : 'data-item-id',
+          ...(type.startsWith('element:') && { element: type.slice('element:'.length) }),
+        };
+      }),
+    },
+  };
+}

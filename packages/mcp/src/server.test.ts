@@ -116,12 +116,12 @@ async function call(name: string, args: Record<string, unknown> = {}) {
 }
 
 /** `look` on a board, through a looker that answers `problems` — the report's text, and what the looker was asked. */
-async function looking(problems: Array<{ path?: string; message: string }> = [], quality: Record<string, number> = {}, unchecked?: number, pageLog: string[] = []) {
+async function looking(problems: Array<{ path?: string; message: string }> = [], quality: Record<string, number> = {}, unchecked?: number, pageLog: string[] = [], design?: string[]) {
   const asked: Array<{ request: unknown; document: ViewDocument }> = [];
   const looker: Looker = {
     look: async (request, document) => {
       asked.push({ request, document });
-      return { image: 'iVBORw==', report: { picture: { width: 1600, height: 900 }, problems, quality, console: pageLog, ...(unchecked !== undefined && { unchecked }) } };
+      return { image: 'iVBORw==', report: { picture: { width: 1600, height: 900 }, problems, quality, console: pageLog, ...(unchecked !== undefined && { unchecked }), ...(design && { design }) } };
     },
   };
   const mcp = createServer(new UBoardClient('https://board.example.com', 'ubt_test', server.fetchImpl), looker);
@@ -316,6 +316,14 @@ describe('u-board-mcp', () => {
     const { report } = await (await looking()).look('b4');
     expect(report.status).toBe('not done — 1 problem to fix');
     expect((report.problems as { message: string }[])[0]!.message).toContain('nothing is drawn');
+  });
+
+  it('does not call a sound board done while its picture has design notes', async () => {
+    server.boards.set('b4', { name: 'Plain', revision: 1, document: gaugeBoard() });
+    const { report } = await (await looking([], {}, undefined, [], ['nothing leads', 'type too small'])).look('b4');
+    expect(report.status).toBe('nothing is broken, but it is not a well-made picture yet — 2 design notes to answer (design), and what you see yourself');
+    expect(report.design).toEqual(['nothing leads', 'type too small']);
+    expect((await (await looking([{ message: 'x' }], {}, undefined, [], ['nothing leads'])).look('b4')).report.status).toMatch(/^not done — 1 problem to fix/);
   });
 
   it('does not call a board done over parts it could not look at — a crowded view draws markers as points, which are not page content', async () => {

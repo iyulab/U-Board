@@ -2,6 +2,7 @@ import type { Browser, Page } from 'playwright-core';
 import { getByPointer } from '@iyulab/u-board/domain';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH, nodeSize, type ViewDocument } from '@iyulab/u-board/picture';
 import { countQualityMarks, countUnchecked, findLowContrast, findProblems } from './look-page.js';
+import { MAX_DESIGN_NOTES, designInput, findDesignNotes } from './look-design.js';
 import { placedParts } from './look-parts.js';
 
 export { placedParts } from './look-parts.js';
@@ -34,6 +35,9 @@ export interface LookReport {
   picture: { width: number; height: number };
   /** Parts that did not draw as written: an element's error or notice, a widget's content running past its box. */
   problems: Array<{ path?: string; message: string }>;
+  /** What keeps the picture from being well made — type sizes, padding, empty boxes, edges — measured on the drawn board. Not
+   *  faults. Left out when nothing was found, and up close. */
+  design?: string[];
   /** How current the bound values are: how many parts — nodes, grid items, connectors — show each quality short of
    *  live (`stale`, `disconnected`). */
   quality: Record<string, number>;
@@ -127,12 +131,14 @@ export async function photograph(
     placed: placedParts(document),
     limit: MAX_CONTRAST_PROBLEMS,
   });
+  const design = request.focus ? [] : await designNotes(page, document);
   return {
     image: png.toString('base64'),
     report: {
       ...(scale && { scale: Math.round(scale.factor * 1000) / 1000 }),
       picture: clip ? { width: Math.round(clip.width), height: Math.round(clip.height) } : { width: request.width, height: request.height },
       problems: [...(await problems(page, document)), ...lowContrast],
+      ...(design.length > 0 && { design }),
       quality: await quality(page),
       console: console.slice(0, MAX_CONSOLE_LINES),
       ...(unchecked > 0 && { unchecked }),
@@ -233,6 +239,12 @@ async function focusClip(page: Page, document: ViewDocument, focus: string, scal
 /** Elements that failed or were held back, and widgets whose content runs past their box or is cut off inside it. */
 async function problems(page: Page, doc: ViewDocument): Promise<LookReport['problems']> {
   return page.evaluate(findProblems, placedParts(doc));
+}
+
+async function designNotes(page: Page, doc: ViewDocument): Promise<string[]> {
+  const { faceless, args } = designInput(doc);
+  const measured = await page.evaluate(findDesignNotes, args);
+  return [...(faceless !== undefined ? [faceless] : []), ...measured].slice(0, MAX_DESIGN_NOTES);
 }
 
 async function quality(page: Pick<Page, 'evaluate'>): Promise<Record<string, number>> {

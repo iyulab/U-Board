@@ -147,6 +147,44 @@ export function findProblems(
     return cut;
   }
 
+  /** Texts of an element that a box of its own cuts off without a sign (`hidden` · `clip`), by a quarter of the letters' height or at
+   *  the side — an element's box clips what does not fit, so a line under the last that fits is simply gone. */
+  function textsCutOff(root: ShadowRoot): string[] {
+    const gone: string[] = [];
+    for (const part of root.querySelectorAll('*')) {
+      if (part instanceof HTMLStyleElement || part instanceof SVGElement) continue;
+      for (const node of part.childNodes) {
+        const words = (node.textContent ?? '').trim();
+        if (node.nodeType !== Node.TEXT_NODE || words === '') continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const r = range.getBoundingClientRect();
+        if (r.width === 0) continue;
+        const [top, bottom] = [r.top + r.height * 0.2, r.bottom - r.height * 0.2];
+        let positioning = getComputedStyle(part).position;
+        for (let a: Element | null = part; a; a = a.parentElement) {
+          const style = getComputedStyle(a);
+          if (positioning === 'fixed') break;
+          if (a !== part) {
+            if (positioning === 'absolute' && style.position === 'static') continue;
+            positioning = style.position;
+          }
+          if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+          const box = a.getBoundingClientRect();
+          if (/auto|scroll/.test(style.overflowX + style.overflowY) || style.textOverflow === 'ellipsis' || style.webkitLineClamp !== 'none' || box.width <= 2 || box.height <= 2) break;
+          // One line of many laid side by side or one over another to be moved through (a ticker) is put away, not cut.
+          if (r.left >= box.right || r.right <= box.left) break;
+          const lost = Math.max(bottom - box.bottom, box.top - top);
+          if (lost > (bottom - top) * 0.25 || Math.max(r.right - box.right, box.left - r.left) > 2) {
+            gone.push(words.slice(0, 20));
+            break;
+          }
+        }
+      }
+    }
+    return gone;
+  }
+
   /** What is written inside `root`, shadow roots within it included — a widget's own text sits a shadow root or two down. */
   function textIn(root: ShadowRoot | Element): string {
     let text = root.textContent ?? '';
@@ -166,6 +204,8 @@ export function findProblems(
     if (spill > spillTolerancePx) out.push({ path, message: `its element draws up to ${Math.round(spill)} px past its box — over its neighbours; give the node more room or draw smaller` });
     const cut = element?.shadowRoot ? cutShortIn(element.shadowRoot) : 0;
     if (cut > 0) out.push({ path, message: `its element cuts ${cut === 1 ? 'a text' : `${cut} texts`} short with "…" — the box is too narrow for ${cut === 1 ? 'it' : 'them'}; give the node more width (its size) rather than a shorter text` });
+    const gone = element?.shadowRoot ? textsCutOff(element.shadowRoot) : [];
+    if (gone.length > 0) out.push({ path, message: `its element cuts off ${gone.slice(0, 3).map(t => `"${t}"`).join(', ')}${gone.length > 3 ? ` and ${gone.length - 3} more` : ''} — it does not fit; give the part more room, or draw less or smaller in it` });
     const widget = frame.querySelector('u-widget') as HTMLElement | null;
     // Every box the widget lays out — its title and what stands under it. The title alone always fits: read by itself, a
     // widget with a title never ran past anything.

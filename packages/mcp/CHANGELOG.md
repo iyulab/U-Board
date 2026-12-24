@@ -9,11 +9,13 @@ All notable changes to this package are documented here. The format follows
 ### Changed
 
 - The workflow in `describe({ topic: "rules" })` asks the writer to judge the picture as an art director would and to fix its three weakest things; a report without problems is not yet a good board.
+- `look`, and `patch_board` with `look`, answer `design`: up to six notes measured on the drawn picture — no figure that leads, type too small to read across a room, a text pressed against the edge of its card, a part mostly empty, edges that miss each other by a few px, blank sides, long numbers without separators, a board of built-ins as they come. They are not faults; the status says a board with notes is not a well-made picture yet. `u-board-render` writes them in its report.
 
 ### Fixed
 
 - The report of a picture (`look`, `u-board-render`) reads what stands under a part's title. For a part with a title and no frame it measured the title alone, so a bar list whose last bar was cut off, or a table whose rows ran past its box, had no problem reported.
 - The report names a part whose texts are cut off at the side. It read only what was cut off below.
+- The report names the texts an element's own box cuts off. An element clips what does not fit, so a last line could be gone with no problem reported.
 
 ## [0.33.0] - 2026-12-24
 
