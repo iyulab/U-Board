@@ -13,6 +13,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- A refused patch says that nothing was saved and that it is sent again with `patch_board`; a writer that answered with the corrected patch as text left the board as it was.
 - `describe({ topic: "kind:<name>" })` lists the options and words the board language takes, not every one the installed widget library has. A board that used one of the others was refused.
 - The report of a picture (`look`, `u-board-render`) reads what stands under a part's title. For a part with a title and no frame it measured the title alone, so a bar list whose last bar was cut off, or a table whose rows ran past its box, had no problem reported.
 - The report names a part whose texts are cut off at the side. It read only what was cut off below.

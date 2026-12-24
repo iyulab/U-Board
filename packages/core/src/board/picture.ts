@@ -509,8 +509,9 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     const kind = partKind(as!)!;
     // What styles the part (`scale`, `ink`, …) is read here, not handed to the widget as an option of its own.
     const partStyle = takeStyle(options, kind.kind);
-    const fields = show === undefined ? [] : Array.isArray(show) ? show : [show];
     const query = reads?.query;
+    // A table that names no columns shows what its data declares, under the declared labels — not every key an item happens to hold.
+    const fields = show !== undefined ? (Array.isArray(show) ? show : [show]) : kind.kind === 'table' && query !== undefined ? Object.keys(data[query]?.fields ?? {}) : [];
     const item = reads?.item;
     const bindings: Record<string, Binding> = {};
     const bind = (key: string, field: string | undefined, map?: ValueMap, scalar = false) => {

@@ -52,7 +52,7 @@ export function boardRulebook(): string {
   return [
     `# Writing a board
 
-A board is one JSON object: where values come from (\`data\`), what is shown (\`parts\`) and where (\`layout\`). Everything is addressed by id.
+A board is one JSON object: where values come from (\`data\`), what is shown (\`parts\`) and where (\`layout\`).
 
 ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.properties ?? {})).map(k => `- \`${k}\`${schema.properties![k]!.description ? ` — ${schema.properties![k]!.description}` : ''}`).join('\n')}`,
 
@@ -95,12 +95,12 @@ Every \`chart.*\` also takes ${code(sharedChartOptions())}. A \`chart.gantt\`'s 
 
     `## layout — where, per view kind
 
-- canvas: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
+- canvas — a screen seen whole, the usual: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
   \`background\` is an image (a plain colour is the skin's \`backdrop\`);
   an \`each\` part is placed item by item, by the read's \`key\` (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
   at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; the projection is linear — \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it: (x, y) lands at (a·x + c·y + e, b·x + d·y + f). Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` are grouped into labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
   a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` dots that travel, \`invert\` thicker), as a link does; a box or path with \`fill\` (\`tone\` or \`hatch\`) is filled with it too — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
-- grid: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
+- grid — a page read and scrolled at a desk: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
   12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds.
 
 A link joins two parts:
@@ -109,7 +109,7 @@ ${keys('groupLink')}`,
 
     `## The look
 
-A board is judged by eye, as a designer's finished work — a page of default widgets is not that.
+A board is judged by eye, as a designer's finished work.
 - Choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
 - Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a gauge, a short list, the legend (in the marks the tiles use). Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
 - One hero — what the viewer came for — in figures of 100–200 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.

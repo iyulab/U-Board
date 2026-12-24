@@ -1240,6 +1240,14 @@ describe('the picture model of a v2 board', () => {
     }
   });
 
+  it('gives a table that names no columns the fields its data declares, under their labels', () => {
+    const b = board({ t: { as: 'table', of: 'air', state: 'level' } }, { kind: 'canvas', size: [100, 100], place: { t: [0, 0] } });
+    b.data!.air = { from: 'gov', path: '/air', list: '/items', fields: { station: { label: 'Station' }, level: { label: 'Level', state: ['ok', 80, 'warn'] } } };
+    const { mapping } = nodeOf(toViewDocument(b), 't').widget.props as { mapping: { columns: Array<{ field: string; label: string }>; tone: string } };
+    expect(mapping.columns.map(c => [c.field, c.label])).toEqual([['station', 'Station'], ['level', 'Level']]);
+    expect(mapping.tone).toBe('level$tone');
+  });
+
   it('reads the whole of a list kept by "where" as the items it keeps', () => {
     const b = board({ t: { as: 'table', of: 'air' } }, { kind: 'canvas', size: [100, 100], place: { t: [0, 0] } });
     b.data!.air = { from: 'gov', path: '/air', list: '/items', key: 'station', where: { item: 'PM10' }, fresh: 5400 };

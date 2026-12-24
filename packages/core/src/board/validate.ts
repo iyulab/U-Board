@@ -641,7 +641,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
    * list with a title is a titled frame and says what it is.)
    */
   const checkShown = (part: Obj, kind: string, at: string, reads: string | null | undefined) => {
-    if (part.show !== undefined && !(Array.isArray(part.show) && part.show.length === 0)) return;
+    if (part.show !== undefined && !(Array.isArray(part.show) && part.show.length === 0)) {
+      // Nothing to read the field from: the part would be drawn empty.
+      if (reads === null && partKind(kind)?.of === 'may') fail(`${at}/show`, `"show" names a field, but this part reads no data — give "of": "<data>" or "<data>[<key>]"${kind === 'label' ? ', or write the words as its "title"' : ''}`);
+      return;
+    }
     // A card with a `state` or a `meter` draws its status and its meter from them, with no reading to `show`.
     if (kind === 'status-card' && (part.state !== undefined || part.meter !== undefined)) return;
     const one = kind === 'stat' || kind === 'gauge';

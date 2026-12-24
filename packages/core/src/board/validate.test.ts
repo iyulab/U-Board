@@ -379,6 +379,12 @@ describe('validateBoard', () => {
     expect(validateBoard(board).filter(i => i.at.startsWith('/data')).map(i => [i.at, i.hint])).toEqual([['/data/line/fields/cost/format', true], ['/data/line/fields/delta/format', true]]);
   });
 
+  it('refuses a field to show on a part that reads no data', () => {
+    expect(issues(canvas({ l: { as: 'label', show: 'note' } }))).toEqual([
+      '/parts/l/show: "show" names a field, but this part reads no data — give "of": "<data>" or "<data>[<key>]", or write the words as its "title"',
+    ]);
+  });
+
   it('advises when the y fields of a chart are not written the same way and the part does not settle it', () => {
     const advice = (part: object) => validateBoard({
       data: { d: { from: 'plant', path: '/d', list: '/items', fields: { load: { unit: 'kW', digits: 1 }, temp: { unit: '°C', digits: 1 }, peak: { unit: 'kW' } } } },

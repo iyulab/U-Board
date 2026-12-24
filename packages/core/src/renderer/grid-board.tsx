@@ -20,11 +20,14 @@ export const GRID_WIDE_MIN_WIDTH = 1024;
 // medium up an item spans `rowSpan` rows, and the items after it fill the rows beside it in order.
 // Each item sits on a cell — a faint surface, translucent so it reads on light and dark paper alike — so an item
 // in its normal state, which has no frame (ISA-101: normal is unmarked), still reads as one; and a cell keeps a
-// height of its own, so a widget with nothing to show yet does not fold away with its quality mark. The row gap
+// height of its own, so a widget with nothing to show yet does not fold away with its quality mark. What draws a ground of its own
+// stands on none (`data-bare`). The row gap
 // leaves room above each cell for that mark, which sits over the frame's top edge.
 const GRID_CSS = `
 .ub-grid { container-type: inline-size; height: 100%; overflow-y: auto; box-sizing: border-box; }
 .ub-grid__items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 12px; padding: 24px 12px 12px; }
+.ub-grid__item[data-bare] { padding: 0; }
+.ub-grid .ub-grid__item[data-bare] { background: none; }
 .ub-grid__item {
   grid-column: span 1; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 8px; border-radius: 8px;
   background: var(--ub-grid-cell-bg, rgb(15 23 42 / 4%));
@@ -186,6 +189,12 @@ function elementHeight(doc: ResolvedGridView, item: ResolvedGridItem): number | 
   return name === undefined ? undefined : doc.elements?.[name]?.size?.height;
 }
 
+/** Whether what is in the cell is drawn on a ground of its own — an element, a part in the frame the board's skin gives, a canvas of such
+ *  parts: the cell's faint surface under it would be a box around a box. */
+function drawsOwnGround(doc: ResolvedGridView, item: ResolvedGridItem): boolean {
+  return doc.skin?.frame !== undefined || (!isCanvasItem(item) && elementNameOf(item.widget.type) !== undefined);
+}
+
 export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, activatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
   const spans = gridSpans(doc.items);
@@ -199,7 +208,7 @@ export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, re
           const { span, spanMedium } = spans[index];
           const style = { '--_ub-span': span, '--_ub-span-medium': spanMedium, ...(item.rowSpan !== undefined && { '--_ub-row-span': item.rowSpan }), height: item.height, minHeight: item.height === undefined ? elementHeight(doc, item) : undefined } as CSSProperties;
           return (
-            <div key={item.id} className="ub-grid__item" data-item-id={item.id} style={style}>
+            <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>
               {(renderCell ?? ((_item, frame) => frame))(
                 item,
                 isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} now={now} locale={locale} labels={labels} activatable={activatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <NodeFrame widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} now={now} locale={locale} elements={doc.elements} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onElementEvent={onElementEvent && (name => onElementEvent(item.id, name))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,

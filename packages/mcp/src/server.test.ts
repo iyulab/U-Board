@@ -328,7 +328,7 @@ describe('u-board-mcp', () => {
   it('does not call a sound board done while its picture has design notes', async () => {
     server.boards.set('b4', { name: 'Plain', revision: 1, document: gaugeBoard() });
     const { report } = await (await looking([], {}, undefined, [], ['nothing leads', 'type too small'])).look('b4');
-    expect(report.status).toBe('nothing is broken, but it is not a well-made picture yet — 2 design notes to answer (design), and what you see yourself');
+    expect(report.status).toBe('nothing is broken — 2 design notes left to answer or to decide against (design), and what you see yourself');
     expect(report.design).toEqual(['nothing leads', 'type too small']);
     expect((await (await looking([{ message: 'x' }], {}, undefined, [], ['nothing leads'])).look('b4')).report.status).toMatch(/^not done — 1 problem to fix/);
   });

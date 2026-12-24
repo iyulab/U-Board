@@ -35,7 +35,7 @@ function failed(error: unknown): ToolResult {
     return { content: [{ type: 'text', text: JSON.stringify({ status: error.status, ...error.body, ...(hint && { hint }) }) }], isError: true };
   }
   if (error instanceof BundleError) return { content: [{ type: 'text', text: JSON.stringify({ code: 'INVALID_BUNDLE', message: error.message, hint: 'get_bundle lists the files; board.json marks each moved file with { "$file": path }.' }) }], isError: true };
-  if (error instanceof JsonPatchError) return { content: [{ type: 'text', text: JSON.stringify({ code: 'INVALID_PATCH', operation: error.index, message: error.message }) }], isError: true };
+  if (error instanceof JsonPatchError) return { content: [{ type: 'text', text: JSON.stringify({ code: 'INVALID_PATCH', operation: error.index, message: error.message, hint: 'Nothing was saved. Call patch_board again with the whole patch corrected — a patch written into your answer changes nothing.' }) }], isError: true };
   return { content: [{ type: 'text', text: JSON.stringify({ error: error instanceof Error ? error.message : String(error) }) }], isError: true };
 }
 
@@ -55,7 +55,9 @@ function lookStatus(problems: number, advice: number, focus: string | undefined,
   const blind = unchecked > 0 ? `${count(unchecked, 'part is', 'parts are')} drawn as points and not checked — what is wrong with ${unchecked === 1 ? 'it' : 'them'} and how current ${unchecked === 1 ? 'its value is' : 'their values are'} is not in this report; board_state says the values` : '';
   if (left) return `not done — ${left} to fix${focus ? ' on this part' : ''}${blind ? ` — and ${blind}` : ''}`;
   if (blind) return `nothing found in what could be read — but ${blind}`;
-  if (design > 0) return `nothing is broken, but it is not a well-made picture yet — ${count(design, 'design note', 'design notes')} to answer (design), and what you see yourself`;
+  // Many notes are an unfinished board; one or two may be the author's choice.
+  if (design > 2 && !focus) return `not done — nothing is broken, but the picture is not well made yet: ${design} design notes to answer (design), and what you see yourself`;
+  if (design > 0) return `nothing is broken — ${count(design, 'design note', 'design notes')} left to answer or to decide against (design), and what you see yourself`;
   return focus ? 'nothing to fix on this part — look at the whole board before finishing' : 'done — nothing to fix';
 }
 
