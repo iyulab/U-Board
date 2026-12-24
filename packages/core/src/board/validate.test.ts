@@ -374,6 +374,22 @@ describe('validateBoard', () => {
     ]);
   });
 
+  it('advises on a number code, which only an app that imports its reader draws', () => {
+    const board = { ...canvas({}), data: { line: { from: 'plant', path: '/line', fields: { share: { format: '0.0%' }, load: { format: '#,##0.0' }, oee: { format: 'percent:1' } } } } };
+    expect(validateBoard(board).filter(i => i.at.startsWith('/data')).map(i => [i.at, i.hint])).toEqual([['/data/line/fields/share/format', true], ['/data/line/fields/load/format', true]]);
+  });
+
+  it('advises when the y fields of a chart are not written the same way and the part does not settle it', () => {
+    const advice = (part: object) => validateBoard({
+      data: { d: { from: 'plant', path: '/d', list: '/items', fields: { load: { unit: 'kW', digits: 1 }, temp: { unit: '°C', digits: 1 }, peak: { unit: 'kW' } } } },
+      parts: { c: { as: 'chart.line', of: 'd', x: 't', ...part } },
+      layout: { kind: 'grid', items: ['c'] },
+    }).map(i => `${i.at}${i.hint ? '' : ' refused'}: ${i.message}`);
+    expect(advice({ y: ['load', 'temp'] })).toEqual([expect.stringMatching(/^\/parts\/c\/y: "load", "temp" do not declare the same unit, .* give it "unit"/)]);
+    expect(advice({ y: ['load', 'peak'] })).toEqual([expect.stringMatching(/the same format \(or digits\), .* give the part "yFormat"/)]);
+    for (const settled of [{ y: 'load' }, { y: ['load', 'temp'], unit: 'kW' }, { y: ['load', 'temp'], series: [{}, { yAxisIndex: 1 }] }]) expect(advice(settled)).toEqual([]);
+  });
+
   it('advises leaving out a % unit on a field the percent format writes — the value would show the sign twice', () => {
     const board = { ...canvas({}), data: { line: { from: 'plant', path: '/line', fields: { oee: { format: 'percent', unit: '%' }, load: { format: 'number:1', unit: '%' } } } } };
     expect(validateBoard(board).filter(i => i.hint).map(i => `${i.at}: ${i.message}`)).toEqual([

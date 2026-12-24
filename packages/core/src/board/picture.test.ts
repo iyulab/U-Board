@@ -266,6 +266,24 @@ describe('the picture model of a v2 board', () => {
     expect(nodeOf(view(board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', y: 'count' } }, { kind: 'grid', items: ['bar'] })), 'bar').widget.props).toMatchObject({ mapping: { x: 'hour', y: 'count' } });
   });
 
+  it("draws a chart's values as its y fields declare them, and as the part says where it does", () => {
+    const bar = (part: object, fields: object) => {
+      const own = board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', ...part } as never }, { kind: 'grid', items: ['bar'] });
+      own.data!.hourly = { ...own.data!.hourly, fields } as never;
+      return nodeOf(view(own), 'bar').widget.props!.options;
+    };
+    const kW = { label: 'Load', unit: 'kW', digits: 1 };
+    expect(bar({ y: 'count' }, { count: kW })).toEqual({ series: [{ label: 'Load' }], yFormat: 'number:1', unit: 'kW' });
+    expect(bar({ y: 'count', horizontal: true }, { count: { format: 'percent:1', unit: '%' } })).toEqual({ horizontal: true, xFormat: 'percent:1' });
+    // The part's own words win, each on its own.
+    expect(bar({ y: ['count', 'hour'], yFormat: 'compact', series: [{ color: '#123456' }, { label: 'Target' }] }, { count: kW, hour: { ...kW, label: 'Plan' } }))
+      .toEqual({ yFormat: 'compact', unit: 'kW', series: [{ label: 'Load', color: '#123456' }, { label: 'Target' }] });
+    expect(bar({ y: 'count', yFormat: 'percent' }, { count: { unit: '%' } })).toEqual({ yFormat: 'percent' });
+    // Fields that differ leave the axis plain; the series keep their names.
+    expect(bar({ y: ['count', 'hour'] }, { count: kW, hour: { unit: '°C', digits: 1 } })).toEqual({ series: [{ label: 'Load' }, {}], yFormat: 'number:1' });
+    expect(bar({ y: 'count' }, {})).toBeUndefined();
+  });
+
   it('draws stats, a stat list, a gauge and a chart in a grid, each in the order and span the layout gives', () => {
     const doc = view(board(
       {

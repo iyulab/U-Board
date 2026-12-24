@@ -80,6 +80,7 @@ function sideFreeOfLinks(nodes: Node[], connectors: Connector[], auto: ReadonlyS
     node.widget = { ...node.widget, props: { ...widget.props, labelAt: side } } as Node['widget'];
   }
 }
+import { formatOf, VALUE_AXIS_KINDS, valueAxisOptions } from './chart-values.js';
 import { chartMapping, partKind } from './kinds.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 import { TONES } from './types.js';
@@ -543,7 +544,6 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       if (typeof dim !== 'string' || item === undefined) throw new PictureError(`${at}/dim`, '"dim" names a boolean field of one item — the part reads one: "of": "<data>[<key>]", or "each"');
       bind('$dim', dim);
     }
-    const formatOf = (f: Field) => f.format ?? (f.digits !== undefined ? `number:${f.digits}` : undefined);
     /** A field's value bound at `key`, in its words when it names them. It is a text or a number the widget shows (`scalar`), unless the prop
      *  takes a structure: a trend's series, the data of a template element. */
     const bindValue = (key: string, name: string, scalar = true) => bind(key, name, field(name).names ? mapOf(field(name).names!, w => w) : undefined, scalar);
@@ -859,6 +859,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
             }
             if (Object.keys(gained).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...gained } };
           }
+          if (VALUE_AXIS_KINDS.has(kind.widget)) Object.assign(rest, valueAxisOptions([mapping['y']].flat().filter(y => typeof y === 'string').map(y => field(y)), rest));
           return {
             type: kind.widget,
             props: {

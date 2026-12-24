@@ -211,7 +211,7 @@ interface Field {
   label?: string;
   unit?: string;
   digits?: number;
-  format?: string;              // the widget library's value format: 'number:1', 'percent', 'time' …
+  format?: string;              // the widget library's value format: 'number:1', 'percent' (73 is written 73%), 'time' …
   names?: ValueMapping;         // the words a raw value is shown as
   state?: 'raw' | ValueMapping; // how the value is doing, as a status
   items?: Record<string, Field>; // a field that holds a list of objects: what each field of its items means
@@ -324,7 +324,10 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
   (`{ scale?, weight? }`, as a skin's — a `stat`'s is its headline figure over the skin's, a `status-card`'s the values of its readings, a
   `list`'s the value at the end of a row and its time; the skin's `numerals` reaches only a `stat`). Without them a part is drawn as before.
 - **Charts** — every chart of the widget library (`chart.line`, `chart.bar` …), with their mapping options (`x`, `y`,
-  `label`, `value`, `group` …) naming fields of the rows they read.
+  `label`, `value`, `group` …) naming fields of the rows they read. A `chart.bar`, `chart.line` or `chart.area` takes what
+  its `y` fields declare, unless the part says otherwise: each series its field's `label` (over it, `series[].label`), the
+  value axis, value labels and tooltip the fields' `format` or `digits` (over it, `yFormat` — `xFormat` when `horizontal`)
+  and `unit`. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.
 - **The board's own**: `marker` — a point on a canvas in its status, with a label (`shape`, or `symbol` naming one of
   the board's symbols; `labelAt`: `right` · `left` · `above` · `below` — or `auto`, the first of below, right, above, left that none of its links leaves — puts the point at the middle of the part's box and
   its words on that side of it, so a link to the part meets the point — without it the point is at the box's left, the
