@@ -47,7 +47,7 @@ In a client's JSON configuration:
 | `rename_board` | Renames a board; its id, share links and history stay. |
 | `delete_board` | Deletes a board for good (marked destructive, so a client can ask first). A data source is removed in the console. |
 | `validate` | Checks a board, a board with a patch, or — with neither — the board as it is saved, without saving. |
-| `look` | A picture of a saved board as its viewers see it, with what went wrong while drawing; `focus` one part (`/parts/<id>`), or `appearance` the other paper. Needs Chrome or Edge on this computer, or `UBOARD_BROWSER`. Against a file (`--board`) it draws that board here, with no server. |
+| `look` | A picture of a saved board as its viewers see it, with what went wrong while drawing and notes on its design; `focus` one part (`/parts/<id>`), or `appearance` the other paper. Needs Chrome or Edge on this computer, or `UBOARD_BROWSER`. Against a file (`--board`) it draws that board here, with no server. |
 | `list_sources` | The workspace's data sources — never a credential; a static one with the paths it answers and whether its answers are example data. |
 | `sample_source` | What a source's response looks like: each value's JSON Pointer, type and example, and the fields that tell a list's items apart. |
 | `create_source` | A data source that needs no credential — an API, or one that answers what is stored in it by path (example values when no source has them yet); one that needs a credential is made by a person in the console. |
