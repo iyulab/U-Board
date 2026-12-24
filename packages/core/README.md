@@ -255,8 +255,8 @@ board hands it. A part's frame shows how current its headline field is (dashed f
 while a problem in any other value it reads is reported only in its tooltip; a widget with no headline field (charts,
 tables) frames on its least current value. The headline fields of the widgets a new part starts from:
 
-A field's `format` is a word (`number:1`, `percent`, `time` …). A spreadsheet number code (`"0.0%"`, `"#,##0.0"`) is read only when
-the app installs `@iyulab/components` and imports `@iyulab/u-widgets/components` once; without it the value is shown as the source wrote it.
+A field's `format` is a word (`number:1`, `percent`, `time` …). So is a plain spreadsheet number code (`"0.0%"`, `"#,##0.0"`). A code
+with colours, sections or literals is read only when the app installs `@iyulab/components` and imports `@iyulab/u-widgets/components` once; without it the value is shown as the source wrote it.
 
 | `type` | Starting `props` | Headline field |
 |---|---|---|

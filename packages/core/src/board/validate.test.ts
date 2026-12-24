@@ -374,9 +374,9 @@ describe('validateBoard', () => {
     ]);
   });
 
-  it('advises on a number code, which only an app that imports its reader draws', () => {
-    const board = { ...canvas({}), data: { line: { from: 'plant', path: '/line', fields: { share: { format: '0.0%' }, load: { format: '#,##0.0' }, oee: { format: 'percent:1' } } } } };
-    expect(validateBoard(board).filter(i => i.at.startsWith('/data')).map(i => [i.at, i.hint])).toEqual([['/data/line/fields/share/format', true], ['/data/line/fields/load/format', true]]);
+  it('advises on a number code with more than digits, thousands and %, which only an app that imports its reader draws', () => {
+    const board = { ...canvas({}), data: { line: { from: 'plant', path: '/line', fields: { share: { format: '0.0%' }, load: { format: '#,##0.0' }, oee: { format: 'percent:1' }, cost: { format: '"$"#,##0' }, delta: { format: '0.0;[Red]-0.0' } } } } };
+    expect(validateBoard(board).filter(i => i.at.startsWith('/data')).map(i => [i.at, i.hint])).toEqual([['/data/line/fields/cost/format', true], ['/data/line/fields/delta/format', true]]);
   });
 
   it('advises when the y fields of a chart are not written the same way and the part does not settle it', () => {

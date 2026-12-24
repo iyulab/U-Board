@@ -402,11 +402,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
       }
       if (f.digits !== undefined && !(Number.isInteger(f.digits) && (f.digits as number) >= 0)) fail(`${fieldAt}/digits`, '"digits" is a whole number of decimal places');
       if (f.format !== undefined && typeof f.format !== 'string') fail(`${fieldAt}/format`, 'a format is a string, as the widgets write values: "number:1", "percent", "time" …');
-      // The widgets read these words. A number code (`#,##0.0`) is read only in an app that imports the widget library's components entry,
-      // which a board cannot see; anything else is written as the source wrote it.
-      const isWord = typeof f.format !== 'string' || /^(number|compact|currency|percent|date|datetime|time|bytes)(:.*)?$/.test(f.format);
+      // The widgets read these words and plain number codes (digits, thousands, `%`: `#,##0.0`). Any other code (colours, sections, literals)
+      // is read only in an app that imports the widget library's components entry, which a board cannot see.
+      const isWord = typeof f.format !== 'string' || /^(number|compact|currency|percent|date|datetime|time|bytes)(:.*)?$/.test(f.format) || /^[0#]+(?:,[0#]+)*(?:\.[0#]*)?%?$/.test(f.format);
       if (!isWord && /[0#]/.test(f.format as string)) {
-        issues.push({ at: `${fieldAt}/format`, message: `"${String(f.format)}" is a spreadsheet number code — it is read only where the app imports "@iyulab/u-widgets/components"; elsewhere the value is shown as the source wrote it. A word needs no import: "number:1", "percent:1" (73 is written 73%)`, hint: true });
+        issues.push({ at: `${fieldAt}/format`, message: `"${String(f.format)}" is a spreadsheet number code with more than digits, thousands and % — it is read only where the app imports "@iyulab/u-widgets/components"; elsewhere the value is shown as the source wrote it. A word needs no import: "number:1", "percent:1" (73 is written 73%)`, hint: true });
       } else if (!isWord) {
         fail(`${fieldAt}/format`, `"${f.format}" is not a format the widgets read — number · compact · currency · percent · date · datetime · time · bytes (digits after a colon: "number:1"), or a number code such as "#,##0.0"`);
       }
