@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { applyJsonPatch } from '@iyulab/u-board/domain';
 import type { ViewDocument } from '@iyulab/u-board/picture';
-import { toViewDocument, type Board } from '@iyulab/u-board/domain';
+import { PART_KINDS, toViewDocument, type Board } from '@iyulab/u-board/domain';
 import { emptyBoard } from '@iyulab/u-board/check';
 import { UBoardClient } from './client.js';
 import { createServer } from './server.js';
@@ -195,6 +195,13 @@ describe('u-board-mcp', () => {
     expect(several.gauge).toEqual(gauge);
     expect(several.stat).toMatchObject({ kind: 'stat', own: ['trend', 'numerals'] });
     expect(several.nope.error).toMatch(/no kind "nope" — the kinds are/);
+    // An option or a word the installed widget library has and the board language does not name yet would be refused.
+    for (const kind of PART_KINDS) {
+      const told = (await call('describe', { topic: `kind:${kind.kind}` })).value as { options?: Record<string, { type: string; choices?: string[] }> };
+      expect(Object.keys(told.options ?? {}).sort()).toEqual([...kind.options].sort());
+      for (const [option, words] of Object.entries(kind.choices ?? {})) expect(told.options![option]!.choices).toEqual([...words]);
+      expect(JSON.stringify(told)).not.toMatch(/glass|segments, |lastValue|\bsegments\b.*pictogram/);
+    }
     expect((await call('describe', { topic: 'kind:marker' })).value).toEqual({ kind: 'marker', shows: expect.any(String), reads: 'may', own: ['shape', 'symbol', 'note', 'labelAt'] });
     const many = Array.from({ length: 9 }, (_, i) => `k${i}`).join(',');
     expect((await call('describe', { topic: `kind:${many}` })).isError).toBe(true);

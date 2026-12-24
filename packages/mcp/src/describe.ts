@@ -116,7 +116,16 @@ function kindDetails(list: string): unknown {
 function kindDetail(name: string): unknown {
   const kind = partKind(name);
   if (!kind) throw new Error(`no kind "${name}" — the kinds are ${PART_KINDS.map(k => k.kind).join(', ')}`);
-  const widgetOptions = kind.widget === undefined ? [] : (getWidgetOptions(kind.widget) ?? []);
+  // What the board language takes, not all the installed widget library does: a word it does not name yet would be refused.
+  const widgetOptions = kind.widget === undefined ? [] : (getWidgetOptions(kind.widget) ?? []).filter(o => kind.options.includes(o.key)).map(o => {
+    const choices = kind.choices?.[o.key];
+    const dropped = o.enum?.filter(word => choices && !choices.includes(word)) ?? [];
+    return dropped.length === 0 ? o : {
+      ...o, enum: [...choices!], type: choices!.map(word => JSON.stringify(word)).join(' | '),
+      // In a list of what the words draw, the item that names a dropped one: ", segments (a bar cut into twenty)".
+      desc: dropped.reduce((desc, word) => desc?.replace(new RegExp(`, [\\w ]*\\b${word}\\b(?: \\([^)]*\\))?`), ''), o.desc),
+    };
+  });
   return {
     kind: kind.kind,
     shows: kind.shows,
