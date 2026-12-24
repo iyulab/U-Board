@@ -107,6 +107,38 @@ describe('findProblems', () => {
     ]);
   });
 
+  it('reads what stands under a widget’s title, not the title alone', async () => {
+    const titled = (id: string, height: number) => `
+      <div data-node-id="${id}"><u-widget style="display:flex;flex-direction:column;width:200px;height:100px">
+        <template shadowrootmode="open"><style>.t{height:20px}</style><div class="t">Moisture</div>
+          <uw-bar-list style="display:flex;flex-direction:column;flex:1;min-height:0">
+            <template shadowrootmode="open"><ul style="margin:0;padding:0;flex:1;min-height:0;overflow:hidden"><li style="height:${height}px">a</li><li style="height:${height}px">b</li></ul></template>
+          </uw-bar-list></template>
+      </u-widget></div>`;
+    await show(titled('a', 50) + titled('b', 40));
+    expect(await page.evaluate(findProblems, [node('a'), node('b')])).toEqual([
+      { path: '/nodes/a', message: 'its content runs past its box (200×100 in 200×80) — it scrolls or is cut off; give it more room' },
+    ]);
+  });
+
+  it('reports texts a widget cuts off at the side — not one that ends in "…", scrolls, is meant to be unseen, or fits', async () => {
+    const card = (id: string, box: string, line = '') => `
+      <div data-node-id="${id}"><u-widget style="display:block;width:100px;height:80px">
+        <template shadowrootmode="open"><uw-status-card style="display:block;height:80px">
+          <template shadowrootmode="open"><div style="width:100px;height:80px;${box}"><div style="white-space:nowrap;${line}">Kim, male, 71 years, day four</div></div></template>
+        </uw-status-card></template>
+      </u-widget></div>`;
+    await show(card('a', 'overflow:hidden') + card('b', 'overflow:auto') + card('c', 'overflow:hidden', 'white-space:normal')
+      + card('d', 'overflow:hidden', 'position:absolute;width:1px;height:1px;overflow:hidden'));
+    expect(await page.evaluate(findProblems, [node('a'), node('b'), node('c'), node('d')])).toEqual([
+      { path: '/nodes/a', message: 'its widget cuts a text off at the side — the box is too narrow for it; give the part more width' },
+    ]);
+    await show(card('e', 'overflow:hidden', 'overflow:hidden;text-overflow:ellipsis'));
+    const [ellipsis, ...rest] = await page.evaluate(findProblems, [node('e')]);
+    expect(rest).toEqual([]);
+    expect(ellipsis?.message ?? '').not.toContain('at the side');
+  });
+
   it('reports a widget that draws "[object Object]", "NaN" or "undefined" where a value goes — also from a shadow root down — and not a word that holds one', async () => {
     await show(`
       <div data-node-id="a"><u-widget style="display:block;width:200px;height:80px">

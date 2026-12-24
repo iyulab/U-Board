@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The report of a picture (`look`, `u-board-render`) reads what stands under a part's title. For a part with a title and no frame it measured the title alone, so a bar list whose last bar was cut off, or a table whose rows ran past its box, had no problem reported.
+- The report names a part whose texts are cut off at the side. It read only what was cut off below.
+
 ## [0.33.0] - 2026-12-24
 
 ### Changed

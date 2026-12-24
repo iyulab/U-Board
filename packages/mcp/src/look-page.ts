@@ -110,6 +110,43 @@ export function findProblems(
     return false;
   }
 
+  /** How many texts inside `root` (shadow roots within it included) are cut off at the side by a box that only clips
+   *  (`hidden` · `clip`): the end of the line is gone and nothing says so. A line that ends in "…" is `cutShortIn`'s, one in
+   *  a box that scrolls can be read, and a box a pixel across is a visually hidden one. `scale`: screen px per widget px. */
+  function cutAtTheSide(root: ShadowRoot | Element, scale: number): number {
+    let cut = 0;
+    for (const part of root.querySelectorAll('*')) {
+      if (part instanceof HTMLStyleElement) continue;
+      if (part.shadowRoot) cut += cutAtTheSide(part.shadowRoot, scale);
+      const texts = [...part.childNodes].filter(n => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '');
+      if (texts.length === 0) continue;
+      const range = document.createRange();
+      range.setStartBefore(texts[0]!);
+      range.setEndAfter(texts[texts.length - 1]!);
+      const text = range.getBoundingClientRect();
+      if (text.width === 0) continue;
+      let positioning = getComputedStyle(part).position;
+      for (let a: Element | null = part; a; a = a.parentElement) {
+        const style = getComputedStyle(a);
+        if (positioning === 'fixed') break;
+        if (a !== part) {
+          if (positioning === 'absolute' && style.position === 'static') continue;
+          positioning = style.position;
+        }
+        if (style.overflowX === 'visible') continue;
+        const box = a.getBoundingClientRect();
+        if (style.overflowX === 'auto' || style.overflowX === 'scroll' || style.textOverflow === 'ellipsis' || box.width <= 2) break;
+        // Wholly outside is put away (a ticker's next line), not cut.
+        if (text.left >= box.right || text.right <= box.left) break;
+        if (Math.max(text.right - box.right, box.left - text.left) / scale >= 2) {
+          cut += 1;
+          break;
+        }
+      }
+    }
+    return cut;
+  }
+
   /** What is written inside `root`, shadow roots within it included — a widget's own text sits a shadow root or two down. */
   function textIn(root: ShadowRoot | Element): string {
     let text = root.textContent ?? '';
@@ -130,8 +167,10 @@ export function findProblems(
     const cut = element?.shadowRoot ? cutShortIn(element.shadowRoot) : 0;
     if (cut > 0) out.push({ path, message: `its element cuts ${cut === 1 ? 'a text' : `${cut} texts`} short with "…" — the box is too narrow for ${cut === 1 ? 'it' : 'them'}; give the node more width (its size) rather than a shorter text` });
     const widget = frame.querySelector('u-widget') as HTMLElement | null;
-    const inner = (widget?.shadowRoot?.firstElementChild ?? widget) as HTMLElement | null;
-    if (inner) {
+    // Every box the widget lays out — its title and what stands under it. The title alone always fits: read by itself, a
+    // widget with a title never ran past anything.
+    const drawn = widget?.shadowRoot ? [...widget.shadowRoot.children].filter(e => !(e instanceof HTMLStyleElement)) : [];
+    for (const inner of (drawn.length > 0 ? drawn : widget ? [widget] : []) as HTMLElement[]) {
       // Across, what runs past is a line too long for the width — the scroll width says it. Down, it is rows, items
       // and charts — boxes; their bottom says it.
       const box = inner.getBoundingClientRect();
@@ -142,10 +181,14 @@ export function findProblems(
       const height = Math.max(inner.clientHeight, Math.round((contentBottom(inner.shadowRoot ?? inner) - box.top) / scale));
       if (inner.scrollWidth > inner.clientWidth + 1 || height > inner.clientHeight + 1) {
         out.push({ path, message: `its content runs past its box (${inner.scrollWidth}×${height} in ${inner.clientWidth}×${inner.clientHeight}) — it scrolls or is cut off; give it more room` });
+        break;
       } else {
         // What the widget cuts off inside itself, within a box that holds what is left.
         const cut = cutInside(inner.shadowRoot ?? inner, scale);
         if (cut > 0) out.push({ path, message: `its content is cut off inside the widget — up to ${Math.round(cut)} px of it sits past a box that clips it; give it more room` });
+        const across = cut > 0 ? 0 : cutAtTheSide(inner.shadowRoot ?? inner, scale);
+        if (across > 0) out.push({ path, message: `its widget cuts ${across === 1 ? 'a text' : `${across} texts`} off at the side — the box is too narrow for ${across === 1 ? 'it' : 'them'}; give the part more width` });
+        if (cut > 0 || across > 0) break;
       }
     }
     const shortened = widget?.shadowRoot ? cutShortIn(widget.shadowRoot) : 0;
