@@ -131,7 +131,8 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     const held: Box[] = [...texts.filter(t => t.part === name).map(t => t.box), ...drawnIn(frame, box).map(e => e.getBoundingClientRect())].filter(b => b.right > box.left && b.left < box.right && b.bottom > box.top && b.top < box.bottom);
     if (held.length === 0) continue;
     const reach = { left: Math.min(...held.map(b => b.left)), right: Math.max(...held.map(b => b.right)), top: Math.min(...held.map(b => b.top)), bottom: Math.max(...held.map(b => b.bottom)) };
-    const share = Math.min(1, area(reach) / area(box));
+    // A row, a strip: one line of text fills it from top to bottom, whatever the letters' height — only its width counts.
+    const share = Math.min(1, (reach.right - reach.left) / (box.right - box.left)) * ((box.bottom - box.top) / unit < 96 ? 1 : Math.min(1, (reach.bottom - reach.top) / (box.bottom - box.top)));
     if (share < 0.35) hollow.push(`"${name}" (${Math.round(share * 100)}%)`);
   }
   if (hollow.length > 0) notes.push(`mostly empty: what ${hollow.slice(0, 4).join(', ')} hold${hollow.length === 1 ? 's' : ''} covers that much of the box — larger type, or a smaller box and the room to what matters`);

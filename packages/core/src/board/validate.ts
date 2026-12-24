@@ -490,6 +490,9 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (typeof el.style !== 'string') fail(`${at}/style`, 'an element\u2019s style is a string of CSS');
       else {
         for (const issue of checkStyle(el.style, loads)) fail(`${at}/style`, issue.message);
+        // CSS is taken as it is written: a hole in it is no value, and the browser drops the whole declaration without a word.
+        const hole = /\{\{[^{}]*\}\}/.exec(el.style);
+        if (hole) fail(`${at}/style`, `"${hole[0]}" — holes are filled in the template only; give a tag of the template the value (style="--v: ${hole[0]}") and read it here as var(--v), as in calc(1% * var(--v))`);
         issues.push(...deadFallback(el.style, `${at}/style`, named));
       }
     }
@@ -941,6 +944,13 @@ export function validateBoard(input: unknown): BoardIssue[] {
           : typeof ref === 'string' && /[{}\s]/.test(ref)
             ? `"${ref}" — "bind" names one field of "${reads}" ("<field>", "<field>.status" or "<field>.tone"); to show two fields in one text, give the element a prop for each and bind each of them`
             : `"${String(ref)}" — write a field of "${reads}", "<field>.status" or "<field>.tone"`);
+        continue;
+      }
+      // The whole list is no item: a field of its items has no value there, unless it is computed from them or says where it lives.
+      const query = data[reads];
+      const field = isObj(query) && isObj(query.fields) ? query.fields[m[1]!] : undefined;
+      if (part.of === reads && isObj(query) && query.list !== undefined && query.pivot === undefined && !(isObj(field) && (field.derive !== undefined || field.at !== undefined))) {
+        fail(bindAt, `"${reads}" is a list, and "${m[1]!}" a field of one item of it — one element per item: "each": "${reads}" in place of "of"; the whole list in one element: a read of the same path with no "list", and the field that holds the list bound to a "list" prop`);
         continue;
       }
       if (m[2] && fieldOf(reads, m[1]!)?.state === undefined) fail(bindAt, noStateMessage(m[1]!, reads, `its ${m[2]}`));

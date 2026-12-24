@@ -110,18 +110,18 @@ ${keys('groupLink')}`,
     `## The look
 
 A board is judged by eye, as a designer's finished work — a page of default widgets is not that.
-- First choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
+- Choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
 - Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a gauge, a short list, the legend (in the marks the tiles use). Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
 - One hero — what the viewer came for — in figures of 100–200 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.
-- One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled to its margins. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules; box only what is a thing.
+- One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules; box only what is a thing.
 - Size a box for its longest text; nothing cut, crowded or faint.
 - Look at the picture as a strict art director: name the three weakest things, fix them, look again — twice.
 
 An element is markup with its own CSS:
 \`"elements": { "tank": { "template": "<svg …>{{level}}</svg>", "style"?: "…", "props": { "level": "number", "tone": "string" } } }\`
-— its name is lowercase with hyphens; its root fills the box (\`height:100%;box-sizing:border-box\`). Every \`{{hole}}\` is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` (61,700) write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
+— its name is lowercase with hyphens; its root fills the box (\`height:100%;box-sizing:border-box\`). Every \`{{hole}}\` (in the template, never the style) is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` (61,700) write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
 \`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value as it is, ready for a CSS class (\`class="bed {{state}}"\`). Only a field with a \`state\` differs: \`"<field>"\` is then the status's label, \`"<field>.status"\` its name — the class — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
-\`"script"\` in place of the template — in a sandboxed frame with no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
+\`"script"\` in place of the template — sandboxed, with no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
 https:// origins it loads from.
 
 What built-ins share is \`board.skin\`; a built-in part sets no fonts or colours of its own:

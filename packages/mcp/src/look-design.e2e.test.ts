@@ -63,6 +63,11 @@ describe('findDesignNotes', () => {
     expect(await page.evaluate(findDesignNotes, { canvas: true, placed, shapes: [{ left: 812, top: 462, right: 1552, bottom: 852 }] })).toEqual([]);
   });
 
+  it('does not call a row of a table empty for the height of its one line', async () => {
+    const row = (id: string, y: number) => part(id, [48, y, 1504, 60], '<div style="height:100%;display:flex;justify-content:space-between;align-items:center;font:24px sans-serif;background:#fff;padding:0 20px;box-sizing:border-box"><b>10:15</b><b>on time</b></div>');
+    expect((await notes(row('r1', 48), row('r2', 120), row('r3', 192))).filter(n => n.startsWith('mostly empty'))).toEqual([]);
+  });
+
   it('says a long number has no separators, and a picture leaves the sides blank', async () => {
     const found = await notes(part('a', [400, 48, 800, 804], card(words(200, '12480') + words(24, 'Orders of the day, by the hour and by the line').repeat(18))));
     expect(found).toEqual([expect.stringMatching(/^50% of the screen's width is blank/), expect.stringMatching(/^"12480"/)]);

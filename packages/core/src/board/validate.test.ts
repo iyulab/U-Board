@@ -979,6 +979,25 @@ describe('validateBoard', () => {
     ]);
   });
 
+  it('refuses a hole in the CSS of an element — nothing fills it', () => {
+    const board = {
+      ...canvas({ c: { as: 'element', element: 'ring', of: 'totals' } }),
+      elements: { ring: { template: '<i>{{a}}</i>', style: 'i{background:conic-gradient(red calc(1% * {{a}}), #333 0)}', props: { a: 'number' } } },
+    };
+    expect(issues(board)).toEqual([expect.stringMatching(/^\/elements\/ring\/style: "\{\{a\}\}" — holes are filled in the template only/)]);
+  });
+
+  it('refuses an element of a whole list bound to a field of its items, and takes one computed from them', () => {
+    const board = (fields?: unknown) => ({
+      data: { rows: { from: 'plant', path: '/rows', list: '/value', ...(fields ? { fields } : {}) } },
+      elements: { tally: { template: '<b>{{n}}</b>', props: { n: 'number' } } },
+      parts: { t: { as: 'element', element: 'tally', of: 'rows', bind: { n: 'n' } } },
+      layout: { kind: 'grid', items: ['t'] },
+    });
+    expect(issues(board())).toEqual([expect.stringMatching(/^\/parts\/t\/bind\/n: "rows" is a list, and "n" a field of one item of it/)]);
+    expect(issues(board({ n: { derive: { op: 'count' } } }))).toEqual([]);
+  });
+
   it('takes an element of words alone — the look is a reason to draw one', () => {
     const board = {
       ...canvas({ c: { as: 'element', element: 'card', of: 'totals' } }),
