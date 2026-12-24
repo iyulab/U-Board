@@ -25,7 +25,7 @@ function workspaceWorkflow(offered: ReadonlySet<string>): string {
   const steps = [
     'list_boards → pick a board (rename_board renames it), or create_board({ name, kind, document? }).',
     'get_board({ board, pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision.',
-    `Change it with patch_board({ board, revision, patch }) — a JSON Patch (RFC 6902). Start small (a few parts), then add and fix.
+    `Change it with patch_board({ board, revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
    Each save is a new revision; a new board is revision 1, create_board with a document saves revision 2.
    Only a save changes the board: one written out in your answer is not on it.`,
     'Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.',
@@ -61,7 +61,7 @@ This is one board, kept in a file — no U-Board server, so no list of boards an
 
 ## Workflow
 1. get_board({ pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision. A new board is empty: no parts, an empty layout.
-2. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). Start small (a few parts), then add and fix.
+2. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
    Each save is a new revision. Only a save changes the board: one written out in your answer is not on it.
 3. Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.
 4. validate({ document } | { patch }) checks without saving, exactly as saving does; validate({}) checks the board as it is saved.

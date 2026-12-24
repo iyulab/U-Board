@@ -59,9 +59,14 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     parts.push({ name, box: r, frame });
     read(frame, name, element);
   }
+  /** Words the layout itself draws (a title on the canvas): their size leads, and the room they take is not blank. */
   const heads: number[] = [];
+  const headed: Box[] = [];
   for (const shape of document.querySelectorAll('.ub-viewer__surface text')) {
-    if (shape instanceof SVGTextElement && !args.placed.some(p => shape.closest(`[${p.attr}]`))) heads.push(parseFloat(getComputedStyle(shape).fontSize) * Math.abs(shape.getScreenCTM()?.d ?? 1));
+    if (shape instanceof SVGTextElement && !args.placed.some(p => shape.closest(`[${p.attr}]`))) {
+      heads.push(parseFloat(getComputedStyle(shape).fontSize) * Math.abs(shape.getScreenCTM()?.d ?? 1));
+      headed.push(shape.getBoundingClientRect());
+    }
   }
   const notes: string[] = [];
   if (parts.length === 0 || texts.length === 0) return notes;
@@ -133,7 +138,8 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
 
   // ── the picture filled ──
   if (args.canvas) {
-    const reach = { left: Math.min(...parts.map(p => p.box.left)), right: Math.max(...parts.map(p => p.box.right)), top: Math.min(...parts.map(p => p.box.top)), bottom: Math.max(...parts.map(p => p.box.bottom)) };
+    const all = [...parts.map(p => p.box), ...headed];
+    const reach = { left: Math.min(...all.map(b => b.left)), right: Math.max(...all.map(b => b.right)), top: Math.min(...all.map(b => b.top)), bottom: Math.max(...all.map(b => b.bottom)) };
     const across = 1 - (reach.right - reach.left) / window.innerWidth;
     const down = 1 - (reach.bottom - reach.top) / window.innerHeight;
     if (across > 0.14) notes.push(`${Math.round(across * 100)}% of the screen's width is blank at the sides — the parts together are taller than a 16:9 screen; lay them out on 1600 × 900`);

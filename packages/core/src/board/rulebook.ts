@@ -59,8 +59,8 @@ ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.propertie
     `## data — read once, give meaning once
 
 A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) or one item of it (\`"pumps[P1]"\`, by its \`key\`). Data stays raw —
-names, units, places and statuses live in \`fields\`. A board takes values from outside with \`variables\` (see the example): \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text; a viewer asks for one in its address (\`?v.line=L2\`). A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
-read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item; the answer's own is \`answerTime\`. Set \`fresh\` only when you know how often the source changes: an older value is marked late.
+names, units, places and statuses live in \`fields\`. \`variables\` take values from outside: \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text. A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
+read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item; the answer's own is \`answerTime\` (only beside a \`list\`). Set \`fresh\` only when you know how often the source changes: an older value is marked late.
 
 ${keys('query')}
 
@@ -110,7 +110,7 @@ ${keys('groupLink')}`,
 
 A board is judged by eye, as a designer's finished work — a page of default widgets is not that.
 - First choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
-- Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a short list. Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
+- Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a gauge, a short list, the legend (in the marks the tiles use). Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
 - One hero — what the viewer came for — in figures of 100–200 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.
 - One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled to its margins. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules; box only what is a thing.
 - Size a box for its longest text; nothing cut, crowded or faint.
@@ -119,7 +119,7 @@ A board is judged by eye, as a designer's finished work — a page of default wi
 An element is markup with its own CSS:
 \`"elements": { "tank": { "template": "<svg …>{{level}}</svg>", "style"?: "…", "props": { "level": "number", "tone": "string" } } }\`
 — its name is lowercase with hyphens; its root fills the box (\`height:100%;box-sizing:border-box\`). Every \`{{hole}}\` is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` (61,700) write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
-\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value (with a \`state\`, the status's label), \`"<field>.status"\` the status's name — the CSS class (\`class="bed {{state}}"\`) — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
+\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value as it is, ready for a CSS class (\`class="bed {{state}}"\`). Only a field with a \`state\` differs: \`"<field>"\` is then the status's label, \`"<field>.status"\` its name — the class — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
 \`"script"\` in place of the template — in a sandboxed frame with no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
 https:// origins it loads from.
 
@@ -142,9 +142,8 @@ item at once: \`open-link\`'s \`url\` may then hold
 
     `## Rules
 
-- Ids are the keys of each map and unique within it. Never address by index.
-- Every part is placed by the layout; a part placed nowhere is an error.
-- Coordinates appear only in a canvas layout.
+- Ids are the keys of each map. Never address by index.
+- Every part is placed by the layout: a patch that adds a part places it too.
 
 ## Example
 
