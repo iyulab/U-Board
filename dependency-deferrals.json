@@ -1,12 +1,4 @@
 {
   "about": "Breaking releases not yet adopted — a new major, or below 1.0 a new minor (give `minor` too) — each with why and until when. Read by scripts/check-dependency-drift.mjs: an entry past its reviewBy date, or one matching nothing outdated, fails the check. Remove an entry in the commit that adopts the major.",
-  "deferrals": [
-    {
-      "package": "@iyulab/u-widgets",
-      "major": 0,
-      "minor": 55,
-      "reason": "0.55.0 adds options a board could name (segments, glass, lastValue) and reads plain number codes by itself, so taking it changes the board language and what the check advises; the language is held fixed while it is being evaluated. Adopt it in the commit that brings those words, with the mcp package's range raised in the same commit",
-      "reviewBy": "2027-01-14"
-    }
-  ]
+  "deferrals": []
 }

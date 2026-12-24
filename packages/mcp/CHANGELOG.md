@@ -8,6 +8,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Follows `@iyulab/u-widgets` `^0.55.1`.
 - The workflow in `describe({ topic: "rules" })` asks the writer to judge the picture as an art director would and to fix its three weakest things; a report without problems is not yet a good board.
 - `look`, and `patch_board` with `look`, answer `design`: up to six notes measured on the drawn picture — no figure that leads, type too small to read across a room, a text pressed against the edge of its card, a part mostly empty, edges that miss each other by a few px, blank sides, long numbers without separators, a board of built-ins as they come, rows left under the edge of a box that only scrolls, one text drawn over another, a part stuck to the one above it, an area nothing stands in, bars that do not start at zero, a background picture that ends before the screen does. They are not faults; the status says a board with notes is not a well-made picture yet. `u-board-render` writes them in its report.
 
