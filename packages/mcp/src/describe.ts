@@ -26,7 +26,8 @@ function workspaceWorkflow(offered: ReadonlySet<string>): string {
     'list_boards → pick a board (rename_board renames it), or create_board({ name, kind, document? }).',
     'get_board({ board, pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision.',
     `Change it with patch_board({ board, revision, patch }) — a JSON Patch (RFC 6902). Start small (a few parts), then add and fix.
-   Each save is a new revision; a new board is revision 1, create_board with a document saves revision 2.`,
+   Each save is a new revision; a new board is revision 1, create_board with a document saves revision 2.
+   Only a save changes the board: one written out in your answer is not on it.`,
     'Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.',
     'validate({ document } | { board, patch }) checks without saving, exactly as saving does.',
     ...(offered.has('board_state') ? ['board_state({ board }) — what each part shows now (state, quality), no picture: the cheap check after a change to states or data.'] : []),
@@ -61,7 +62,7 @@ This is one board, kept in a file — no U-Board server, so no list of boards an
 ## Workflow
 1. get_board({ pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision. A new board is empty: no parts, an empty layout.
 2. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). Start small (a few parts), then add and fix.
-   Each save is a new revision.
+   Each save is a new revision. Only a save changes the board: one written out in your answer is not on it.
 3. Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.
 4. validate({ document } | { patch }) checks without saving, exactly as saving does; validate({}) checks the board as it is saved.
 ${offered.has('look') ? '5. After a change, patch_board with look: true — saved and drawn in one call: a picture as viewers see it, what went wrong while drawing, and the advice that still stands: parts over one another, a part past the edge, a part that drew nothing. Fix what you see; look({ focus }) shows one part up close (a refused patch leaves the last revision, and draws nothing). Values are drawn only if the person gave the answers of the sources when starting; with none, a part made per item of a list draws no item.\n' : ''}

@@ -681,7 +681,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           }
           const format = formatOf(f);
           meterProp = {
-            value: 0,
+            // No value until the source answers — a meter with none is not drawn, where a 0 would read as a measured zero.
+            value: null,
             ...(typeof gauge.min === 'number' ? { min: gauge.min } : {}), ...(typeof gauge.max === 'number' ? { max: gauge.max } : {}),
             ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}), ...(gauge.form !== undefined ? { form: gauge.form } : {}),
           };

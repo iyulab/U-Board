@@ -543,7 +543,7 @@ describe('the picture model of a v2 board', () => {
       { kind: 'canvas', size: [400, 200], place: { P1: [0, 0, 180, 160], P2: [200, 0, 180, 160] } },
     ));
     const p1 = nodeOf(doc, 'P1').widget;
-    expect(p1.props).toMatchObject({ data: { meter: { value: 0, max: 60, unit: 'm³/h', format: 'number:1', form: 'ring' } } });
+    expect(p1.props).toMatchObject({ data: { meter: { value: null, max: 60, unit: 'm³/h', format: 'number:1', form: 'ring' } } });
     expect(drawn(p1)).toEqual({
       data: {
         title: 'P1', subtitle: 'Line L1', tone: 'ok', status: 'Running', emphasis: '',
@@ -584,7 +584,7 @@ describe('the picture model of a v2 board', () => {
     ));
     const p1 = nodeOf(doc, 'P1').widget;
     // A field's end is not written into the picture's props — it is the binding that fills it.
-    expect(p1.props).toMatchObject({ data: { meter: { value: 0, unit: 'm³/h', format: 'number:1' } } });
+    expect(p1.props).toMatchObject({ data: { meter: { value: null, unit: 'm³/h', format: 'number:1' } } });
     expect((p1.props as { data: { meter: Record<string, unknown> } }).data.meter).not.toHaveProperty('max');
     expect(Object.keys(p1.bindings ?? {})).toContain('data.meter.max');
     expect(drawn(p1)).toMatchObject({ data: { meter: { value: 41.5, max: 1450 } } });

@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `describe({ topic: "rules" })` says that only a save changes the board. A writer that answered with the whole board as text, and called no tool, left the board empty.
+
 ## [0.32.0] - 2026-12-22
 
 ### Changed
