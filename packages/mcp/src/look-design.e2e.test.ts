@@ -25,10 +25,11 @@ const card = (inner: string, padding = 24) => `<article style="box-sizing:border
 const words = (size: number, text = 'Orders of the day') => `<p style="margin:0;font:${size}px/1.2 sans-serif">${text}</p>`;
 const fill = (size = 18) => card(words(size, 'Orders of the day, by the hour and by the line').repeat(14));
 
-async function notes(...parts: string[]): Promise<string[]> {
+const notes = (...parts: string[]) => notesOf(() => ({ element: 'tile' }), ...parts);
+async function notesOf(kind: (id: string) => { element?: string }, ...parts: string[]): Promise<string[]> {
   await page.setContent(`<!doctype html><html><body style="margin:0;background:#eee"><div class="ub-viewer__surface">${parts.join('')}</div></body></html>`);
   const ids = [...parts.join('').matchAll(/data-node-id="([^"]+)"/g)].map(m => m[1]!);
-  return page.evaluate(findDesignNotes, { canvas: true, placed: ids.map(id => ({ id, name: id, attr: 'data-node-id', element: 'tile' })) });
+  return page.evaluate(findDesignNotes, { canvas: true, placed: ids.map(id => ({ id, name: id, attr: 'data-node-id', ...kind(id) })) });
 }
 
 const wall = (lead: string) => [part('lead', [48, 48, 740, 390], lead), part('b', [812, 48, 740, 390], fill()), part('c', [48, 462, 740, 390], fill()), part('d', [812, 462, 740, 390], fill())];
@@ -66,6 +67,26 @@ describe('findDesignNotes', () => {
   it('does not call a row of a table empty for the height of its one line', async () => {
     const row = (id: string, y: number) => part(id, [48, y, 1504, 60], '<div style="height:100%;display:flex;justify-content:space-between;align-items:center;font:24px sans-serif;background:#fff;padding:0 20px;box-sizing:border-box"><b>10:15</b><b>on time</b></div>');
     expect((await notes(row('r1', 48), row('r2', 120), row('r3', 192))).filter(n => n.startsWith('mostly empty'))).toEqual([]);
+  });
+
+  it('says when rows are under the edge of a box that scrolls', async () => {
+    const list = `<div style="box-sizing:border-box;height:390px;padding:24px;overflow:auto;background:#fff">${words(24, 'Orders of the day, by the hour and by the line').repeat(14)}</div>`;
+    const board = wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3)));
+    expect(await notes(...board.slice(0, 3), part('d', [812, 462, 740, 390], list))).toEqual(expect.arrayContaining([expect.stringMatching(/^"d" \(\d+ px\) has rows under the edge/)]));
+  });
+
+  it('says when the letters of one text reach into another, and not when only their lines do', async () => {
+    const lead = (height: number) => card(`<p style="margin:0;font:180px/${height} sans-serif">3,515</p>` + words(24, '6.2 % over last week, by the hour and by the line').repeat(3));
+    expect(await notes(...wall(lead(0.72)))).toEqual([expect.stringMatching(/^one text is drawn over another: "3,515" and "6\.2 % over last week/)]);
+    expect(await notes(...wall(lead(1)))).toEqual([]);
+  });
+
+  it('names a built-in part stuck to the one above it, and not two that meet as one card or rows drawn close', async () => {
+    const under = (y: number) => [...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))).slice(0, 2), part('c', [48, y, 740, 852 - y], fill()), part('d', [812, 462, 740, 390], fill())];
+    const stuck = async (y: number, element?: string) => (await notesOf(id => (id === 'c' && !element ? {} : { element: 'tile' }), ...under(y))).filter(n => n.includes(' px under '));
+    expect(await stuck(442)).toEqual([expect.stringMatching(/^"c" stands 4 px under "lead"/)]);
+    expect(await stuck(438)).toEqual([]);
+    expect(await stuck(442, 'tile')).toEqual([]);
   });
 
   it('says a long number has no separators, and a picture leaves the sides blank', async () => {

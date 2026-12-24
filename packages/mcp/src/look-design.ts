@@ -17,7 +17,8 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
   // Sizes are said for a screen 1600 px across, whatever size the picture is.
   const unit = window.innerWidth / 1600;
   const px = (v: number) => Math.round(v / unit);
-  const texts: Array<{ text: string; size: number; box: Box; owner: Element; part?: string; element?: string }> = [];
+  const texts: Array<{ text: string; size: number; box: Box; ink: Box; owner: Element; part?: string; element?: string }> = [];
+  const pen = document.createElement('canvas').getContext('2d')!;
   const read = (root: Node, part?: string, element?: string) => {
     for (const child of root.childNodes) {
       if (child instanceof Element) {
@@ -46,7 +47,13 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
       }
       // The letters, not the line's box: a font's own height is about a third more than its capitals.
       const pad = r.height * 0.2;
-      texts.push({ text, size: parseFloat(getComputedStyle(owner).fontSize) * scale, box: { left: r.left, right: r.right, top: r.top + pad, bottom: r.bottom - pad }, owner, part, element });
+      // The ink itself, of a text on one line: how far its own letters reach over and under the line they stand on.
+      const style = getComputedStyle(owner);
+      pen.font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const m = pen.measureText(text);
+      const base = r.top + (r.height * m.fontBoundingBoxAscent) / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
+      const ink = { left: r.left, right: r.right, top: base - m.actualBoundingBoxAscent * scale, bottom: base + m.actualBoundingBoxDescent * scale };
+      texts.push({ text, ink, size: parseFloat(style.fontSize) * scale, box: { left: r.left, right: r.right, top: r.top + pad, bottom: r.bottom - pad }, owner, part, element });
     }
   };
 
@@ -62,10 +69,12 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
   /** Words the layout itself draws (a title on the canvas): their size leads, and the room they take is not blank. */
   const heads: number[] = [];
   const headed: Box[] = [];
+  const titles: Array<{ text: string; box: Box }> = [];
   for (const shape of document.querySelectorAll('.ub-viewer__surface text')) {
     if (shape instanceof SVGTextElement && !args.placed.some(p => shape.closest(`[${p.attr}]`))) {
       heads.push(parseFloat(getComputedStyle(shape).fontSize) * Math.abs(shape.getScreenCTM()?.d ?? 1));
       headed.push(shape.getBoundingClientRect());
+      titles.push({ text: (shape.textContent ?? '').trim(), box: shape.getBoundingClientRect() });
     }
   }
   const notes: string[] = [];
@@ -85,6 +94,41 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     }
     return out;
   };
+
+  // ── rows nobody will scroll to ──
+  // A board on a screen is looked at: what a table or a list keeps under its own edge is not seen.
+  if (args.canvas) {
+    const under: string[] = [];
+    for (const { name, frame } of parts) {
+      let most = 0;
+      const scrolls = (root: Node) => {
+        for (const child of root.childNodes) {
+          if (!(child instanceof Element)) continue;
+          if (child.shadowRoot) scrolls(child.shadowRoot);
+          if (child instanceof HTMLElement && child.clientHeight > 0 && child.scrollHeight > child.clientHeight + 3 && /auto|scroll/.test(getComputedStyle(child).overflowY)) most = Math.max(most, (child.scrollHeight - child.clientHeight) * (child.getBoundingClientRect().height / child.offsetHeight));
+          scrolls(child);
+        }
+      };
+      scrolls(frame);
+      if (px(most) >= 4) under.push(`"${name}" (${px(most)} px)`);
+    }
+    if (under.length > 0) notes.push(`${under.slice(0, 3).join(', ')} ${under.length === 1 ? 'has' : 'have'} rows under the edge that only scrolling shows, and nobody scrolls a screen on a wall — make it that much taller, or show fewer rows`);
+  }
+
+  // ── one text over another ──
+  const over: string[] = [];
+  for (let i = 0; i < texts.length && over.length < 3; i++) {
+    const a = texts[i]!;
+    if (!a.element || a.owner instanceof SVGElement) continue;
+    for (let j = i + 1; j < texts.length; j++) {
+      const b = texts[j]!;
+      if (b.part !== a.part || b.owner instanceof SVGElement) continue;
+      const deep = Math.min(a.ink.bottom, b.ink.bottom) - Math.max(a.ink.top, b.ink.top);
+      const wide = Math.min(a.ink.right, b.ink.right) - Math.max(a.ink.left, b.ink.left);
+      if (deep / unit >= 2 && wide / unit >= 4) { over.push(`"${a.text.slice(0, 20)}" and "${b.text.slice(0, 20)}" (element "${a.element}")`); break; }
+    }
+  }
+  if (over.length > 0) notes.push(`one text is drawn over another: ${over.join('; ')} — a taller box, a smaller figure, or a line height of 1 or more`);
 
   // ── what leads ──
   // A large drawing of the board's own leads as a figure does.
@@ -170,6 +214,24 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
       }
     }
     if (across <= 0.14 && down <= 0.2 && widest.cells > columns * rows * 0.06) notes.push(`nothing stands in an area of ${px(widest.w * cell.w)} × ${px(widest.h * cell.h)} px at ${px(widest.x * cell.w)}, ${px(widest.y * cell.h)} — grow what is beside it, or move what matters there`);
+
+    // ── a title stuck to what is above it ──
+    const stem = (name: string) => name.split('/')[0];
+    // Elements under one another may be the rows of one table, drawn close on purpose: only a built-in and a title are read here.
+    const own = new Set(args.placed.filter(p => p.element !== undefined).map(p => p.name));
+    const stuck: string[] = [];
+    const above = [...parts.map(p => ({ what: `"${p.name}"`, stem: stem(p.name), box: p.box })), ...(args.shapes ?? []).filter(b => (b.bottom - b.top) / unit >= 40).map(box => ({ what: 'the box above it', stem: '', box }))];
+    for (const low of [...titles.map(t => ({ what: `"${t.text.slice(0, 20)}"`, stem: undefined, box: t.box })), ...parts.filter(p => !own.has(p.name)).map(p => ({ what: `"${p.name}"`, stem: stem(p.name), box: p.box }))]) {
+      const high = above.find(a => {
+        if (a.stem === low.stem) return false;
+        const gap = (low.box.top - a.box.bottom) / unit;
+        const shared = Math.min(a.box.right, low.box.right) - Math.max(a.box.left, low.box.left);
+        // Two parts that meet exactly are one card drawn in two.
+        return gap < 7 && gap > (a.stem !== '' && low.stem !== undefined ? 1 : -8) && shared > Math.min(a.box.right - a.box.left, low.box.right - low.box.left) * 0.5;
+      });
+      if (high && stuck.length < 3) stuck.push(`${low.what} stands ${Math.max(0, px(low.box.top - high.box.bottom))} px under ${high.what}`);
+    }
+    if (stuck.length > 0) notes.push(`${stuck.join('; ')} — leave the same gap between all the parts, 20 px or more, and a title nearer to what it names than to what is above it`);
 
     // ── edges that miss each other ──
     const big = parts.filter(p => (p.box.right - p.box.left) / unit >= 160 && (p.box.bottom - p.box.top) / unit >= 40);
