@@ -8,12 +8,13 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
-- Requires `@iyulab/u-widgets` `^0.55.1`. Plain spreadsheet number codes (digits, thousands, `%`) are read in every `format` without an import, and the check advises only on the other codes. A gauge or a progress bar with no value draws an empty scale and `—`, not a reading of zero; an arc gauge opens at its foot; the values written beside a chart's marks have no outline; a `change` without a `trend` shows the direction of its sign. The options that version adds (`segments`, `glass`, `lastValue`) are not words of the board language.
+- Requires `@iyulab/u-widgets` `^0.55.1`. Plain spreadsheet number codes (digits, thousands, `%`) are read in every `format` without an import, and the check advises only on the other codes. An arc gauge opens at its foot; the values written beside a chart's marks have no outline; a `change` without a `trend` shows the direction of its sign. The options that version adds (`segments`, `glass`, `lastValue`) are not words of the board language.
 - The rulebook teaches how a board should look — one visual idea carried through, a hero figure, clear sizes of type, one grid, a second and third look at the picture — and how an element's markup is written: sections, number formats, and that `"<field>.status"` is the name to use as a CSS class while `"<field>"` is the label. It used to tell writers to prefer a built-in part and said nothing about looks. Its worked example draws an element per item.
 
 ### Fixed
 
 - A `table` that leaves `show` out shows the fields its data declares, under their labels. It showed every key an item holds — with keys the library adds for its own use (`status$tone`) among them.
+- A `gauge` whose source has not answered draws an empty scale and `—`. It was drawn as a reading of 0.
 - A grid's cell draws no surface of its own under an element or on a board whose skin gives its parts a frame: it was a box around a box.
 - The check refuses `show` on a part that reads no data. The part was drawn empty.
 - A value or a list that is not where a read looks for it says where in the answer there is one (`there is one at "/value/who"`), or what the answer holds; it only said it was not found.

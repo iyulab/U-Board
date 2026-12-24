@@ -717,7 +717,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         return {
           type: 'gauge',
           props: {
-            data: { value: 0 },
+            // No value until the source answers — an empty scale and "—", where a 0 would read as a measured zero.
+            data: { value: null },
             options: { ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}), ...(title !== undefined ? { subtitle: text(title, 'options.subtitle') } : {}), ...(typeof max === 'number' ? { max } : {}), ...gaugeOptions },
           },
           bindings,

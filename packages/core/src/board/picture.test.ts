@@ -307,6 +307,11 @@ describe('the picture model of a v2 board', () => {
     });
   });
 
+  it('gives a gauge no value of its own — before the source answers there is none to draw, not a zero', () => {
+    const doc = view(board({ temp: { as: 'gauge', of: 'totals', show: 'temp' } }, { kind: 'grid', items: ['temp'] }));
+    expect(nodeOf(doc, 'temp').widget!.props).toMatchObject({ data: { value: null } });
+  });
+
   it("fills a header's kicker and subtitle from the fields they name, as it does its title", () => {
     const doc = view(board(
       { head: { as: 'header', of: 'totals', title: 'Line {{output}}', kicker: 'Plant {{output}}', subtitle: '{{output}} made' } },
