@@ -329,7 +329,7 @@ describe('readHttpRef', () => {
       expect(readHttpRef(air, { path: '/air', items: { list: '/rows', where: { item: 'PM10' } } }, READ_AT)).toEqual({
         ok: false,
         reason: 'address',
-        message: 'no list at "/rows" in the response',
+        message: 'no list at "/rows" in the response — it holds "items"',
       });
       expect(readHttpRef('OK', { path: '/air', items: { list: '/items', where: { item: 'PM10' } } }, READ_AT)).toMatchObject({ ok: false, reason: 'format' });
     });
@@ -396,6 +396,16 @@ describe('an error a source answers with success', () => {
   it('is found where the source writes it, in its own words with its status', () => {
     expect(sourceErrorIn({ status: 500, code: 'INFO-100', message: '인증키가 유효하지 않습니다.' }, onlyOnError)).toBe('인증키가 유효하지 않습니다. (INFO-100)');
     expect(sourceErrorIn({ response: { header: { resultCode: '03', resultMsg: 'NODATA_ERROR' } } }, always)).toBe('NODATA_ERROR (03)');
+  });
+
+  it('says where in the answer the value is, when the pointer leaves out what wraps it, else what the answer holds', () => {
+    const answer = { value: { who: 'Ann', 'in/out': { n: 3 } }, updatedAt: '2026-10-22T06:40:00Z' };
+    const message = (ref: object, body: unknown = answer) => { const r = readHttpRef(body, { path: '/now', ...ref }, 0); return r.ok ? '' : r.message; };
+    expect(message({ valuePath: '/who' })).toBe('valuePath "/who" not found in the response — there is one at "/value/who"');
+    expect(message({ valuePath: '/n' })).toBe('valuePath "/n" not found in the response — there is one at "/value/in~1out/n"');
+    expect(message({ valuePath: '/name' })).toBe('valuePath "/name" not found in the response — it holds "value", "updatedAt"');
+    expect(message({ items: { list: '/rows' } }, { data: { rows: [] }, more: { rows: 2 } })).toBe('no list at "/rows" in the response — there is one at "/data/rows"');
+    expect(message({ valuePath: '/who' }, [])).toBe('valuePath "/who" not found in the response — it is a list');
   });
 
   it('is not found in an answer that succeeded', () => {

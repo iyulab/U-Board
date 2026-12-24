@@ -12,6 +12,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- A value or a list that is not where a read looks for it says where in the answer there is one (`there is one at "/value/who"`), or what the answer holds; it only said it was not found.
 - The check refuses a `{{hole}}` in an element's `style`. CSS is taken as written, so the browser dropped the declaration and what it drew was gone with nothing reported.
 - The check refuses an element that reads a whole list and binds a field of its items. No value was ever found there, and the element stayed empty; the message says how to draw one element per item, or the whole list in one.
 

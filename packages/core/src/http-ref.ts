@@ -333,6 +333,24 @@ export function resolvedReading(reading: Extract<HttpRefReading, { ok: true }>):
     : { value: reading.value, quality: 'live', observedAt };
 }
 
+/** Where a pointer that found nothing would have found something — under a key one or two levels down, as with an answer wrapped in
+ *  `{ "value": … }` — or, when nowhere, the names that are there. Said after a "not found", so the next try need not be a guess. */
+function elsewhere(body: unknown, pointer: string, fits: (value: unknown) => boolean = () => true): string {
+  const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!isRecord(body)) return Array.isArray(body) ? ' — it is a list' : '';
+  const escape = (key: string) => key.replace(/~/g, '~0').replace(/\//g, '~1');
+  let level: Array<{ at: string; value: Record<string, unknown> }> = [{ at: '', value: body }];
+  for (let depth = 0; depth < 2 && pointer !== ''; depth++) {
+    level = level.flatMap(({ at, value }) => Object.entries(value).slice(0, 50).flatMap(([key, inner]) => (isRecord(inner) ? [{ at: `${at}/${escape(key)}`, value: inner }] : [])));
+    for (const { at, value } of level) {
+      const there = valueAtPath(value, pointer);
+      if (there.found && fits(there.value)) return ` — there is one at "${at}${pointer}"`;
+    }
+  }
+  const names = Object.keys(body);
+  return names.length === 0 ? ' — it is empty' : ` — it holds ${names.slice(0, 8).map(n => `"${n}"`).join(', ')}${names.length > 8 ? ` and ${names.length - 8} more` : ''}`;
+}
+
 function readValueAndTime(
   body: unknown,
   ref: HttpRef,
@@ -345,7 +363,7 @@ function readValueAndTime(
   if (ref.items) {
     const { list, where } = ref.items;
     const rows = valueAtPath(body, list);
-    if (!rows.found || !Array.isArray(rows.value)) return { ok: false, reason: 'address', message: `no list at "${list}" in the response` };
+    if (!rows.found || !Array.isArray(rows.value)) return { ok: false, reason: 'address', message: `no list at "${list}" in the response${elsewhere(body, list, Array.isArray)}` };
     return { ok: true, value: rows.value.filter(element => matches(element, where)), observedAt: readAt };
   }
   let scope = body;
@@ -368,7 +386,7 @@ function readValueAndTime(
     }
   }
   const value = valueAtPath(scope, ref.valuePath ?? '');
-  if (!value.found) return { ok: false, reason: 'address', message: `valuePath "${ref.valuePath}" not found in the response` };
+  if (!value.found) return { ok: false, reason: 'address', message: `valuePath "${ref.valuePath}" not found in ${ref.item ? 'the item' : 'the response'}${elsewhere(scope, ref.valuePath ?? '')}` };
   if (ref.observedAtPath === undefined) return { ok: true, value: value.value, observedAt: readAt };
 
   const time = valueAtPath(timeScope, ref.observedAtPath);
