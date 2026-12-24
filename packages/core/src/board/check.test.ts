@@ -37,12 +37,13 @@ describe('checkBoard', () => {
   });
 
   it('advises on a board that is right but could be written better', () => {
+    const tag = { template: '<b>{{name}}</b>', props: { name: 'string' } };
     const board = {
-      elements: { tag: { template: '<b>{{name}}</b>', props: { name: 'string' } } },
+      elements: { tag, spare: tag },
       parts: { e: { as: 'element', element: 'tag', props: { name: 'pump' } } },
       layout: { kind: 'grid', items: ['e'] },
     };
-    expect(checkBoard(board)).toEqual({ issues: [], advice: [{ path: '/elements/tag', message: expect.stringContaining('draws no shape of its own') }] });
+    expect(checkBoard(board)).toEqual({ issues: [], advice: [{ path: '/elements/spare', message: expect.stringContaining('no part draws "spare"') }] });
   });
 
   it('says when a read names a source by its name, or one the workspace does not have — with the id to write', () => {

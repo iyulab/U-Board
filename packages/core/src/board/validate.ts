@@ -32,9 +32,6 @@ export interface BoardIssue {
   hint?: true;
 }
 
-/** Markup that draws a shape of its own — what an element is for, where no built-in draws it. */
-const DRAWING = /<svg|<canvas|clip-path|conic-gradient|radial-gradient|<path|<ellipse|<circle|<polygon/i;
-
 type Obj = Record<string, unknown>;
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -535,13 +532,6 @@ export function validateBoard(input: unknown): BoardIssue[] {
     // A hole said wrong is said above, in the board's words; what else does not parse (a section left open) is said here.
     const parsed = parseTemplate(el.template);
     if (!parsed.ok && issues.length === holeIssues) fail(`${at}/template`, `${parsed.error} (at character ${parsed.offset})`);
-    if (!DRAWING.test(el.template + (typeof el.style === 'string' ? el.style : '')) && Object.keys(props).length <= 4) {
-      issues.push({
-        at,
-        message: `"${name}" draws no shape of its own — if a built-in shows it (a title, a status and a few values are a status-card, stat or stat-list), use that; keep the element when its look is one no built-in option gives (its own type size, tracking, gradient or colour)`,
-        hint: true,
-      });
-    }
   }
 
   // ── parts, with their presets ──

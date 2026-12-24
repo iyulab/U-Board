@@ -61,7 +61,7 @@ export function boardSchema(): Schema {
       },
       statuses: map(ref('status'), "The board's own statuses by name: each a tone, its words and optionally a glyph and an emphasis."),
       symbols: map({ type: 'object', additionalProperties: false, properties: { viewBox: { type: 'string' }, path: { type: 'string' } } }, 'Small drawings a marker shows, by name: an SVG path and its view box.'),
-      elements: map(ref('element'), 'Drawings no built-in makes: markup with declared holes, shown by a part "as": "element".'),
+      elements: map(ref('element'), 'The board’s own drawings: markup with declared holes, shown by a part "as": "element".'),
       variables: map({
         type: 'object',
         additionalProperties: false,

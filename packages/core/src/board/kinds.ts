@@ -63,7 +63,7 @@ const BOARD_KINDS: readonly PartKind[] = [
   { kind: 'label', shows: 'a text on a canvas, from a field or fixed', of: 'may', options: [], own: ['scale', 'ink', 'face'] },
   { kind: 'legend', shows: "the board's statuses that are in use", of: 'no', options: [], own: [] },
   { kind: 'group', shows: 'several parts drawn together on a small canvas of their own', of: 'may', options: [], own: ['size', 'parts', 'place', 'shapes', 'links'] },
-  { kind: 'element', shows: "a drawing no built-in makes, from the board's elements", of: 'may', options: [], own: ['element', 'props', 'bind'] },
+  { kind: 'element', shows: "a drawing of the board's own, from its elements", of: 'may', options: [], own: ['element', 'props', 'bind'] },
 ];
 
 /** What a board's kind shows where the widget's own line says it otherwise: a board's stat list reads the fields `show` names of

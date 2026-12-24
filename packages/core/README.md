@@ -143,7 +143,7 @@ const clock = serverClock();
 
 Beside the built-ins, a board can define its own elements — markup and CSS drawn with the part's props, in an isolated
 root that takes the board's theme, or a script in a sandboxed frame — and place them by name
-([API reference — elements](https://github.com/iyulab/U-Board/blob/main/docs/api-reference.md#elements-and-symbols--drawings-no-built-in-makes)).
+([API reference — elements](https://github.com/iyulab/U-Board/blob/main/docs/api-reference.md#elements-and-symbols--a-boards-own-drawings)).
 A script element loads nothing from another origin unless it lists the origin in its `resources` and the host allows it:
 
 ```tsx

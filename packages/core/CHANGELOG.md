@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The rulebook teaches how a board should look — one visual idea carried through, a hero figure, clear sizes of type, one grid, a second and third look at the picture — and how an element's markup is written: sections, number formats, and that `"<field>.status"` is the name to use as a CSS class while `"<field>"` is the label. It used to tell writers to prefer a built-in part and said nothing about looks. Its worked example draws an element per item.
+
+### Removed
+
+- The advice that a `template` element "draws no shape of its own": a look of its own is a reason to draw one.
+
 ## [0.48.0] - 2026-12-24
 
 ### Changed

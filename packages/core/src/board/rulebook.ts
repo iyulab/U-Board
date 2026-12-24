@@ -9,28 +9,34 @@ import { EMPHASES, FRAMES, TONES, type Board } from './types.js';
 
 type Schema = { properties?: Record<string, { description?: string }>; $defs?: Record<string, Schema> } & Record<string, unknown>;
 
-/** A worked board: one read of a list, statuses, a status card per item, a chart and a link — valid as written. */
+/** A worked board: one read of a list, statuses, an element drawn per item in the board's own look, a chart, a link — valid as written. */
 export const RULEBOOK_EXAMPLE: Board = {
+  board: { accent: '#0b6e99', skin: { palette: { paper: '#ffffff', ink: '#10242e', muted: '#5b6f78', rule: '#c9d6db', backdrop: '#eaf1f3' } } },
   variables: { line: { options: ['L1', 'L2'], default: 'L1' } },
   statuses: { running: { tone: 'ok', label: '가동' }, down: { tone: 'alarm', label: '정지', emphasis: 'blink' } },
+  elements: {
+    pump: {
+      template: '<article class="{{state}}"><h2>{{name}}<em>{{word}}</em></h2><p><b>{{flow | fixed:1}}</b> m³/h</p></article>',
+      style: 'article{height:100%;box-sizing:border-box;padding:28px 32px;display:grid;align-content:space-between;background:#fff;color:#10242e;border-top:10px solid #0b6e99}h2{margin:0;display:flex;justify-content:space-between;font-size:28px}em{font-style:normal}p{margin:0;font-size:24px;color:#5b6f78}b{font-size:120px;line-height:1;color:#10242e}.down{background:#b3261e;border-color:#b3261e}.down *{color:#fff}',
+      props: { name: 'string', state: 'string', word: 'string', flow: 'number' },
+    },
+  },
   data: {
     pumps: {
-      from: 'plant', path: '/plant/pumps', list: '/value', key: 'id', time: 'updatedAt', fresh: 60,
+      from: 'plant', path: '/plant/pumps', list: '/value', key: 'id', time: 'updatedAt',
       fields: { state: { state: { run: 'running', trip: 'down', '*': 'off' } }, flow: { label: '유량', unit: 'm³/h', digits: 1 } },
     },
     hourly: { from: 'plant', path: '/plant/flow/hourly', list: '/value', where: { line: { variable: 'line' } } },
   },
   parts: {
-    P1: { as: 'status-card', of: 'pumps[P1]', title: '펌프 1', show: ['state', 'flow'], numerals: { scale: 'large', weight: 300 } },
-    P2: { as: 'status-card', of: 'pumps[P2]', title: '펌프 2', show: ['state', 'flow'] },
-    flow: { as: 'chart.line', of: 'hourly', title: '시간대별 유량', x: 'hour', y: 'flow' },
-    note: { as: 'label', title: '예시 데이터', scale: 'small', ink: 'muted' },
+    pumps: { as: 'element', element: 'pump', each: 'pumps', bind: { name: 'name', state: 'state.status', word: 'state', flow: 'flow' } },
+    trend: { as: 'chart.line', of: 'hourly', title: '시간대별 유량', x: 'hour', y: 'flow' },
   },
   layout: {
-    kind: 'canvas', size: [720, 360],
-    place: { P1: [40, 40, 200, 120], P2: [440, 40, 200, 120], flow: [40, 200, 640, 140], note: [40, 342, 300, 16] },
-    shapes: { title: { text: '펌프장', at: [40, 24] } },
-    links: { line: { from: 'P1', to: 'P2', of: 'pumps[P1]', show: 'state', label: '{{flow}}', arrow: 'end' } },
+    kind: 'canvas', size: [1600, 900],
+    place: { pumps: { P1: [48, 144, 700, 280], P2: [852, 144, 700, 280] }, trend: [48, 472, 1504, 380] },
+    shapes: { title: { text: '펌프장', at: [48, 80], size: 56 } },
+    links: { pipe: { from: 'pumps/P1', to: 'pumps/P2', of: 'pumps[P1]', show: 'state', arrow: 'end' } },
   },
 };
 
@@ -46,18 +52,15 @@ export function boardRulebook(): string {
   return [
     `# Writing a board
 
-A board is one JSON object. Say once where values come from and what they mean (\`data\`), what is shown (\`parts\`) and
-where (\`layout\`); statuses and the look are said once for the board. Everything is addressed by id.
+A board is one JSON object: where values come from (\`data\`), what is shown (\`parts\`) and where (\`layout\`). Everything is addressed by id.
 
-${['board', 'statuses', 'symbols', 'elements', 'data', 'presets', 'parts', 'layout', 'triggers'].filter(k => k in (schema.properties ?? {})).map(k => `- \`${k}\`${schema.properties![k]!.description ? ` — ${schema.properties![k]!.description}` : ''}`).join('\n')}`,
+${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.properties ?? {})).map(k => `- \`${k}\`${schema.properties![k]!.description ? ` — ${schema.properties![k]!.description}` : ''}`).join('\n')}`,
 
     `## data — read once, give meaning once
 
-A data read asks an HTTP connector a \`path\` — the usual read. Only an adapter the host names itself is given its own
-\`ref\` instead.
-Parts name a read (\`"pumps"\`, the whole list) or one item of it (\`"pumps[P1]"\`, by its \`key\`). Data stays raw —
-names, units, places and statuses live in \`fields\`, never in the data. A board takes values from outside with \`variables\` (see the example): \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text; a viewer asks for one in its address (\`?v.line=L2\`). A value no list names — a day, a number, a word — is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so with a \`list\` what sits beside it (a count, a total) is out of reach: read that
-with a read of its own and no \`list\` — \`{ from: 'plant', path: '/plant/pumps?limit=1', fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item (an item lacking it has no value); the answer's own is \`answerTime\`.
+A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) or one item of it (\`"pumps[P1]"\`, by its \`key\`). Data stays raw —
+names, units, places and statuses live in \`fields\`. A board takes values from outside with \`variables\` (see the example): \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text; a viewer asks for one in its address (\`?v.line=L2\`). A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
+read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item; the answer's own is \`answerTime\`. Set \`fresh\` only when you know how often the source changes: an older value is marked late.
 
 ${keys('query')}
 
@@ -75,31 +78,27 @@ label, glyph. Never write colours for statuses.`,
     `## parts — what, of what, which fields
 
 \`{ "as": <kind>, "of": "<data>" | "<data>[<key>]", "show": "<field>" | ["<field>", …], "title"?, …options }\`. \`{{field}}\`
-in a title or a label reads a field of \`of\` (a status card's \`subtitle\` · \`note\` and a header's \`kicker\` · \`subtitle\` too; a header's \`clock\` is \`true\`; its \`time\` · \`date\` name a field of \`of\` that holds a date-time — the record's own, apart from \`clock\`, which is now — and \`since\` the same written as how long ago ("3 minutes ago"); an offset time shows on the clock of the read's \`zone\`); \`{{key}}\` is the item's key. \`presets\` hold shared settings a part takes
-with \`use\`; \`each: "<data>"\` makes one part per item (ids \`<part>/<key>\`) — it takes no \`of\`, and is placed once. An answer keyed by names (\`{"g1": {…}}\`) is no list: write a list whose items hold the name, as \`key\`. A \`group\` is several parts on a small
+in a title or a label reads a field of \`of\` (a status card's \`subtitle\` · \`note\` and a header's \`kicker\` · \`subtitle\` too; a header's \`clock\` is \`true\` — now; its \`time\` · \`date\` name a field holding a date-time, \`since\` one written as how long ago); \`{{key}}\` is the item's key. \`presets\` hold shared settings a part takes
+with \`use\`; \`each: "<data>"\` makes one part per item (ids \`<part>/<key>\`) — it takes no \`of\`, and is placed once. A \`group\` is several parts on a small
 canvas of their own (\`size\` [w, h], or the reach of their boxes) — its parts and links read the group's \`of\` unless they name their own.
 
 The board's own options take fields of what the part reads: a \`status-card\`'s \`meter\` is \`"<field>"\` or
 \`{ "field", "min"?, "max"? (a number, or a field of the item), "form"?: "bar" | "ring" }\`, its \`state\` (and a \`stat-list\`'s) the field whose status colours
 it, a \`stat\`'s \`trend\` a field holding its recent values, a \`list\`'s \`primary\` · \`secondary\` · \`trailing\` ·
-\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\`: a ring while it is true, apart from the status. \`dim: "<boolean field>"\` is the opposite: faded while it is true. A part's look is said in words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), a header's \`scale\` · \`kickerInk\`, and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\` draws the figures in the skin's \`mono\` font, digits of one width) for the figures of a \`stat\`, \`status-card\`, \`list\`, \`stat-list\` (a skin's: only a \`stat\`). Any other option is the widget's own — only those listed.
+\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. A part's look is said in words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), a header's \`scale\` · \`kickerInk\`, and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for the figures of a \`stat\`, \`status-card\`, \`list\`, \`stat-list\`. Any other option is the widget's own — only those listed.
 
 | kind | shows | reads data | options |
 |---|---|---|---|
 ${PART_KINDS.map(kindRow).join('\n')}
 
-Every \`chart.*\` also takes ${code(sharedChartOptions())}. A \`chart.gantt\`'s \`texture\` names a field whose words say how its interval is drawn: \`hatch\` (diagonal lines), \`dashed\` (a dashed outline), or both — what a colour does not say.`,
+Every \`chart.*\` also takes ${code(sharedChartOptions())}. A \`chart.gantt\`'s \`texture\` names a field whose words say how its interval is drawn: \`hatch\` (diagonal lines), \`dashed\` (a dashed outline), or both.`,
 
     `## layout — where, per view kind
 
 - canvas: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
-  an \`each\` part is placed item by item inside its own entry (\`{ "P1": [x, y, w, h], … }\`), or — when the items change and cannot be
-  named — by their own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
-  at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (the canvas's own
-  coordinates when left out), \`size\` the box centred on the point (give one for a marker: a dot alone is [14, 14]; one with a name or note draws
-  it right of the dot — about [150, 40] — and it is the box, not the dot, that is centred). An item with no number in a field, or
-  outside the frame, is not drawn — \`look\` counts them. The data needs a \`key\`; the projection is linear (right for a plan or a flat map) — \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it (a plan turned on the page, isometric): (x, y) lands at (a·x + c·y + e, b·x + d·y + f). A part is placed one way, not both. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` are grouped into labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
-  a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` dots that travel, \`invert\` thicker), as a link does; a box or path with \`fill\` (\`tone\` or \`hatch\`, which reads without colour) is filled with it too — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
+  an \`each\` part is placed item by item (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
+  at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; the projection is linear — \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it: (x, y) lands at (a·x + c·y + e, b·x + d·y + f). Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` are grouped into labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
+  a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` dots that travel, \`invert\` thicker), as a link does; a box or path with \`fill\` (\`tone\` or \`hatch\`) is filled with it too — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
 - grid: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
   12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds.
 
@@ -107,32 +106,39 @@ A link joins two parts:
 
 ${keys('groupLink')}`,
 
-    `## elements and the look
+    `## The look
 
-Use a built-in whenever one shows the thing — a title, a status and a few values are a \`status-card\`, \`stat\` or
-\`stat-list\`. Write an element only for a drawing or look no built-in makes:
+A board is judged by eye, as a designer's finished work — a page of default widgets is not that.
+- First choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
+- Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a short list. Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
+- One hero — what the viewer came for — in figures of 100–200 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.
+- One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled to its margins. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules; box only what is a thing.
+- Size a box for its longest text; nothing cut, crowded or faint.
+- Look at the picture as a strict art director: name the three weakest things, fix them, look again — twice.
+
+An element is markup with its own CSS:
 \`"elements": { "tank": { "template": "<svg …>{{level}}</svg>", "style"?: "…", "props": { "level": "number", "tone": "string" } } }\`
-— its name is lowercase with hyphens (\`wafer-map\`); every \`{{hole}}\` is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`). A part places it with
-\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\` (\`{ "level": "<field>", "tone": "<field>.tone" }\`). What markup cannot draw runs as a
+— its name is lowercase with hyphens; its root fills the box (\`height:100%;box-sizing:border-box\`). Every \`{{hole}}\` is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` (61,700) write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
+\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value (with a \`state\`, the status's label), \`"<field>.status"\` the status's name — the CSS class (\`class="bed {{state}}"\`) — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
 \`"script"\` in place of the template — in a sandboxed frame with no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
-https:// origins it loads from. The look is \`board.skin\`, once for the board; a built-in part sets no fonts or colours (an element's own CSS may, where the skin has no word for it):
+https:// origins it loads from.
+
+What built-ins share is \`board.skin\`; a built-in part sets no fonts or colours of its own:
 \`{ "palette"?: { "paper", "ink", "muted", "rule", "ground"? (text on the board), "backdrop"? (the board's own colour) }, "font"? · "display"? · "mono"? (font stacks), "frame"?, "radius"? (px), "shadow"?: "none" | "soft" | "hard", "titles"?: "plain" | "band" | "tab" }\`
-— a frame is ${code(FRAMES)}; paper is the ground the widgets sit on, ink their text, muted the quieter text, rule their lines; an element's CSS reads them as
-\`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`; a background picture follows the skin when it writes a colour as \`var(--u-widget-bg, #f6f4ef)\` (its own colour is the fallback). A part a widget draws may name its own \`frame\` (or \`none\`) and \`titles\`, in place of the skin's.
-A web font is \`board.fonts\`: \`[{ "family", "src": "https://…" | "data:font/woff2;base64,…", "weight"?, "style"? }]\`; name its family in a font stack or an element's CSS.`,
+— a frame is ${code(FRAMES)}; paper is what the widgets sit on, rule their lines; CSS reads them as
+\`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`; a background picture follows the skin when it writes a colour as \`var(--u-widget-bg, #f6f4ef)\`. A built-in part may name its own \`frame\` (or \`none\`) and \`titles\`.
+A web font is \`board.fonts\`: \`[{ "family", "src": "https://…" | "data:font/woff2;base64,…", "weight"?, "style"? }]\`.`,
 
     `## triggers — what the board does
 
 A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "event": "click", "part" }\`), an event its element
 raises (\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
-\`field\` whose state it is unless the part has its own — a status card's, a \`state\` option's) or the board opened
+\`field\` whose state it is unless the part has its own) or the board opened
 (\`"open"\`); \`when\` keeps it to a part in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
 \`{{status}}\` · \`{{board}}\` filled in), brings a part into view (\`focus\`), hands the host an event (\`emit\`) or asks for
 another board (\`go-to-board\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
-item at once (\`{ "event": "click", "part": "pumps" }\`): the event is then about that item, and \`open-link\`'s \`url\` may hold
-\`{{key}}\` (the item's key) and \`{{field}}\` (a field the data declares), each URL-encoded: \`"/orders/{{key}}?line={{line}}"\`.
-The address (scheme, host, port) is written out; the holes go in the path, query or fragment. An item with no value for a field
-gets no link. Triggers only show, move and tell — they write to nothing the board reads.`,
+item at once: \`open-link\`'s \`url\` may then hold
+\`{{key}}\` and \`{{field}}\` of the item: \`"/orders/{{key}}?line={{line}}"\`, holes in the path, query or fragment only.`,
 
     `## Rules
 

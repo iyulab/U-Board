@@ -51,7 +51,7 @@ whether it depicts a floor plan, a map or a diagram is left to the author's and 
 board looks the same to everyone who opens it), its `accent` colour, and its **skin**: fonts, a palette and the frame a
 part is drawn in, said once for the board. No part sets fonts or colours of its own.
 
-**Element** — what a board draws when no built-in does: a plant symbol, a custom gauge, a tank's level. The board
+**Element** — a drawing of the board's own: its masthead, the tile that repeats, a plant symbol, a custom gauge. The board
 defines it once, by name, and places it with parts `as: "element"`, each binding its props to fields of what it reads.
 A **template element** is HTML or SVG markup with `{{prop}}` holes and its own CSS, drawn in an isolated part of the
 page: its CSS reaches only its own markup, the page's does not reach in, and only the board's theme passes through

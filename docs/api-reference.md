@@ -417,7 +417,7 @@ type GridItem =
 
 Every part is placed by the layout — a part placed nowhere is refused.
 
-### `elements` and `symbols` — drawings no built-in makes
+### `elements` and `symbols` — a board's own drawings
 
 ```ts
 interface ElementDefinition {
@@ -430,8 +430,10 @@ interface ElementDefinition {
 ```
 
 An element is one of two: a **template** or a **script**. Names are lowercase letters, digits and hyphens; a part
-`{ "as": "element", "element": "tank", "bind": { "level": "level" } }` places one. Use a built-in whenever one shows
-the thing — a title, a status and a few values are a `status-card`, `stat` or `stat-list`.
+`{ "as": "element", "element": "tank", "bind": { "level": "level" } }` places one. Draw as elements what gives the
+board its face — the masthead, the figure read from across the room, the tile that repeats; charts and long tables are the
+built-ins' work. A `bind` of `"<field>"` is the field's value (with a `state`, the label of its status),
+`"<field>.status"` the status's name — a CSS class, `class="bed {{state}}"` — and `"<field>.tone"` its tone.
 
 - **Template holes** — logic-less: `{{name}}` (a declared prop, or a dotted path into an `object` prop; every value
   escaped), `{{#list}}…{{/list}}` (repeated for each item, or shown once for any other value that is not empty — a number

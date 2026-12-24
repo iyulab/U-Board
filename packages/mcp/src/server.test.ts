@@ -479,7 +479,8 @@ describe('u-board-mcp', () => {
     const bad = await call('validate', { document: { ...gaugeBoard(), parts: { a: { as: 'gauge', of: 'nowhere' } } } });
     expect(bad.value.valid).toBe(false);
     expect(bad.value.issues.map((i: { path: string }) => i.path)).toEqual(['/parts/a/of']);
-    const element = { tag: { template: '<b>{{name}}</b>', props: { name: 'string' } } };
+    const tag = { template: '<b>{{name}}</b>', props: { name: 'string' } };
+    const element = { tag, spare: tag };
     const dryRun = await call('validate', {
       board: 'b1',
       patch: [{ op: 'add', path: '/elements', value: element }, { op: 'add', path: '/parts/e', value: { as: 'element', element: 'tag', props: { name: 'pump' } } }, { op: 'add', path: '/layout/items/-', value: 'e' }],
@@ -488,7 +489,7 @@ describe('u-board-mcp', () => {
     expect(dryRun.value).toEqual({
       valid: true,
       issues: [],
-      advice: [{ path: '/elements/tag', message: expect.stringContaining('draws no shape of its own') }],
+      advice: [{ path: '/elements/spare', message: expect.stringContaining('no part draws "spare"') }],
       next: 'nothing is saved yet — send this patch with patch_board, on revision 4',
     });
     expect(server.requests.some(r => r.method !== 'GET')).toBe(false);

@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The workflow in `describe({ topic: "rules" })` asks the writer to judge the picture as an art director would and to fix its three weakest things; a report without problems is not yet a good board.
+
 ### Fixed
 
 - The report of a picture (`look`, `u-board-render`) reads what stands under a part's title. For a part with a title and no frame it measured the title alone, so a bar list whose last bar was cut off, or a table whose rows ran past its box, had no problem reported.

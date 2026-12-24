@@ -338,7 +338,7 @@ export interface Skin {
 }
 
 /**
- * A drawing no built-in makes, shown by a part `as: "element"`: markup with declared holes (`template`), drawn in an
+ * A drawing of the board's own, shown by a part `as: "element"`: markup with declared holes (`template`), drawn in an
  * isolated root — or code (`script`), run in a sandboxed frame that cannot reach the page, its viewer's session or the
  * network, its props arriving through `ub.onProps`. One of the two.
  */

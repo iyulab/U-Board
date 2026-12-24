@@ -979,19 +979,12 @@ describe('validateBoard', () => {
     ]);
   });
 
-  it('advises a built-in for an element that draws nothing of its own, without failing the board', () => {
+  it('takes an element of words alone — the look is a reason to draw one', () => {
     const board = {
-      ...canvas({ c: { as: 'element', element: 'card', of: 'totals' }, d: { as: 'element', element: 'dial', of: 'totals' } }),
-      elements: {
-        card: { template: '<b>{{a}}</b><span>{{b}}</span>', props: { a: 'string', b: 'string' } },
-        dial: { template: '<svg><circle r="{{a}}"/></svg>', props: { a: 'number' } },
-      },
+      ...canvas({ c: { as: 'element', element: 'card', of: 'totals' } }),
+      elements: { card: { template: '<b>{{a}}</b><span>{{b}}</span>', props: { a: 'string', b: 'string' } } },
     };
-    expect(validateBoard(board)).toEqual([{
-      at: '/elements/card',
-      message: '"card" draws no shape of its own — if a built-in shows it (a title, a status and a few values are a status-card, stat or stat-list), use that; keep the element when its look is one no built-in option gives (its own type size, tracking, gradient or colour)',
-      hint: true,
-    }]);
+    expect(validateBoard(board)).toEqual([]);
   });
 
   describe('a theme token with a fallback in an element', () => {
