@@ -13,6 +13,8 @@ All notable changes to this package are documented here. The format follows
 ### Fixed
 
 - The check advises on a field `format` written as a spreadsheet number code (`"0.0%"`, `"#,##0.0"`). It is read only in an app that imports `@iyulab/u-widgets/components`; elsewhere the value was drawn as the source wrote it, and the check said nothing.
+- A `status-card` and a `header` write the value of the field that gives their state when that state comes from bands of a number (`["behind", 100, "up"]`). Before, only the status word was drawn and the number was left out without a word. A card whose `meter` shows that field does not write it twice.
+- A formatted value whose source has never answered is written `—`, not `0`.
 
 ## [0.47.0] - 2026-12-22
 

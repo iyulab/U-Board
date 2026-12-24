@@ -320,8 +320,8 @@ describe('the picture model of a v2 board', () => {
       { head: { as: 'header', of: 'totals', title: 'Line', show: ['temp', 'oee'] } },
       { kind: 'grid', items: [['head', 12]] },
     ));
-    // The first field with a state is the header's state; the others are its values.
-    expect(drawn(nodeOf(doc, 'head').widget).data).toMatchObject({ text: 'Line', tone: 'warn', aside: [{ label: 'oee', value: 0.83, format: 'percent' }] });
+    // The first field with a state is the header's state; the others are its values — with the number itself when bands of it give the state.
+    expect(drawn(nodeOf(doc, 'head').widget).data).toMatchObject({ text: 'Line', tone: 'warn', aside: [{ label: 'temp', value: 74 }, { label: 'oee', value: 0.83, format: 'percent' }] });
     // A header that shows nothing is as it was.
     expect(drawn(nodeOf(view(board({ head: { as: 'header', of: 'totals', title: 'Line' } }, { kind: 'grid', items: [['head', 12]] })), 'head').widget).data).toEqual({ text: 'Line' });
   });
@@ -555,6 +555,23 @@ describe('the picture model of a v2 board', () => {
     expect(drawn(nodeOf(doc, 'P2').widget)).toEqual({
       data: { title: 'P2', tone: 'alarm', status: 'Tripped', emphasis: 'blink', meter: { value: 0, unit: 'm³/h', format: 'number:1' }, note: 'Check the seal' },
     });
+  });
+
+  it('writes the number a status card’s state comes from, once — the word alone does not say it', () => {
+    const card = (extra: object) => view(board({ c: { as: 'status-card', of: 'totals', title: 'Line', show: ['temp'], ...extra } }, { kind: 'grid', items: ['c'] }));
+    const data = drawn(nodeOf(card({}), 'c').widget).data as { tone: string; readings: object[] };
+    expect(data.tone).toBe('warn');
+    expect(data.readings).toMatchObject([{ value: 74, unit: '°C' }]);
+    expect(drawn(nodeOf(card({ meter: { field: 'temp', max: 100 } }), 'c').widget).data).not.toHaveProperty('readings');
+  });
+
+  it('gives a formatted value no number before its source has answered', () => {
+    const doc = view(board(
+      { c: { as: 'status-card', of: 'pumps[P1]', show: ['state', 'flow'] }, s: { as: 'stat', of: 'pumps[P1]', show: 'flow' } },
+      { kind: 'grid', items: ['c', 's'] },
+    ));
+    expect(nodeOf(doc, 'c').widget.props).toMatchObject({ data: { readings: [{ value: null, format: 'number:1' }] } });
+    expect(nodeOf(doc, 's').widget.props).toMatchObject({ data: { value: null } });
   });
 
   it('reads the ends of a status card’s meter from fields of its item, as a gauge’s max is', () => {

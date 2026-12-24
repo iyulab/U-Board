@@ -606,6 +606,10 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     const source = (name: string) => sourceOf(query!, name);
     /** The field a row shows `name` by: its words when it names them, else the field under its name (`rowFields` gains it). */
     const shown = (name: string) => (field(name).names !== undefined ? `${name}$name` : columnOf(query!, name));
+    /** A field whose state comes from bands of its number: the status word does not say the number, so it is written too. */
+    const measured = (name: string) => Array.isArray(field(name).state);
+    /** What a value reads before its source has answered: a format writes `null` as «no value», and an empty text as the number 0. */
+    const unread = (format: string | undefined) => (format ? null : '');
     /** The first of `names` whose field has a state. */
     const stateIn = (names: readonly (string | undefined)[]) => names.find(n => n !== undefined && field(n).state !== undefined);
     const text = (t: string | undefined, key: string): string | undefined => {
@@ -632,7 +636,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         return {
           type: 'metric',
           props: {
-            data: { label: text(title, 'data.label') ?? f.label ?? name, value: '', ...(f.unit ? { unit: f.unit } : {}) },
+            data: { label: text(title, 'data.label') ?? f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}) },
             ...(format || Object.keys(rest).length ? { options: { ...(format ? { format } : {}), ...rest } } : {}),
           },
           bindings,
@@ -646,22 +650,23 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           bindValue(`data.${i}.value`, name);
           bindState(`data.${i}.`, f.state !== undefined || state === undefined ? name : state, { glyph: true });
           const format = formatOf(f);
-          return { label: f.label ?? name, value: '', ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
+          return { label: f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
         });
         return { type: 'kv', props: { ...(title !== undefined ? { title: text(title, 'title') } : {}), data: rows, ...(Object.keys(rest).length ? { options: rest } : {}) }, bindings };
       }
       case 'status-card': {
-        // The first field with a state is the card's state; the others are its readings. A meter shows one field
+        // The first field with a state is the card's state; the others are its readings — with a number whose bands give the state. A meter shows one field
         // against its range; a subtitle and a note are texts, as a title is.
         const { meter, note, subtitle, state, ...rest } = options as { meter?: Meter; note?: string; subtitle?: string; state?: string };
         const stateField = state ?? fields.find(n => field(n).state !== undefined);
         if (stateField) bindState('data.', stateField, { words: true, emphasis: true, glyph: true });
-        const readings = fields.filter(n => n !== stateField).map((name, i) => {
+        const metered = typeof meter === 'string' ? meter : meter?.field;
+        const readings = fields.filter(n => n !== stateField || (measured(n) && n !== metered)).map((name, i) => {
           const f = field(name);
           bindValue(`data.readings.${i}.value`, name);
           bindState(`data.readings.${i}.`, name);
           const format = formatOf(f);
-          return { label: f.label ?? name, value: '', ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
+          return { label: f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
         });
         const gauge = meter === undefined ? undefined : typeof meter === 'string' ? { field: meter } : meter;
         let meterProp: Record<string, unknown> | undefined;
@@ -804,12 +809,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         // set beside the title — as a status card reads its fields.
         const stateField = stateIn(fields);
         if (stateField) bindState('data.', stateField, { words: true });
-        const aside = fields.filter(n => n !== stateField).map((name, i) => {
+        const aside = fields.filter(n => n !== stateField || measured(n)).map((name, i) => {
           const f = field(name);
           bindValue(`data.aside.${i}.value`, name);
           bindState(`data.aside.${i}.`, name);
           const format = formatOf(f);
-          return { label: f.label ?? name, value: '', ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
+          return { label: f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
         });
         // A time with an offset is shown on the clock of the zone the source writes its times in (the read's `zone`), not the viewer's.
         const zone = query !== undefined ? data[query]?.zone : undefined;
