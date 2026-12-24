@@ -81,6 +81,24 @@ describe('resolveWidget', () => {
     expect((await resolveWidget(widget('object'), [source])).props).toEqual({ data: { label: 'Flow', value: { flow: 128.4 } } });
   });
 
+  it('reads anything but a list as no value for a binding that draws rows, and says what it found', async () => {
+    const source = new InMemoryAdapter('src', {
+      keyed: { value: { p50: 0, p90: 70, p99: 430, max: 1041 }, quality: 'live' },
+      number: { value: 3, quality: 'live' },
+      rows: { value: [{ a: 1 }], quality: 'live' },
+      none: { value: [], quality: 'live' },
+      nothing: { value: null, quality: 'live' },
+    });
+    const read = (ref: string) => resolveWidget({ type: 'chart.bar', props: { data: [] }, bindings: { data: { adapter: 'src', ref, list: true } } }, [source]);
+    const keyed = await read('keyed');
+    expect(keyed).toMatchObject({ props: { data: [] }, quality: { data: 'disconnected' }, reasons: { data: 'format' } });
+    expect(keyed.messages?.data).toBe('the reading is an object with the names "p50", "p90", "p99", … where the part draws a list — point the read\'s "list" at an array');
+    expect((await read('number')).reasons).toEqual({ data: 'format' });
+    expect(await read('rows')).toMatchObject({ props: { data: [{ a: 1 }] }, quality: { data: 'live' } });
+    expect((await read('none')).quality).toEqual({ data: 'live' });
+    expect((await read('nothing')).quality).toEqual({ data: 'live' });
+  });
+
   it('reads a `$` key without writing it into the props or saying anything about the widget’s own quality', async () => {
     const source = new InMemoryAdapter('cmms', { 'pump-a.state': { value: 'running', quality: 'live' }, 'pump-a.current': { value: true, quality: 'live' } });
     const widget: Widget = {

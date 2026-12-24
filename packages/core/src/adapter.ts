@@ -224,6 +224,15 @@ export async function resolveBindings(
             messages[propPath] = `the reading is ${Array.isArray(read) ? 'a list' : 'an object'} where the part shows a text or a number — say where in the answer the value is (a valuePath on the read, or the field's own pointer)`;
             return;
           }
+          // A widget that draws rows cannot draw anything else: it would show its own error, live.
+          if (binding.list === true && read !== null && read !== undefined && !Array.isArray(read)) {
+            quality[propPath] = 'disconnected';
+            reasons[propPath] = 'format';
+            messages[propPath] = typeof read === 'object'
+              ? `the reading is an object${Object.keys(read).length > 0 ? ` with the names ${Object.keys(read).slice(0, 3).map(k => JSON.stringify(k)).join(', ')}${Object.keys(read).length > 3 ? ', …' : ''}` : ''} where the part draws a list — point the read's "list" at an array`
+              : `the reading is a ${typeof read} where the part draws a list — point the read's "list" at an array`;
+            return;
+          }
           readings[propPath] = read;
           const mapped = binding.map ? applyValueMap(binding.map, read, now) : read;
           const gained = binding.itemFields ? withItemFields(binding.itemFields, mapped, now) : mapped;

@@ -868,6 +868,18 @@ describe('the picture model of a v2 board', () => {
     expect(nodeOf(view(element), 'hours').widget.bindings!['items']!.scalar).toBeUndefined();
   });
 
+  it('marks the rows of every kind that draws a list, so an answer that is no list is not drawn as one', () => {
+    const parts: Board['parts'] = {
+      chart: { as: 'chart.bar', of: 'hourly', x: 'hour', y: 'count' },
+      table: { as: 'table', of: 'hourly', show: ['hour', 'count'] },
+      list: { as: 'list', of: 'hourly', primary: 'hour' },
+      bars: { as: 'bar-list', of: 'hourly', show: 'count', label: 'hour' },
+      cells: { as: 'status-grid', of: 'hourly', label: 'hour', show: 'count' },
+    };
+    const b = board(parts, { kind: 'grid', items: Object.keys(parts).map(id => [id, 12] as [string, number]) });
+    for (const id of Object.keys(parts)) expect(nodeOf(view(b), id).widget.bindings!['data'], id).toMatchObject({ list: true });
+  });
+
   it('gives a treemap the rows it reads from the fields the part names — the library’s treemap takes no mapping, so `name` and `value` are made here', () => {
     const b = board(
       { shelf: { as: 'chart.treemap', of: 'hourly', name: 'hour', value: 'count' } },
