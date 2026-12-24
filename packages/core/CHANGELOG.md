@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-24
+
 ### Changed
 
 - A `chart.bar`, `chart.line` or `chart.area` takes what the fields of its `y` declare, as a table and a list do: each series is named by its field's `label`, and the value axis, value labels and tooltip are written in the fields' `format` (or `digits`) and `unit`. What the part says itself — `series[].label`, `yFormat`, `unit` — still wins. Before, the legend showed the raw field name and the values were unformatted. Fields that do not agree on a format or a unit leave the axis plain, and the check advises it.

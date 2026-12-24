@@ -6,9 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-24
+
 ### Changed
 
 - `describe({ topic: "rules" })` says that only a save changes the board. A writer that answered with the whole board as text, and called no tool, left the board empty.
+- Follows `@iyulab/u-board` `^0.48.0`: the number a card's state comes from is drawn, and a value no source has answered is `—`.
 
 ## [0.32.0] - 2026-12-22
 
