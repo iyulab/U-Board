@@ -34,11 +34,20 @@ export interface WidgetLibraryTools {
   getWidgetOptions(widget: string): readonly { key: string; enum?: readonly string[]; items?: Readonly<Record<string, { type: string; enum?: readonly string[] }>> }[] | null | undefined;
 }
 
-/** The catalog as the library reports it now. */
+/**
+ * What the library takes and the board language does not name yet: an option, or one word of a closed option. The library may be
+ * raised for what it fixes without the language growing by itself — a word comes in here being taken off, with its line in the
+ * rulebook and the reference.
+ */
+export const NOT_YET_NAMED: { options: readonly string[]; words: readonly string[] } = { options: ['lastValue'], words: ['segments', 'glass'] };
+
+/** The catalog as the library reports it now, without what the language does not name yet. */
 export function readWidgetCatalog(tools: WidgetLibraryTools): WidgetCatalogEntry[] {
   const catalog = tools.help() as { widget: string; category: string; description: string; mappingKeys?: string[] }[];
   return catalog.map(({ widget, category, description, mappingKeys }) => {
-    const options = tools.getWidgetOptions(widget) ?? [];
+    const options = (tools.getWidgetOptions(widget) ?? [])
+      .filter(o => !NOT_YET_NAMED.options.includes(o.key))
+      .map(o => (o.enum === undefined ? o : { ...o, enum: o.enum.filter(word => !NOT_YET_NAMED.words.includes(word)) }));
     const closed = options.filter(o => o.enum !== undefined && o.enum.length > 0);
     const lists = options.filter(o => o.items !== undefined);
     return {
