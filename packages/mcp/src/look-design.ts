@@ -95,6 +95,39 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     return out;
   };
 
+  // ── a colour written and never drawn ──
+  // A later rule that a more specific one beats wherever both hold: the state it colours looks like every other.
+  const weight = (selector: string) => {
+    const s = selector.replace(/::[\w-]+/g, ' x');
+    return (s.match(/#[\w-]+/g)?.length ?? 0) * 10000 + (s.match(/\.[\w-]+|\[[^\]]*\]|:[\w-]+/g)?.length ?? 0) * 100 + (s.match(/(?:^|[\s>+~])[a-z][\w-]*/gi)?.length ?? 0);
+  };
+  const beaten = new Map<string, string>();
+  for (const { frame, name } of parts) {
+    const element = args.placed.find(p => p.name === name)?.element;
+    if (!element) continue;
+    const roots: ShadowRoot[] = [];
+    const find = (root: Node) => { for (const child of root.childNodes) if (child instanceof Element) { if (child.shadowRoot) { roots.push(child.shadowRoot); find(child.shadowRoot); } find(child); } };
+    find(frame);
+    for (const root of roots) {
+      const rules = [...root.styleSheets, ...root.adoptedStyleSheets].flatMap(sheet => [...sheet.cssRules]).filter(rule => rule instanceof CSSStyleRule)
+        .flatMap(rule => rule.selectorText.split(/,(?![^(]*\))/).map(selector => ({ selector: selector.trim(), style: rule.style })));
+      rules.forEach((rule, i) => {
+        // `:is` and its like weigh what they hold, and a pseudo-element is no element to read: neither is judged here.
+        if (beaten.has(`${element} ${rule.selector}`) || /[:(]/.test(rule.selector)) return;
+        const hit = [...root.querySelectorAll(rule.selector)];
+        if (hit.length === 0) return;
+        for (const property of ['background-color', 'color', 'border-top-color'] as const) {
+          const own = rule.style.getPropertyValue(property);
+          if (!own || own === 'initial' || rule.style.getPropertyPriority(property)) continue;
+          const over = rules.slice(0, i).filter(r => !/[:(]/.test(r.selector) && r.style.getPropertyValue(property) && r.style.getPropertyValue(property) !== own && weight(r.selector) > weight(rule.selector));
+          const by = over.find(r => hit.every(e => e.matches(r.selector)));
+          if (by) { beaten.set(`${element} ${rule.selector}`, `"${rule.selector}" never colours its ${property === 'color' ? 'text' : property === 'background-color' ? 'ground' : 'edge'} — "${by.selector}", more specific, wins (element "${element}")`); break; }
+        }
+      });
+    }
+  }
+  if (beaten.size > 0) notes.push(`${[...beaten.values()].slice(0, 3).join('; ')}${beaten.size > 3 ? ` and ${beaten.size - 3} more` : ''} — what a state should look like is not drawn: write the base rule as one class (".tile", not "article.tile"), or the state's as both (".tile.busy")`);
+
   // ── rows nobody will scroll to ──
   // A board on a screen is looked at: what a table or a list keeps under its own edge is not seen.
   if (args.canvas) {
@@ -132,12 +165,44 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
 
   // ── what leads ──
   // A large drawing of the board's own leads as a figure does.
-  const drawing = parts.some(p => args.placed.some(a => a.name === p.name && a.element !== undefined) && drawnIn(p.frame, p.box).some(e => /^(svg|canvas|img)$/i.test(e.tagName) && area(e.getBoundingClientRect()) > screen * 0.06));
+  // One that other words stand on is a ground, not what leads.
+  const ground = (e: Element) => {
+    const b = e.getBoundingClientRect();
+    return texts.filter(t => !e.contains(t.owner) && t.box.left >= b.left && t.box.right <= b.right && t.box.top >= b.top && t.box.bottom <= b.bottom).length >= 6;
+  };
+  const drawing = parts.some(p => args.placed.some(a => a.name === p.name && a.element !== undefined) && drawnIn(p.frame, p.box).some(e => /^(svg|canvas|img)$/i.test(e.tagName) && area(e.getBoundingClientRect()) > screen * 0.06 && !ground(e)));
   const letters = texts.flatMap(t => Array<number>(Math.min(40, t.text.length)).fill(t.size)).sort((a, b) => a - b);
   const body = letters[Math.floor(letters.length / 2)]!;
   const largest = Math.max(...texts.map(t => t.size), ...heads);
-  if (!drawing && parts.length >= 4 && largest / unit < 72 && largest < body * 6) {
+  if (!drawing && parts.length >= 4 && largest / unit < 90 && largest < body * 6) {
     notes.push(`nothing leads: the largest type is ${px(largest)} px and most of the text ${px(body)} px — decide what the viewer came for and draw that one thing at 100 px or more, or as one large drawing, the rest quieter`);
+  }
+
+  // ── everything in a box ──
+  // Three parts and more, each in a card of the same colour: the boxes are then what is seen, not what they hold.
+  // Parts made per item of a list are things, and count as none.
+  const boxes = new Map<string, string[]>();
+  for (const { name, box, frame } of parts) {
+    if (name.includes('/') || area(box) < screen * 0.03) continue;
+    const card = (root: Node): Element | undefined => {
+      for (const child of root.childNodes) {
+        if (!(child instanceof Element) || /^(svg|canvas|img)$/i.test(child.tagName)) continue;
+        const style = getComputedStyle(child);
+        const edged = parseFloat(style.borderTopLeftRadius) > 0 || parseFloat(style.borderLeftWidth) > 0 || style.boxShadow !== 'none';
+        if (edged && !/^(transparent|rgba\(.*,\s*0\))$/.test(style.backgroundColor) && area(child.getBoundingClientRect()) > area(box) * 0.8) return child;
+        const inside = (child.shadowRoot && card(child.shadowRoot)) || card(child);
+        if (inside) return inside;
+      }
+      return undefined;
+    };
+    const found = card(frame);
+    if (!found) continue;
+    const colour = getComputedStyle(found).backgroundColor;
+    boxes.set(colour, [...(boxes.get(colour) ?? []), name]);
+  }
+  const boxed = [...boxes.values()].sort((a, b) => b.length - a.length)[0] ?? [];
+  if (boxed.length >= 3) {
+    notes.push(`${boxed.slice(0, 5).map(n => `"${n}"`).join(', ')} each stand in a card of the same colour, so the cards are what is seen — set them straight on the ground (frame "none", no background) under one rule each, or together on one deep panel over the full height; keep a card for a thing`);
   }
 
   // ── type too small ──

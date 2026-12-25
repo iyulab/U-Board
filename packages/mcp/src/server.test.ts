@@ -4,8 +4,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { applyJsonPatch } from '@iyulab/u-board/domain';
 import type { ViewDocument } from '@iyulab/u-board/picture';
 import { PART_KINDS, toViewDocument, type Board } from '@iyulab/u-board/domain';
-import { emptyBoard } from '@iyulab/u-board/check';
+import { checkBoard, emptyBoard } from '@iyulab/u-board/check';
 import { UBoardClient } from './client.js';
+import { DESIGNS } from './designs.js';
 import { createServer } from './server.js';
 import type { Looker } from './look.js';
 
@@ -183,8 +184,22 @@ describe('u-board-mcp', () => {
   });
 
   it('keeps the topic list within its budget, and the rules within theirs — what an assistant reads before it can write', async () => {
-    expect(JSON.stringify((await call('describe')).value).length).toBeLessThan(1200);
-    expect((await call('describe', { topic: 'rules' })).value.length).toBeLessThan(24_000);
+    expect(JSON.stringify((await call('describe')).value).length).toBeLessThan(1300);
+    expect((await call('describe', { topic: 'rules' })).value.length).toBeLessThan(25_500);
+  });
+
+  it('gives a finished look by name — a board that passes the check, within what one read should cost — and names them all in the rules', async () => {
+    const rules = (await call('describe', { topic: 'rules' })).value as string;
+    for (const [name, design] of Object.entries(DESIGNS)) {
+      const { value } = await call('describe', { topic: `design:${name}` });
+      expect(value).toMatchObject({ design: name, suits: design.suits, board: { layout: { kind: 'canvas', size: [1600, 900] } } });
+      expect(checkBoard(design.board).issues, name).toEqual([]);
+      expect(JSON.stringify(value).length, name).toBeLessThan(6500);
+      expect(rules).toContain(`- ${name} — ${design.suits}`);
+    }
+    const none = await call('describe', { topic: 'design:nope' });
+    expect(none.isError).toBe(true);
+    expect(none.value.error).toMatch(/no design "nope" — the designs are ink, /);
   });
 
   it('gives a kind in full — its options with their types and defaults — and several in one read, an unknown one answering why', async () => {

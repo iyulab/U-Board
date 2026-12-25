@@ -2,11 +2,13 @@ import { getByPointer } from '@iyulab/u-board/domain';
 import { boardSchema, partKind, PART_KINDS } from '@iyulab/u-board/domain';
 import { boardRulebook } from '@iyulab/u-board/check';
 import { getWidgetOptions } from '@iyulab/u-widgets/tools';
+import { DESIGNS } from './designs.js';
 
 /** The topics `describe` answers, each in one line — what an assistant reads first. */
 export const TOPICS: Record<string, string> = {
   rules: 'How to write a board and change it with these tools: the workflow, JSON Patch, sources, then the board language. Read this first.',
   'kind:<name>': 'One kind of part in full — the options it takes, with their types and defaults — e.g. "kind:gauge"; several at once, by commas — "kind:stat,chart.bar".',
+  'design:<name>': `A finished look to work from — palette, typefaces, drawn parts, a whole small board: ${Object.keys(DESIGNS).join(' · ')}. Read the rules, then the one nearest your subject.`,
   schema: 'The board JSON Schema; pass `pointer` for one part, e.g. "/$defs/query".',
 };
 
@@ -20,11 +22,17 @@ const JSON_PATCH = `## JSON Patch
   removing it and adding it under the new id, in both places — and in every "of" or "each" that names it.
 - Escape "/" in a key as "~1" and "~" as "~0". A patch applies entirely or not at all; an error names the operation.`;
 
+/** The step before the first patch: a look is chosen, not left to come out of the parts. */
+const CHOOSE_A_LOOK = `Choose the look before you write: describe({ topic: "design:<name>" }) gives a finished one — a whole board with its typefaces, palette and drawn parts. Read the one nearest your subject:
+${Object.entries(DESIGNS).map(([name, design]) => `   - ${name} — ${design.suits}`).join('\n')}
+   Take its composition first — the one thing drawn very large, the panel over the full height, how much stands with no box round it — then its fonts, sizes and the CSS of its parts. The words, the data and any colour or place the request names are the request's; a list, a chart or a count it asks for goes into that composition, not into a card of its own.`;
+
 /** The workflow for a whole workspace on a server: its boards, its data sources, the board's state and its picture. */
 function workspaceWorkflow(offered: ReadonlySet<string>): string {
   const steps = [
     'list_boards → pick a board (rename_board renames it), or create_board({ name, kind, document? }).',
     'get_board({ board, pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision.',
+    CHOOSE_A_LOOK,
     `Change it with patch_board({ board, revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
    Each save is a new revision; a new board is revision 1, create_board with a document saves revision 2.
    Only a save changes the board: one written out in your answer is not on it.`,
@@ -61,11 +69,12 @@ This is one board, kept in a file — no U-Board server, so no list of boards an
 
 ## Workflow
 1. get_board({ pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision. A new board is empty: no parts, an empty layout.
-2. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
+2. ${CHOOSE_A_LOOK}
+3. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
    Each save is a new revision. Only a save changes the board: one written out in your answer is not on it.
-3. Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.
-4. validate({ document } | { patch }) checks without saving, exactly as saving does; validate({}) checks the board as it is saved.
-${offered.has('look') ? '5. After a change, patch_board with look: true — saved and drawn in one call: a picture as viewers see it, what went wrong while drawing, and the advice that still stands: parts over one another, a part past the edge, a part that drew nothing. Fix what you see, then judge the picture as a strict art director (rules, "The look") and fix its three weakest things — a clean report is not yet a good board; look({ focus }) shows one part up close (a refused patch leaves the last revision, and draws nothing). Values are drawn only if the person gave the answers of the sources when starting; with none, a part made per item of a list draws no item.\n' : ''}
+4. Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.
+5. validate({ document } | { patch }) checks without saving, exactly as saving does; validate({}) checks the board as it is saved.
+${offered.has('look') ? '6. After a change, patch_board with look: true — saved and drawn in one call: a picture as viewers see it, what went wrong while drawing, and the advice that still stands: parts over one another, a part past the edge, a part that drew nothing. Fix what you see, then judge the picture as a strict art director (rules, "The look") and fix its three weakest things — a clean report is not yet a good board; look({ focus }) shows one part up close (a refused patch leaves the last revision, and draws nothing). Values are drawn only if the person gave the answers of the sources when starting; with none, a part made per item of a list draws no item.\n' : ''}
 ${JSON_PATCH}
 
 ## Sources
@@ -142,11 +151,22 @@ function kindDetail(name: string): unknown {
   };
 }
 
+/** A finished look: when it suits, its moves, and the whole board drawn in it. */
+function designNamed(name: string): unknown {
+  const design = Object.hasOwn(DESIGNS, name) ? DESIGNS[name]! : undefined;
+  if (!design) throw new Error(`no design "${name}" — the designs are ${Object.keys(DESIGNS).join(', ')}`);
+  return {
+    design: name, ...design,
+    use: 'Its fonts, palette, sizes and the CSS of its parts are to be taken and reworked. Its subject, words, data and arrangement are its own: yours come from the request, and a colour or a look the request names wins.',
+  };
+}
+
 /** `offered`: the names of the tools the assistant has — the rules name only those. */
 export function describeTopic(topic: string | undefined, pointer: string | undefined, offered: ReadonlySet<string>): unknown {
   if (!topic) return { topics: TOPICS, start: 'describe({ topic: "rules" })' };
   if (topic === 'rules') return rules(offered);
   if (topic === 'schema') return pointer ? schemaPart(pointer) : boardSchema();
   if (topic.startsWith('kind:')) return kindDetails(topic.slice('kind:'.length));
+  if (topic.startsWith('design:')) return designNamed(topic.slice('design:'.length).trim());
   throw new Error(`no topic "${topic}" — one of ${Object.keys(TOPICS).join(', ')}`);
 }

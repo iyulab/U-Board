@@ -39,9 +39,35 @@ describe('findDesignNotes', () => {
     expect(await notes(...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))))).toEqual([]);
   });
 
+  it('says when the colour a state is given never shows, because a more specific rule wins', async () => {
+    const bed = (css: string) => part('bed', [48, 48, 740, 390], `<style>${css}</style><article class="tile busy">${words(180, '94.2 %')}${words(24, 'Orders of the day, by the hour and by the line').repeat(3)}</article>`);
+    const rest = wall('').slice(1);
+    const base = 'height:100%;box-sizing:border-box;padding:24px;background:#fff;color:#111';
+    expect(await notes(bed(`article.tile{${base}}.busy{background:#111;color:#fff}`), ...rest)).toEqual([
+      expect.stringMatching(/^"\.busy" never colours its ground — "article\.tile", more specific, wins \(element "tile"\)/),
+    ]);
+    expect(await notes(bed(`.tile{${base}}.busy{background:#111;color:#fff}`), ...rest)).toEqual([]);
+    expect(await notes(bed(`article.tile{${base}}.tile.busy{background:#111;color:#fff}`), ...rest)).toEqual([]);
+  });
+
   it('says when no figure and no drawing leads', async () => {
     expect(await notes(...wall(fill()))).toEqual([expect.stringMatching(/^nothing leads: the largest type is 18 px/)]);
     expect(await notes(...wall('<svg viewBox="0 0 10 10" style="width:100%;height:100%"><circle cx="5" cy="5" r="4"/></svg>'))).toEqual([]);
+  });
+
+  it('says when three parts and more each stand in a card of the same colour, and not when one does or they are items of a list', async () => {
+    const boxed = (id: string, box: [number, number, number, number], body: string, ground = '#fff') => part(id, box, `<div style="height:100%;box-sizing:border-box;padding:24px;border-radius:14px;background:${ground};color:#111">${body}</div>`);
+    const rows = words(24, 'Orders of the day, by the hour and by the line').repeat(8);
+    const board = (ids: string[], ground = '#fff') => [part('lead', [48, 48, 740, 390], card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))),
+      boxed(ids[0]!, [812, 48, 740, 390], rows), boxed(ids[1]!, [48, 462, 740, 390], rows, ground), boxed(ids[2]!, [812, 462, 740, 390], rows, ground)];
+    expect(await notes(...board(['trend', 'list', 'counts']))).toEqual([expect.stringMatching(/"trend", "list", "counts" each stand in a card of the same colour/)]);
+    expect(await notes(...board(['trend', 'list', 'counts'], '#ffe08a'))).toEqual([]);
+    expect(await notes(...board(['zones/a', 'zones/b', 'zones/c']))).toEqual([]);
+  });
+
+  it('does not take a drawing that words stand on for what leads', async () => {
+    const under = part('ground', [48, 48, 1504, 804], '<svg viewBox="0 0 10 5" style="width:100%;height:100%"><rect width="10" height="5" fill="#cde"/></svg>');
+    expect(await notes(under, ...wall(fill()))).toEqual(expect.arrayContaining([expect.stringMatching(/^nothing leads/)]));
   });
 
   it('names type too small to read, with where it is', async () => {

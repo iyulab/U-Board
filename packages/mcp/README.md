@@ -38,7 +38,7 @@ In a client's JSON configuration:
 
 | Tool | What it does |
 |---|---|
-| `describe` | What a board can hold and how to write one: `rules` (read first — how the tools change a board, then the board language), `kind:<name>` (a kind of part in full — its options with their types and defaults; several by commas, `kind:stat,chart.bar`, up to 8 in one read), `schema` (with a JSON Pointer for one part). |
+| `describe` | What a board can hold and how to write one: `rules` (read first — how the tools change a board, then the board language), `kind:<name>` (a kind of part in full — its options with their types and defaults; several by commas, `kind:stat,chart.bar`, up to 8 in one read), `design:<name>` (a finished look to work from — a whole small board with its palette, typefaces and drawn parts), `schema` (with a JSON Pointer for one part). |
 | `list_boards` | The workspace's boards. |
 | `get_board` | A board, or one part of it by JSON Pointer (`/parts/pump`), with its revision. |
 | `create_board` | A new board of a kind (`grid` or `canvas`), empty or with a first board. |

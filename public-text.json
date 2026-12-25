@@ -3,6 +3,7 @@
     "github.com",
     "www.npmjs.com",
     "registry.npmjs.org",
+    "cdn.jsdelivr.net",
     "ghcr.io",
     "www.gnu.org",
     "fsf.org",
