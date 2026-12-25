@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { applyJsonPatch, getByPointer, JsonPatchError } from '@iyulab/u-board/domain';
+import { completePatch, overwritten } from './patch-completion.js';
 import { lintViewDocument, placedAt, type ViewDocument } from '@iyulab/u-board/picture';
 import { type Board } from '@iyulab/u-board/domain';
 import { checkBoard, sourceAdvice } from '@iyulab/u-board/check';
@@ -539,7 +540,12 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
     async ({ board, revision, patch, look }) => {
       try {
         const id = which(board);
-        const saved = await withLayoutAdvice(id, await store.patchDocument(id, patch, revision));
+        // A board that cannot be read is patched as sent: reading it only makes the answer better, and saving has the last word.
+        const read = () => store.getBoard(id).then(found => found.document, () => undefined);
+        const before = await read();
+        const kept = await store.patchDocument(id, before === undefined ? patch : completePatch(before, patch) as typeof patch, revision);
+        const gone = before === undefined ? [] : overwritten(before, await read(), patch);
+        const saved = await withLayoutAdvice(id, gone.length > 0 ? { ...kept, advice: [...gone, ...kept.advice] } : kept);
         if (!look || !draw) return ok(saved);
         // The change is kept either way: a picture that could not be taken leaves the answer as saving gave it, and says so.
         try {
@@ -571,7 +577,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           const current = await store.getBoard(which(board));
           // No patch: the board as it is saved, nothing changes — so there is no revision to send a change on.
           if (patch) revision = current.revision;
-          candidate = patch ? applyJsonPatch(current.document, patch) : current.document;
+          candidate = patch ? applyJsonPatch(current.document, completePatch(current.document, patch)) : current.document;
         }
         const { issues, advice } = checkBoard(candidate);
         // As saving advises: a read whose source is not one of the workspace's. A board in a file has no workspace, so no source is

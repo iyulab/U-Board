@@ -12,12 +12,12 @@ export const TOPICS: Record<string, string> = {
   schema: 'The board JSON Schema; pass `pointer` for one part, e.g. "/$defs/query".',
 };
 
-/** `add` makes only the last part of its path — said in both workflows, since a new board has no `/data` or `/statuses` yet. */
+/** How a board is addressed and changed — said in both workflows. What `completePatch` allows is said here. */
 const JSON_PATCH = `## JSON Patch
 - Everything is addressed by id: "/parts/pump", "/data/pumps/fields/flow", "/layout/place/pump" (a canvas), "/layout/items/-" (a grid).
-- \`add\` sets an object member, existing or not, and appends to an array with "/-". \`replace\` and \`remove\` need the member to exist —
-  use \`add\` for a field that may be absent. \`add\` makes only the last part of its path: a board has no "/data" or "/statuses" until you
-  add them (an object \`{}\`), and what goes inside comes after, or add the whole object at once.
+- \`add\` sets an object member, existing or not, and appends to an array with "/-". \`remove\` needs the member to exist.
+  "/data/pumps" or "/elements/tank" may be added to a new board as they are. Adding a whole section again ("/elements") takes out what it
+  held: add one by one what comes later.
 - A part is placed by the layout: add or remove it in "/parts" and where the layout places it, in one patch. Renaming a part is
   removing it and adding it under the new id, in both places — and in every "of" or "each" that names it.
 - Escape "/" in a key as "~1" and "~" as "~0". A patch applies entirely or not at all; an error names the operation.`;
@@ -33,7 +33,7 @@ function workspaceWorkflow(offered: ReadonlySet<string>): string {
     'list_boards → pick a board (rename_board renames it), or create_board({ name, kind, document? }).',
     'get_board({ board, pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision.',
     CHOOSE_A_LOOK,
-    `Change it with patch_board({ board, revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
+    `Change it with patch_board({ board, revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and the one part that leads${offered.has('look') ? ', drawn at once (look: true) — a third of your turns go to pictures' : ''}; then the rest, two or three parts a patch with their elements and places, a patch no longer than about 6,000 characters.
    Each save is a new revision; a new board is revision 1, create_board with a document saves revision 2.
    Only a save changes the board: one written out in your answer is not on it.`,
     'Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.',
@@ -70,7 +70,7 @@ This is one board, kept in a file — no U-Board server, so no list of boards an
 ## Workflow
 1. get_board({ pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision. A new board is empty: no parts, an empty layout.
 2. ${CHOOSE_A_LOOK}
-3. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and two or three parts; then the rest, each patch with its elements, parts and places together.
+3. Change it with patch_board({ revision, patch }) — a JSON Patch (RFC 6902). First a canvas with the look, the data and the one part that leads${offered.has('look') ? ', drawn at once (look: true) — a third of your turns go to pictures' : ''}; then the rest, two or three parts a patch with their elements and places, a patch no longer than about 6,000 characters.
    Each save is a new revision. Only a save changes the board: one written out in your answer is not on it.
 4. Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.
 5. validate({ document } | { patch }) checks without saving, exactly as saving does; validate({}) checks the board as it is saved.

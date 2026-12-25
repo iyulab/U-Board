@@ -17,6 +17,15 @@ describe('a board an app keeps itself', () => {
     });
   });
 
+  it('takes a first patch into sections a new board does not have, and says what setting a whole section again took out', async () => {
+    const patchBoard = boardTools(DocumentBoardStore.empty('grid')).find(tool => tool.name === 'patch_board')!;
+    const send = async (revision: number, ...patch: unknown[]) => JSON.parse((await patchBoard.run({ revision, patch } as never)).content.map(c => ('text' in c ? c.text : '')).join(''));
+    const element = (word: string) => ({ template: `<p>${word}</p>`, props: {} });
+    expect(await send(1, { op: 'add', path: '/elements/head', value: element('a') }, { op: 'replace', path: '/board', value: { title: 'Plant' } })).toMatchObject({ revision: 2 });
+    const { advice } = await send(2, { op: 'add', path: '/elements', value: { foot: element('b') } });
+    expect(advice[0]).toEqual({ path: '/elements', message: expect.stringContaining('took out what it held: "head"') });
+  });
+
   it('refuses a document that is not a board, with the issues at their paths', () => {
     expect(() => new DocumentBoardStore({ parts: { a: { as: 'stat', of: 'nope' } }, layout: { kind: 'grid', items: ['a'] } } as unknown as Board)).toThrow(
       /the document is not a board:\n {2}\/parts\/a\/of/
