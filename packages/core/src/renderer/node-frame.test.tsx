@@ -42,6 +42,21 @@ describe('NodeFrame dim', () => {
 });
 
 describe('NodeFrame quality frame', () => {
+  it('drains the drawing of a value it only remembers, and not of one that is late, current or absent — the frame keeps its colours', () => {
+    const drawn = (w: ResolvedWidget) => {
+      const el = frame({ widget: w });
+      const inside = (React.Children.toArray(el.props.children) as ReactElement<Record<string, any>>[])[0]!;
+      return { frame: el.props.style, inside: inside.props.style ?? {} };
+    };
+    const of = (quality: 'live' | 'stale' | 'disconnected', reason?: 'transport' | 'lagging', type = 'status'): ResolvedWidget => ({ ...widget, type, quality: { 'data.value': quality }, ...(reason && { reasons: { 'data.value': reason } }) });
+    for (const type of ['status', 'element:tile']) {
+      expect(drawn(of('stale', 'transport', type)).inside).toMatchObject({ filter: 'grayscale(1)', opacity: 0.6 });
+      expect(drawn(of('stale', 'transport', type)).frame.filter).toBeUndefined();
+      expect(drawn(of('stale', undefined, type)).inside.filter).toBe('grayscale(1)');
+      for (const w of [of('stale', 'lagging', type), of('live', undefined, type), of('disconnected', 'transport', type)]) expect(drawn(w).inside.filter).toBeUndefined();
+    }
+  });
+
   it('draws a stale value whose source is late (lagging) in a double rule and any other stale one dashed — one colour, two rules', () => {
     const stale = (reasons?: ResolvedWidget['reasons']): ResolvedWidget => ({ ...widget, quality: { 'data.value': 'stale' }, ...(reasons && { reasons }) });
     expect(frame({ widget: stale({ 'data.value': 'lagging' }) }).props.style.border).toBe('3px double var(--ub-quality-stale, #f59e0b)');

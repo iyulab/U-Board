@@ -40,6 +40,13 @@ export const QUALITY_FRAME_STYLE: Partial<Record<QualityLook, CSSProperties>> = 
 };
 
 /**
+ * How a part draws values it only remembers — its source does not answer, or the page has stopped updating: drained of colour and
+ * faded, so that a status word or an age inside the frame is not read as the source's word of now. A value that is late but is the
+ * source's latest (`lagging`) keeps its colours: it is what the source says. A part without a value has nothing to drain.
+ */
+export const HELD_STYLE: CSSProperties = { filter: 'grayscale(1)', opacity: 0.6 };
+
+/**
  * The quality that should drive a node's *frame* (border/color) — as opposed to `worstQuality`,
  * which `describeQuality` still uses to describe every abnormal binding for drill-down detail.
  * u-widgets knows, per widget type, which bound field is the headline value actually shown on

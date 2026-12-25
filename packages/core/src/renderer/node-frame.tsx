@@ -8,7 +8,7 @@ import { elementNameOf } from '../elements/element-type.js';
 import { ElementView } from './element-view.js';
 import { accentTokens, skinTokens, titleTokens } from './element-template.js';
 import { drawingColor } from '../theme-colors.js';
-import { QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qualityLook } from '../quality-presentation.js';
+import { HELD_STYLE, QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qualityLook } from '../quality-presentation.js';
 import { describeQuality, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
 import { inputOf, type PartInput } from '../board-input.js';
 import { metaLines } from '../value-meta.js';
@@ -151,6 +151,8 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
+  // On the drawing itself, not the frame: the frame's edge, the tag on it and the ring of a state keep their colours.
+  const held = quality !== undefined && qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key]) === 'stale' ? HELD_STYLE : undefined;
   const look = state !== undefined ? looks?.[state] : undefined;
   const said = describeQuality(widget, { text: qualityText, now });
   const label = state !== undefined ? (said ? `${state} — ${said}` : state) : said;
@@ -194,11 +196,11 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
       {...(dimmed && { 'data-dimmed': '' })}
     >
       {element !== undefined ? (
-        <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} />
+        <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} style={held} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} />
       ) : (
         // u-widgets takes one `spec` object with `widget` as the type discriminator alongside
         // `data`/`mapping`/`options` — `type` + `props` recombine into exactly that shape.
-        <UWidget spec={withSkinFrame(widget, skin)} {...(onInput && { onWidgetEvent: (event: CustomEvent) => { const input = inputOf(event.detail); if (input) onInput(input); } })} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens }} theme={appearance ?? 'light'} locale={locale} />
+        <UWidget spec={withSkinFrame(widget, skin)} {...(onInput && { onWidgetEvent: (event: CustomEvent) => { const input = inputOf(event.detail); if (input) onInput(input); } })} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens, ...held }} theme={appearance ?? 'light'} locale={locale} />
       )}
       {badge && quality && (
         <span aria-hidden="true" data-quality-badge="" style={{ ...BADGE_STYLE, ...QUALITY_BADGE_STYLE[quality] }}>

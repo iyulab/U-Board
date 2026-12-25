@@ -62,6 +62,8 @@ export interface ElementViewProps {
   definition: ElementDefinition | undefined;
   /** Its name, for what is shown when it cannot be drawn. */
   name: string;
+  /** Set on the box the element is drawn in — what the part's frame says about its values. */
+  style?: CSSProperties;
   /** Its resolved props — bound ones filled. */
   props: unknown;
   appearance?: BoardAppearance;
@@ -89,18 +91,18 @@ export interface ElementViewProps {
  * element runs in a sandboxed frame its server builds — a frame of its own origin, with no network — and receives
  * its props by message. An element it cannot draw says so in its box rather than leaving it blank.
  */
-export function ElementView({ definition, name, props, appearance = 'light', accent, skin, symbols, onEvent, onValue, events }: ElementViewProps) {
+export function ElementView({ definition, name, props, style, appearance = 'light', accent, skin, symbols, onEvent, onValue, events }: ElementViewProps) {
   const frames = useContext(ElementFrameContext);
   const theme = useMemo(() => boardTheme(appearance, accent, skin), [appearance, accent, skin]);
   if (!definition) return <div style={NOTICE_STYLE} data-element-notice="">{`No element “${name}”`}</div>;
   if (definition.render === 'script') {
     if (!frames) return <div style={NOTICE_STYLE} data-element-notice="">{`“${name}” runs a script — shown where the board is served`}</div>;
-    return <ScriptElement name={name} definition={definition} frames={frames} props={props} appearance={appearance} theme={theme} onEvent={onEvent} onValue={onValue} />;
+    return <ScriptElement name={name} definition={definition} frames={frames} props={props} style={style} appearance={appearance} theme={theme} onEvent={onEvent} onValue={onValue} />;
   }
-  return <TemplateElement definition={definition} name={name} props={props} theme={theme} skin={skin} symbols={symbols} onEvent={onEvent} events={events} />;
+  return <TemplateElement definition={definition} name={name} props={props} style={style} theme={theme} skin={skin} symbols={symbols} onEvent={onEvent} events={events} />;
 }
 
-function TemplateElement({ definition, name, props, theme, skin, symbols, onEvent, events }: { definition: ElementDefinition; name: string; props: unknown; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string) => void; events?: ReadonlySet<string> }) {
+function TemplateElement({ definition, name, props, style, theme, skin, symbols, onEvent, events }: { definition: ElementDefinition; name: string; props: unknown; style?: CSSProperties; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string) => void; events?: ReadonlySet<string> }) {
   const host = useRef<HTMLDivElement>(null);
   // the pictures its style draws follow the skin as the background does (the style is held to its policy as it is drawn, after this)
   const drawn = useMemo(() => (definition.style && skin ? { ...definition, style: skinStyleImages(definition.style, skin) } : definition), [definition, skin]);
@@ -160,12 +162,12 @@ function TemplateElement({ definition, name, props, theme, skin, symbols, onEven
     if (here.length === there.length && here.every((node, i) => node.isEqualNode(there[i]))) return;
     root.replaceChildren(next);
   }, [drawn, props, origins, symbols, events]);
-  return <div ref={host} style={{ ...FILL, ...(theme as CSSProperties) }} data-element={name} />;
+  return <div ref={host} style={{ ...FILL, ...(theme as CSSProperties), ...style }} data-element={name} />;
 }
 
 /** A script element's frame. `sandbox="allow-scripts"` without `allow-same-origin` gives it an origin of its own: it
  *  cannot reach this page, its storage or the viewer's session. A frame off screen is not loaded until it nears it. */
-function ScriptElement({ name, definition, frames, props, appearance, theme, onEvent, onValue }: { name: string; definition: ElementDefinition; frames: string; props: unknown; appearance: BoardAppearance; theme: Record<string, string>; onEvent?: (name: string) => void; onValue?: (name: string, value: unknown) => void }) {
+function ScriptElement({ name, definition, frames, props, style, appearance, theme, onEvent, onValue }: { name: string; definition: ElementDefinition; frames: string; props: unknown; style?: CSSProperties; appearance: BoardAppearance; theme: Record<string, string>; onEvent?: (name: string) => void; onValue?: (name: string, value: unknown) => void }) {
   const [url, setUrl] = useState<string>();
 
   useEffect(() => {
@@ -180,7 +182,7 @@ function ScriptElement({ name, definition, frames, props, appearance, theme, onE
 
   // A frame of its own for each address: what one frame said (ready, an error) does not carry over to the next.
   return (
-    <div style={{ ...FILL, position: 'relative' }} data-element={name}>
+    <div style={{ ...FILL, position: 'relative', ...style }} data-element={name}>
       {url && <ElementFrame key={url} name={name} url={url} props={props} appearance={appearance} theme={theme} onEvent={onEvent} onValue={onValue} />}
     </div>
   );
