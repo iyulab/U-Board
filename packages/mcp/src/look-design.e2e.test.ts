@@ -95,6 +95,14 @@ describe('findDesignNotes', () => {
     expect((await notes(row('r1', 48), row('r2', 120), row('r3', 192))).filter(n => n.startsWith('mostly empty'))).toEqual([]);
   });
 
+  it('says when title and labels leave a chart no height to draw in, and not of one with room or a line that fills its row', async () => {
+    const chart = (height: number, plot: number) => `<script>customElements.get('plot-probe') ?? customElements.define('plot-probe', class extends HTMLElement { get plotArea() { return { height: Number(this.getAttribute('plot')) }; } })</script>${part('trend', [812, 48, 740, height], `<div style="height:100%;background:#fff"><plot-probe plot="${plot}" style="display:block;height:100%"></plot-probe></div>`)}`;
+    const flat = async (height: number, plot: number) => (await notesOf(id => (id === 'trend' ? { chart: true } : { element: 'tile' }), wall(card(words(180, '94.2 %')))[0]!, chart(height, plot))).filter(n => n.includes('pressed flat'));
+    expect(await flat(100, 28)).toEqual([expect.stringMatching(/^"trend" \(28 px\): a chart pressed flat/)]);
+    expect(await flat(390, 300)).toEqual([]);
+    expect(await flat(50, 44)).toEqual([]);
+  });
+
   it('says when rows are under the edge of a box that scrolls', async () => {
     const list = `<div style="box-sizing:border-box;height:390px;padding:24px;overflow:auto;background:#fff">${words(24, 'Orders of the day, by the hour and by the line').repeat(14)}</div>`;
     const board = wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3)));

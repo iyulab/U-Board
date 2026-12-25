@@ -11,7 +11,7 @@ export const MAX_DESIGN_NOTES = 6;
  * each other by a few px, a picture not filled, long numbers written without separators. Runs inside the page
  * (`page.evaluate`). None of it is a fault — a report with notes is still a board that works.
  */
-export function findDesignNotes(args: { placed: Array<{ id: string; name: string; attr: string; element?: string }>; canvas: boolean; shapes?: Array<{ left: number; right: number; top: number; bottom: number }> }): string[] {
+export function findDesignNotes(args: { placed: Array<{ id: string; name: string; attr: string; element?: string; chart?: boolean }>; canvas: boolean; shapes?: Array<{ left: number; right: number; top: number; bottom: number }> }): string[] {
   // Everything this function uses is inside it: the page runs it from its source alone.
   type Box = { left: number; right: number; top: number; bottom: number };
   // Sizes are said for a screen 1600 px across, whatever size the picture is.
@@ -95,6 +95,18 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     return out;
   };
 
+  /** The height a chart draws its values in, and its share of the chart: a canvas, so only the chart element can say. */
+  const plotOf = (root: Node): { height: number; share: number } | undefined => {
+    for (const child of root.childNodes) {
+      if (!(child instanceof HTMLElement)) continue;
+      const area = (child as HTMLElement & { plotArea?: { height: number } | null }).plotArea;
+      if (area && child.offsetHeight > 0) return { height: (area.height * child.getBoundingClientRect().height) / child.offsetHeight, share: area.height / child.offsetHeight };
+      const inside = (child.shadowRoot && plotOf(child.shadowRoot)) || plotOf(child);
+      if (inside) return inside;
+    }
+    return undefined;
+  };
+
   // ── a colour written and never drawn ──
   // A later rule that a more specific one beats wherever both hold: the state it colours looks like every other.
   const weight = (selector: string) => {
@@ -127,6 +139,17 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     }
   }
   if (beaten.size > 0) notes.push(`${[...beaten.values()].slice(0, 3).join('; ')}${beaten.size > 3 ? ` and ${beaten.size - 3} more` : ''} — what a state should look like is not drawn: write the base rule as one class (".tile", not "article.tile"), or the state's as both (".tile.busy")`);
+
+  // ── a chart pressed flat ──
+  // Title, legend and axis words keep their size however low the box is; what is left between them is where the values are drawn.
+  // A line set in a row on purpose has no axis, and fills its box.
+  const flat: string[] = [];
+  for (const { name, frame } of parts) {
+    if (!args.placed.some(p => p.name === name && p.chart)) continue;
+    const plot = plotOf(frame);
+    if (plot && plot.height / unit < 60 && plot.share < 0.7) flat.push(`"${name}" (${px(plot.height)} px)`);
+  }
+  if (flat.length > 0) notes.push(`${flat.slice(0, 6).join(', ')}: ${flat.length === 1 ? 'a chart' : 'charts'} pressed flat — that is the height left between title and axis to draw the values in, and nothing can be read off it; 100 px or more: a taller box, fewer charts, or a figure in its place`);
 
   // ── rows nobody will scroll to ──
   // A board on a screen is looked at: what a table or a list keeps under its own edge is not seen.
@@ -361,6 +384,7 @@ export function designInput(doc: ViewDocument, shapes: Array<{ left: number; rig
         const type = (placed as { widget?: { type?: string } }).widget?.type ?? '';
         return {
           id: placed.id, name: placed.id, attr: doc.kind === 'canvas' || at.includes('/canvas/') ? 'data-node-id' : 'data-item-id',
+          ...(type.startsWith('chart.') && { chart: true }),
           ...(type.startsWith('element:') && { element: type.slice('element:'.length) }),
         };
       }),
