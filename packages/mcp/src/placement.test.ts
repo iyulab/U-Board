@@ -10,6 +10,11 @@ describe('placementProblems', () => {
     ]);
   });
 
+  it('gives a frame that places them all, when one is known', () => {
+    const [problem] = placementProblems({ zone: 3 }, undefined, { zone: [0, 0, 700, 300] });
+    expect(problem!.message).toBe('3 items of "zone" are not drawn: no number in the fields its place names, or outside its frame. "frame" is the values of those fields at the canvas\'s left, top, right and bottom edges, not a box on the canvas: "frame": [0,0,700,300] places them all');
+  });
+
   it('names a data a part is made per item of whose answer is no list', () => {
     const [problem] = placementProblems(undefined, ['zones/a']);
     expect(problem!.path).toBe('/data/zones~1a');

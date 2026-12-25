@@ -520,7 +520,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
       // What went wrong while drawing is the whole board's; up close, only the part's — as its advice is.
       const seen = [
         ...report.problems.map(p => inBoard(read, picture, p)),
-        ...placementProblems(found.unplaced, found.notLists),
+        ...placementProblems(found.unplaced, found.notLists, found.frames),
         ...(focus ? [] : emptyProblems(picture)),
       ];
       const problems = focus ? seen.filter(p => concerns(p, focus)) : seen;

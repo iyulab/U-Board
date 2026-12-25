@@ -590,7 +590,8 @@ function pictureOf(board: Board, read: ValueReader): Promise<ViewDocument>;
 function toViewDocument(board: Board, options?: {
   keysOf?: (data: string) => readonly string[];                // the keys of a grid's items
   rowsOf?: (data: string) => readonly unknown[];                 // the items, for a canvas placing a part by their fields or by a rule
-  onUnplaced?: (part: string, count: number) => void;            // how many items of a part were left out
+  // how many items of a part were left out, and a frame that would place them all
+  onUnplaced?: (part: string, count: number, frame?: [number, number, number, number]) => void;
 }): ViewDocument;
 ```
 

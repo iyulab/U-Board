@@ -1342,6 +1342,24 @@ describe('items placed by their own fields (a canvas)', () => {
   };
   const centre = (n: Node) => [n.x + (n.width ?? 160) / 2, n.y + (n.height ?? 100) / 2];
 
+  it('tells a frame that would place the items it left out — inside the box a frame names when it was taken for one', () => {
+    const plan = [{ id: 'a', lon: 80, lat: 90 }, { id: 'b', lon: 300, lat: 200 }, { id: 'c', lon: 700, lat: 120 }];
+    const frameOf = (place: Record<string, unknown>) => {
+      let told: number[] | undefined;
+      toViewDocument(world(place), { rowsOf: () => plan, onUnplaced: (_part, _count, frame) => { told = frame; } });
+      return told;
+    };
+    // The canvas is 360 × 180: a frame that reads as the box from (100, 40) to (340, 170) on it, and one that cannot be a box.
+    for (const [frame, box] of [[[100, 40, 340, 170], [100, 40, 340, 170]], [[0, 0, 50, 50000], [36, 18, 324, 162]]] as const) {
+      const told = frameOf({ at: ['lon', 'lat'], frame: [...frame], size: [20, 10] });
+      const { doc, unplaced } = draw(world({ at: ['lon', 'lat'], frame: told, size: [20, 10] }), plan);
+      expect(unplaced).toEqual([]);
+      const nodes = doc.kind === 'canvas' ? doc.nodes : [];
+      expect(Math.abs(Math.min(...nodes.map(n => n.x)) - box[0])).toBeLessThan(1);
+      expect(Math.abs(Math.max(...nodes.map(n => n.y + n.height!)) - box[3])).toBeLessThan(1);
+    }
+  });
+
   it('puts each item where a matrix takes its fields — turned or slanted on the canvas — and leaves out one that lands off it', () => {
     // An isometric floor: x runs down and to the right, y down and to the left, a canvas 360 × 180 with the origin at the top middle.
     const b = world({ at: ['lon', 'lat'], matrix: [1, 0.5, -1, 0.5, 180, 0], size: [10, 10] });

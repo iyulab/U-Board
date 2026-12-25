@@ -74,6 +74,7 @@ export async function pictureOf(board: Board, read: ValueReader, options: DrawOp
 
 /** A board drawn — its picture, and for each part a canvas places by its items' fields, how many of its items it could
  *  not place (no number in a field, or outside the frame). `unplaced` has the parts that left some out and no other.
+ *  `frames` has, for such a part, a frame that would place them all (see `onUnplaced`).
  *  `notLists` has the data a part is made per item of whose answer was an object keyed by names and not a list — they have no items.
  *  `variables` is what the board's variables took — each declared name's value, and the names asked for with a value
  *  that is not one of its options (they took their default instead). */
@@ -81,18 +82,22 @@ export async function drawBoard(
   board: Board,
   read: ValueReader,
   options: DrawOptions = {},
-): Promise<{ picture: ViewDocument; unplaced: Record<string, number>; notLists: string[]; variables: { values: Record<string, string>; unknown: string[] } }> {
+): Promise<{ picture: ViewDocument; unplaced: Record<string, number>; frames: Record<string, [number, number, number, number]>; notLists: string[]; variables: { values: Record<string, string>; unknown: string[] } }> {
   const { lists, notLists } = await readListsNoted(board, read, options);
   const keysOf = (data: string) => keysIn(board, data, lists[data] ?? []);
   const declared = variablesOf(board);
   const values = variableValues(declared, options.variables, keysOf);
   const unknown = Object.entries(options.variables ?? {}).filter(([name, value]) => name in declared && values[name] !== value).map(([name]) => name);
   const unplaced: Record<string, number> = {};
+  const frames: Record<string, [number, number, number, number]> = {};
   const picture = toViewDocument(board, {
     variables: options.variables,
     keysOf,
     rowsOf: data => lists[data] ?? [],
-    onUnplaced: (part, count) => { unplaced[part] = (unplaced[part] ?? 0) + count; },
+    onUnplaced: (part, count, frame) => {
+      unplaced[part] = (unplaced[part] ?? 0) + count;
+      if (frame) frames[part] = frame;
+    },
   });
-  return { picture, unplaced, notLists, variables: { values, unknown } };
+  return { picture, unplaced, frames, notLists, variables: { values, unknown } };
 }

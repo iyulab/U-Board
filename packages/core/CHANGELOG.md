@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `onUnplaced` is told, beside how many items a place by fields left out, a `frame` that would place them all; `drawBoard` answers it as `frames`.
+
 ### Changed
 
 - Requires `@iyulab/u-widgets` `^0.55.1`. Plain spreadsheet number codes (digits, thousands, `%`) are read in every `format` without an import, and the check advises only on the other codes. An arc gauge opens at its foot; the values written beside a chart's marks have no outline; a `change` without a `trend` shows the direction of its sign. The options that version adds (`segments`, `glass`, `lastValue`) are not words of the board language.

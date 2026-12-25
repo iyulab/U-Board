@@ -152,8 +152,35 @@ export interface PictureOptions {
    */
   rowsOf?: (data: string) => readonly unknown[];
   /** Told, for a part placed by its items' fields, how many of its items were not drawn — no number in a field, or
-   *  outside the frame. Not told of a part that drew them all. */
-  onUnplaced?: (part: string, count: number) => void;
+   *  outside the frame. Not told of a part that drew them all. `frame`, where a frame would place them: one that puts every
+   *  item inside the box the place's own frame names when read as a box on the canvas, else in the middle of the canvas. */
+  onUnplaced?: (part: string, count: number, frame?: [number, number, number, number]) => void;
+}
+
+/**
+ * The frame that spreads `points` over a box of the canvas with every item's own box inside it. The box is the one `given`
+ * names when it can be one — writers take `frame` for a box on the canvas — else the canvas without a margin of a tenth.
+ */
+function frameFor(points: ReadonlyArray<[number, number]>, item: [number, number], canvas: [number, number], given?: readonly number[]): [number, number, number, number] | undefined {
+  if (points.length === 0) return undefined;
+  const isBox = given !== undefined && given[0]! >= 0 && given[1]! >= 0 && given[2]! <= canvas[0] && given[3]! <= canvas[1] && given[2]! - given[0]! > item[0] && given[3]! - given[1]! > item[1];
+  const along = (axis: 0 | 1): [number, number] => {
+    const size = canvas[axis];
+    const from = (isBox ? given[axis]! : size * 0.1) + item[axis] / 2;
+    const to = (isBox ? given[axis + 2]! : size * 0.9) - item[axis] / 2;
+    const values = points.map(p => p[axis]);
+    const low = Math.min(...values);
+    const high = Math.max(...values);
+    // Values all alike stand in the middle; a canvas unit is then a unit of theirs.
+    const perUnit = high > low && to > from ? (high - low) / (to - from) : 1;
+    const start = high > low && to > from ? low - from * perUnit : low - (from + to) / 2;
+    const flipped = !isBox && given !== undefined && given[axis]! > given[axis + 2]!;
+    const edges: [number, number] = flipped ? [high + from * perUnit, high + from * perUnit - size * perUnit] : [start, start + size * perUnit];
+    const digits = Math.max(0, 2 - Math.floor(Math.log10(size * perUnit)));
+    return edges.map(v => Number(v.toFixed(digits))) as [number, number];
+  };
+  const [x, y] = [along(0), along(1)];
+  return [x[0], y[0], x[1], y[1]];
 }
 
 /** The value at a JSON Pointer in `item`, or `undefined` where the item has nothing there. */
@@ -1088,12 +1115,14 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     const boxed = where.size ?? (p.as === 'group' ? (p.size as [number, number]) : undefined);
     const [w, h] = boxed ?? [DEFAULT_NODE_WIDTH, DEFAULT_NODE_HEIGHT];
     let skipped = 0;
+    const points: Array<[number, number]> = [];
     rows.forEach((row, i) => {
       const item = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : {};
       const named = keyField === undefined ? String(i) : item[keyField];
       const x = valueAtPointer(item, xAt);
       const y = valueAtPointer(item, yAt);
       const numbers = typeof x === 'number' && typeof y === 'number' && Number.isFinite(x) && Number.isFinite(y);
+      if (numbers) points.push([x as number, y as number]);
       // The point on the canvas: `frame` puts the values at its edges linearly; `matrix` turns and slants them (a plan turned on the page, isometric).
       const [cx, cy] = !numbers ? [NaN, NaN]
         : where.matrix !== undefined
@@ -1109,7 +1138,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       const place: Place = boxed !== undefined && where.size !== undefined ? [...corner, w, h] : [...corner];
       placeOne(partId, `${partId}/${String(named)}`, part, place, own(String(named)));
     });
-    if (skipped > 0) options.onUnplaced?.(partId, skipped);
+    if (skipped > 0) options.onUnplaced?.(partId, skipped, where.matrix === undefined ? frameFor(points, [w, h], canvasSize, where.frame) : undefined);
   };
 
   /**
