@@ -129,7 +129,15 @@ jobs:
           for dir in ${{ steps.check.outputs.pending }}; do
             SPEC=$(node -p "const p=require('./${dir}/package.json'); p.name+'@'+p.version")
             case "${SPEC##*@}" in *-*) TAG=next ;; *) TAG=latest ;; esac
-            (cd "${dir}" && npm publish --tag "${TAG}")
+            # A version the registry has just accepted can still answer 404 to the step above for a few minutes;
+            # publishing it again is refused with this message, and there is nothing left to do for it.
+            if ! out=$(cd "${dir}" && npm publish --tag "${TAG}" 2>&1); then
+              echo "${out}"
+              grep -qiE "cannot publish over (the )?previously (published|staged) version" <<< "${out}" || exit 1
+              echo "### Skipped — ${SPEC} is already published" >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            echo "${out}"
             echo "### Published ${SPEC} (${TAG})" >> "$GITHUB_STEP_SUMMARY"
           done
         env:
