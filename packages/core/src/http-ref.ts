@@ -363,6 +363,8 @@ function readValueAndTime(
   if (ref.items) {
     const { list, where } = ref.items;
     const rows = valueAtPath(body, list);
+    // A source that writes an empty list as `null` has answered: no items — as the same list reads when nothing is asked of its items.
+    if (rows.found && rows.value === null) return { ok: true, value: [], observedAt: readAt };
     if (!rows.found || !Array.isArray(rows.value)) return { ok: false, reason: 'address', message: `no list at "${list}" in the response${elsewhere(body, list, Array.isArray)}` };
     return { ok: true, value: rows.value.filter(element => matches(element, where)), observedAt: readAt };
   }

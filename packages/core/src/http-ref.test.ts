@@ -110,6 +110,13 @@ describe('valueAtPath', () => {
     expect(valueAtPath({ value: [{ Status: 'Run' }] }, 'value.0.Status')).toEqual({ found: true, value: 'Run' });
   });
 
+  it('reads a list the source wrote as null as one without items, whether or not a where picks among them', () => {
+    const items = { list: '/rows', where: { line: 'L1' } };
+    expect(readHttpRef({ rows: null }, { path: '/x', items }, 0)).toMatchObject({ ok: true, value: [] });
+    expect(readHttpRef({ rows: null }, { path: '/x', valuePath: '/rows' }, 0)).toMatchObject({ ok: true, value: null });
+    expect(readHttpRef({}, { path: '/x', items }, 0)).toMatchObject({ ok: false, reason: 'address' });
+  });
+
   it('tells a null the source sent from a path that leads nowhere', () => {
     expect(valueAtPath({ a: null }, '/a')).toEqual({ found: true, value: null });
     expect(valueAtPath({ a: null }, '/b')).toEqual({ found: false });
