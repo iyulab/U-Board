@@ -13,9 +13,9 @@ const ZOOM_STEP = 1.25;
 export interface FittedView {
   /** The transform to render with (pass it to a controlled canvas-kit Viewer/KonvaDesigner). */
   transform: Transform;
-  /** Fits `rect` into view and keeps it fitted as the viewport resizes, until the user moves the
+  /** Fits `rect` into view (`padding`: the room kept clear around it, px) and keeps it fitted as the viewport resizes, until the user moves the
    * view. `null` (nothing to show) leaves the view as it is. */
-  fitTo(rect: DocumentRect | null): void;
+  fitTo(rect: DocumentRect | null, padding?: number): void;
   /** Brings `rect` into view, magnified up to twice — a part a board points at. Ends following, like a user move. */
   focusOn(rect: DocumentRect): void;
   /** Wire to the canvas's `onViewportResize`. */
@@ -41,6 +41,7 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
   const [transform, setTransform] = useState<Transform>(IDENTITY);
   const viewportRef = useRef<Size | null>(null);
   const targetRef = useRef<DocumentRect | null>(null);
+  const paddingRef = useRef(DOCUMENT_FIT_OPTIONS.padding);
   // A part brought into view before the viewport had a size — the board's first drawing can ask, a moment before the view
   // that shows it has been measured. It is brought into view as soon as the size is known, and a later fit drops it.
   const focusedRef = useRef<DocumentRect | null>(null);
@@ -49,11 +50,12 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
     const viewport = viewportRef.current;
     const target = targetRef.current;
     if (!viewport || !target) return;
-    setTransform(fitTransform(viewport, target, { ...DOCUMENT_FIT_OPTIONS, minScale: MIN_SCALE, ...(magnify && { maxScale: MAX_SCALE }) }));
+    setTransform(fitTransform(viewport, target, { ...DOCUMENT_FIT_OPTIONS, padding: paddingRef.current, minScale: MIN_SCALE, ...(magnify && { maxScale: MAX_SCALE }) }));
   }, [magnify]);
 
-  const fitTo = useCallback((rect: DocumentRect | null) => {
+  const fitTo = useCallback((rect: DocumentRect | null, padding: number = DOCUMENT_FIT_OPTIONS.padding) => {
     targetRef.current = rect;
+    paddingRef.current = padding;
     focusedRef.current = null;
     applyFit();
   }, [applyFit]);

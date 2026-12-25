@@ -10,6 +10,11 @@ import { decorationObjects } from '../renderer/decoration-drawing.js';
  * so a board opens framed the same way in both. */
 export const DOCUMENT_FIT_OPTIONS = { padding: 16, maxScale: 1 };
 
+/** The room kept clear around a document in view: none around a canvas that says its size — its margins are its own. */
+export function documentPadding(doc: Pick<CanvasView, 'size'>): number {
+  return doc.size ? 0 : DOCUMENT_FIT_OPTIONS.padding;
+}
+
 /** An axis-aligned rect in the document's own (scene) coordinates. */
 export interface DocumentRect {
   x: number;
@@ -19,8 +24,8 @@ export interface DocumentRect {
 }
 
 /**
- * The region a viewer has to show for the whole document to be visible: the background image's
- * rect, grown to take in every node (at its default footprint when it has no size of its own) and
+ * The region a viewer has to show for the whole document to be visible: the canvas's own size where the board
+ * says one, the background image's rect, grown to take in every node (at its default footprint when it has no size of its own) and
  * decoration (a text decoration by its rendered text box — anchor and background included — as the canvas draws it).
  * `null` when the document has nothing to show.
  */
@@ -36,6 +41,7 @@ export function documentExtent(doc: CanvasView): DocumentRect | null {
     maxY = Math.max(maxY, y + height);
   };
 
+  if (doc.size) include(0, 0, doc.size.width, doc.size.height);
   const image = doc.background.image;
   if (image) include(0, 0, image.width, image.height);
   for (const node of sizedNodes(doc)) {

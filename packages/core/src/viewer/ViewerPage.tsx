@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Viewer } from '@canvas-kit/viewer';
 import { useResolvedDocument } from './useResolvedDocument.js';
-import { documentExtent } from './document-extent.js';
+import { documentExtent, documentPadding } from './document-extent.js';
 import { useFittedView } from './use-fitted-view.js';
 import { useDocumentFonts } from './use-document-fonts.js';
 import { ViewControls } from './ViewControls.js';
@@ -169,12 +169,13 @@ export function ViewerPage({
   // view has no area to fit: it lays out to the view's width.
   const extentKey = JSON.stringify(document.kind === 'canvas' ? documentExtent(document) : null);
   const extent = useMemo(() => JSON.parse(extentKey) as ReturnType<typeof documentExtent>, [extentKey]);
+  const padding = document.kind === 'canvas' ? documentPadding(document) : 0;
   const attributions = useMemo(() => (attribution ? boardAttributions(document, adapters) : []), [document, adapters, attribution]);
   // Example data is said whatever the host shows itself: it is not a credit but what the figures are.
   const example = useMemo(() => showsExampleData(document, adapters), [document, adapters]);
   const view = useFittedView();
   const { fitTo, focusOn } = view;
-  const fitView = useMemo(() => (extent ? () => fitTo(extent) : undefined), [fitTo, extent]);
+  const fitView = useMemo(() => (extent ? () => fitTo(extent, padding) : undefined), [fitTo, extent, padding]);
   const viewMenu = useViewMenu({ enabled: contextMenu && drawn?.kind === 'canvas', view, onFit: fitView, labels });
   const showsButtons = drawn?.kind === 'canvas' && zoomButtons;
   const surface = useRef<HTMLDivElement>(null);
@@ -191,8 +192,8 @@ export function ViewerPage({
   // Fit whenever a document covering a new area is shown — not on a preview refresh, which is only
   // new values for the same document, nor on a document replaced within the same area.
   useEffect(() => {
-    fitTo(extent);
-  }, [fitTo, extent]);
+    fitTo(extent, padding);
+  }, [fitTo, extent, padding]);
 
   useEffect(() => {
     if (!resolved) {

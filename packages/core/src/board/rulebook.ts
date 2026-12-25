@@ -112,8 +112,8 @@ ${keys('groupLink')}`,
 A board is judged by eye, as a designer's finished work.
 - Choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
 - Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a gauge, a short list, the legend (in the marks the tiles use). Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
-- One hero — what the viewer came for — in figures of 100–200 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.
-- One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules; box only what is a thing.
+- One hero — what the viewer came for — in figures of 130–300 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.
+- One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules, not by white rounded cards.
 - Size a box for its longest text; nothing cut, crowded or faint.
 - Look at the picture as a strict art director: name the three weakest things, fix them, look again — twice.
 

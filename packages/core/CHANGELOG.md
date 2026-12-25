@@ -12,6 +12,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- A canvas that declares its `size` is framed by it: the viewer, a canvas cell of a grid and a drawn picture show the whole declared area, edge to edge, with no margin added. A part placed at the edge of a 1600 × 900 board now reaches the edge of a 16:9 screen; parts placed within margins keep them. A canvas without a size is fitted to what is on it, with a margin, as before.
 - Requires `@iyulab/u-widgets` `^0.55.1`. Plain spreadsheet number codes (digits, thousands, `%`) are read in every `format` without an import, and the check advises only on the other codes. An arc gauge opens at its foot; the values written beside a chart's marks have no outline; a `change` without a `trend` shows the direction of its sign. The options that version adds (`segments`, `glass`, `lastValue`) are not words of the board language.
 - The rulebook teaches how a board should look — one visual idea carried through, a hero figure, clear sizes of type, one grid, a second and third look at the picture — and how an element's markup is written: sections, number formats, and that `"<field>.status"` is the name to use as a CSS class while `"<field>"` is the label. It used to tell writers to prefer a built-in part and said nothing about looks. Its worked example draws an element per item.
 

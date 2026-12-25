@@ -2,7 +2,7 @@ import { useEffect, useMemo, type CSSProperties } from 'react';
 import { Viewer } from '@canvas-kit/viewer';
 import type { ResolvedCanvasItem, ResolvedCanvasView, ResolvedGridView } from '../resolve-document.js';
 import type { QualityText } from '../quality-text.js';
-import { DOCUMENT_FIT_OPTIONS, documentExtent } from '../viewer/document-extent.js';
+import { documentExtent, documentPadding } from '../viewer/document-extent.js';
 import { useFittedView } from '../viewer/use-fitted-view.js';
 import { ViewControls } from '../viewer/ViewControls.js';
 import { useViewMenu } from '../viewer/ViewMenu.js';
@@ -21,7 +21,7 @@ export function cellCanvasView(doc: ResolvedGridView, item: ResolvedCanvasItem):
 export function cellAspectRatio(view: ResolvedCanvasView): number {
   const extent = documentExtent(view);
   if (!extent || extent.width <= 0 || extent.height <= 0) return 2;
-  const pad = DOCUMENT_FIT_OPTIONS.padding * 2;
+  const pad = documentPadding(view) * 2;
   return (extent.width + pad) / (extent.height + pad);
 }
 
@@ -64,8 +64,9 @@ export function CanvasCell({ doc, item, qualityText, now, locale, labels = DEFAU
   // Fitted again only when the area it covers changes — not when its values do.
   const extentKey = JSON.stringify(documentExtent(view));
   const extent = useMemo(() => JSON.parse(extentKey) as ReturnType<typeof documentExtent>, [extentKey]);
-  useEffect(() => fitTo(extent), [fitTo, extent]);
-  const fitView = useMemo(() => (extent ? () => fitTo(extent) : undefined), [fitTo, extent]);
+  const padding = documentPadding(view);
+  useEffect(() => fitTo(extent, padding), [fitTo, extent, padding]);
+  const fitView = useMemo(() => (extent ? () => fitTo(extent, padding) : undefined), [fitTo, extent, padding]);
   const viewMenu = useViewMenu({ enabled: controls, view: fitted, onFit: fitView, labels });
 
   // The canvas fills its cell. Without a height of its own, an in-flow sizer in the canvas's proportions gives the cell

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { documentExtent } from './document-extent';
+import { documentExtent, documentPadding } from './document-extent';
 import { DEFAULT_NODE_HEIGHT } from '../layout-defaults';
 import type { CanvasView } from '../view-document';
 
@@ -12,6 +12,15 @@ function node(id: string, x: number, y: number, size?: { width: number; height: 
 }
 
 describe('documentExtent', () => {
+  it('is the canvas the board says it has, blank margins too — and what lies past it', () => {
+    const size = { width: 1600, height: 900 };
+    const node = (x: number) => ({ id: 'n', x, y: 100, width: 200, height: 100, anchored: false, widget: { type: 'stat', props: {} } });
+    expect(documentExtent({ ...doc({}), size, nodes: [node(300)] })).toEqual({ x: 0, y: 0, ...size });
+    expect(documentExtent({ ...doc({}), size, nodes: [node(1500)] })).toEqual({ x: 0, y: 0, width: 1700, height: 900 });
+    expect(documentPadding({ ...doc({}), size })).toBe(0);
+    expect(documentPadding(doc({}))).toBe(16);
+  });
+
   it('is null for a document with nothing to show', () => {
     expect(documentExtent(doc({}))).toBeNull();
   });

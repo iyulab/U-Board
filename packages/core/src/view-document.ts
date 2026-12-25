@@ -66,6 +66,9 @@ export interface ViewSkin {
 export interface CanvasView {
   kind: 'canvas';
   background: Background;
+  /** The size the board says its canvas has, from (0, 0): a view shows all of it, margins and blank parts too, and no room of
+   * its own around it. Absent, a view shows what is on the canvas. */
+  size?: { width: number; height: number };
   nodes: Node[];
   connectors: Connector[];
   /** Purely visual structure — a labeled frame/group border expressing hierarchy among nodes,
@@ -153,6 +156,7 @@ export interface GridCanvasItem extends GridLayout {
  */
 export interface CellCanvas {
   background: Background;
+  size?: CanvasView['size'];
   nodes: Node[];
   connectors: Connector[];
   decorations?: Shape[];

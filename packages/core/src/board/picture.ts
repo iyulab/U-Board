@@ -1372,8 +1372,10 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     };
   };
 
-  const background = (canvas: Omit<CanvasLayout, 'kind'>) =>
-    (canvas.background !== undefined ? { image: { src: canvas.background, width: canvas.size[0], height: canvas.size[1] } } : {});
+  const ground = (canvas: Omit<CanvasLayout, 'kind'>) => ({
+    background: canvas.background !== undefined ? { image: { src: canvas.background, width: canvas.size[0], height: canvas.size[1] } } : {},
+    size: { width: canvas.size[0], height: canvas.size[1] },
+  });
 
   /** What a grid places for one entry — a part (once, or once per item of an `each` part), a group, or a canvas. */
   const unitsOf = (entry: BoardGridItem, at: string, i: number): Unit[] => {
@@ -1393,7 +1395,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     if (typeof entry === 'object' && !Array.isArray(entry) && entry.canvas !== undefined) {
       const canvas = entry.canvas;
       const id = `cell${at.replace(/\D+/g, '-')}${i}`;
-      return [{ layout, make: extra => ({ id, canvas: { background: background(canvas), ...canvasOf(canvas, `${at}/${i}/canvas`, `${id}:`) }, ...layout, ...extra }) }];
+      return [{ layout, make: extra => ({ id, canvas: { ...ground(canvas), ...canvasOf(canvas, `${at}/${i}/canvas`, `${id}:`) }, ...layout, ...extra }) }];
     }
     const id = typeof entry === 'string' ? entry : Array.isArray(entry) ? entry[0] : entry.id!;
     const part = board.parts[id]!;
@@ -1487,7 +1489,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
   const look = { ...(head.theme !== undefined ? { appearance: head.theme } : {}), ...(head.accent !== undefined ? { accent: head.accent } : {}), ...(head.skin !== undefined ? { skin: head.skin } : {}), ...(head.fonts !== undefined && head.fonts.length > 0 ? { fonts: head.fonts } : {}) };
   const layout = board.layout;
   const drawn: ViewDocument = layout.kind === 'canvas'
-    ? { kind: 'canvas', background: background(layout), ...canvasOf(layout, '/layout'), ...look, ...withElements() }
+    ? { kind: 'canvas', ...ground(layout), ...canvasOf(layout, '/layout'), ...look, ...withElements() }
     : { kind: 'grid', items: gridItems(layout.items, '/layout/items'), ...look, ...withElements() };
   return withStates(drawn);
 
