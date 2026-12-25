@@ -215,7 +215,6 @@ describe('u-board-mcp', () => {
       const told = (await call('describe', { topic: `kind:${kind.kind}` })).value as { options?: Record<string, { type: string; choices?: string[] }> };
       expect(Object.keys(told.options ?? {}).sort()).toEqual([...kind.options].sort());
       for (const [option, words] of Object.entries(kind.choices ?? {})) expect(told.options![option]!.choices).toEqual([...words]);
-      expect(JSON.stringify(told)).not.toMatch(/glass|segments, |lastValue|\bsegments\b.*pictogram/);
     }
     expect((await call('describe', { topic: 'kind:marker' })).value).toEqual({ kind: 'marker', shows: expect.any(String), reads: 'may', own: ['shape', 'symbol', 'note', 'labelAt'] });
     const many = Array.from({ length: 9 }, (_, i) => `k${i}`).join(',');

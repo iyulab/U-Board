@@ -155,7 +155,7 @@ export function boardSchema(): Schema {
             description: 'A list of one row per name read as one item: each row’s key field names a field, its value field is the value.',
             properties: { key: { type: 'string' }, value: { type: 'string' } },
           },
-          answerTime: { type: 'string', pattern: '^/', description: 'Where the answer says when it was observed as a whole, a JSON Pointer ("/updatedAt") — the time of a part that reads the whole list. Only beside a list: without one, time names the field.' },
+          answerTime: { type: 'string', pattern: '^/', description: 'Where the answer says when it was observed as a whole, a JSON Pointer ("/updatedAt"). Only beside a list: without one, time names the field.' },
           fresh: { type: 'number', exclusiveMinimum: 0, description: 'Seconds a value may be old and still be current.' },
           now: {
             description: 'For a source asked for a given time: the delay after a time it has its data, and how often it has new data (seconds).',
@@ -245,9 +245,9 @@ export function boardSchema(): Schema {
             },
           },
           dash: { type: 'boolean', description: 'Dashed always.' },
-          flow: { type: ['boolean', 'string'], description: 'Dots travel along it, from from toward to: true always, or the name of a field of the item it reads — while it is true.' },
+          flow: { type: ['boolean', 'string'], description: 'Dots travel along it toward its end: true, or the name of a field — while it is true.' },
           arrow: {
-            description: 'Its arrowheads: "end" (toward to), "start" (toward from) or "both" — or from a field of the item it reads, as a direction that reverses: a map { "<raw>": "end", "*": "none" } or bands of a number ["start", 0, "end"] (the ends below the first number, then from each number up).',
+            description: 'Its arrowheads: "end" (toward to), "start" (toward from) or "both" — or by a field of the item it reads: a map { "<raw>": "end", "*": "none" } or bands of a number ["start", 0, "end"].',
             oneOf: [
               { enum: ['end', 'start', 'both'] },
               {
