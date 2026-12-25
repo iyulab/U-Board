@@ -1452,6 +1452,16 @@ export function validateBoard(input: unknown): BoardIssue[] {
         const declared = isObj(data[eachQuery]) && isObj((data[eachQuery] as Obj).fields) ? Object.keys((data[eachQuery] as Obj).fields as Obj) : [];
         fail(where, `"{{${hole}}}" is not a field of "${eachQuery}" — declare it in /data/${eachQuery}/fields, or write {{key}} (fields: ${declared.length > 0 ? declared.join(', ') : 'none'})`);
       };
+      /** Checks the holes of a value given to a variable — the item's, when the event is about one — and answers them. */
+      const checkValueHoles = (value: string, where: string): string[] => {
+        const holes = matchesOf(value, HOLE).map(m => m[1]!.trim());
+        for (const hole of holes) {
+          if (!eachItem) fail(where, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each)`);
+          else if (!/^[\w.-]+$/.test(hole)) fail(where, `"{{${hole}}}" — write {{key}} for the item's key or {{field}} with a field name`);
+          else checkItemHole(hole, where);
+        }
+        return holes;
+      };
       if (a.action === 'open-link') {
         if (!isTriggerLink(a.url)) fail(`${actionAt}/url`, 'a link is an https:// address or a path here ("/…")');
         else {
@@ -1467,7 +1477,17 @@ export function validateBoard(input: unknown): BoardIssue[] {
         }
       } else if (a.action === 'focus') targetOf(a.part, `${actionAt}/part`);
       else if (a.action === 'emit') { if (typeof a.name !== 'string' || a.name === '' || a.name.length > 64) fail(`${actionAt}/name`, 'an event is named, 1 to 64 characters: "name": "<event>"'); }
-      else if (a.action === 'go-to-board') { if (typeof a.board !== 'string' || a.board === '' || a.board.length > 100) fail(`${actionAt}/board`, '"board" is the id of another board of this workspace'); }
+      else if (a.action === 'go-to-board') {
+        if (typeof a.board !== 'string' || a.board === '' || a.board.length > 100) fail(`${actionAt}/board`, '"board" is the id of another board of this workspace');
+        // Which variables the other board declares is not known here: a name it does not have is ignored there.
+        // This board's own ({{$name}}) are checked where every text of the board is.
+        if (a.variables !== undefined && !isObj(a.variables)) fail(`${actionAt}/variables`, '"variables" gives the variables of the board gone to their values, by name: { "line": "{{key}}" }');
+        else for (const [name, value] of Object.entries(a.variables ?? {})) {
+          const where = `${actionAt}/variables/${name}`;
+          if (typeof value !== 'string' || value === '' || value.length > 200) fail(where, 'the value of a variable is text: written out, or {{key}} for the key of the item clicked');
+          else checkValueHoles(value.replace(HOLE, (whole, hole: string) => (hole.trim().startsWith('$') ? '' : whole)), where);
+        }
+      }
       else if (a.action === 'set-variable') {
         // Only a person's click chooses: a status or the board's opening that did would let a board turn its own pages.
         if (on !== undefined && on.event !== 'click') fail(actionAt, 'a variable is set by a click on a part — "on": { "event": "click", "part": … }');
@@ -1476,12 +1496,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         if (variable === undefined) fail(`${actionAt}/variable`, `no variable "${String(a.variable)}" — ${Object.keys(variables).length > 0 ? `declared: ${list(Object.keys(variables))}` : 'the board declares none; declare it under /variables'}`);
         if (typeof a.value !== 'string' || a.value === '' || a.value.length > 200) fail(`${actionAt}/value`, '"value" is what the variable becomes, as text: written out, or {{key}} for the key of the item clicked');
         else {
-          const holes = matchesOf(a.value, HOLE).map(m => m[1]!.trim());
-          for (const hole of holes) {
-            if (!eachItem) fail(`${actionAt}/value`, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each)`);
-            else if (!/^[\w.-]+$/.test(hole)) fail(`${actionAt}/value`, `"{{${hole}}}" — write {{key}} for the item's key or {{field}} with a field name`);
-            else checkItemHole(hole, `${actionAt}/value`);
-          }
+          const holes = checkValueHoles(a.value, `${actionAt}/value`);
           if (holes.length === 0 && variable !== undefined) {
             if (Array.isArray(variable.options) && !variable.options.includes(a.value)) fail(`${actionAt}/value`, `"${a.value}" is not one of the options of "${String(a.variable)}" — ${list(variable.options)}`);
             else if (isFree(variable) && !isValueOfKind(variable.kind!, a.value)) fail(`${actionAt}/value`, `"${a.value}" is not a ${variable.kind} — what "${String(a.variable)}" takes`);

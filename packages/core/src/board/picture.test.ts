@@ -1346,6 +1346,17 @@ describe('the picture model of a v2 board — triggers', () => {
     expect(toViewDocument(grid, { keysOf: () => ['P2'] }).triggers).toEqual(doc.triggers);
   });
 
+  it('fills in the values a click on an item gives the board it goes to — the item’s and this board’s own', () => {
+    const b: Board = {
+      ...board(parts, layout),
+      variables: { day: { kind: 'date', default: '2026-01-01' } },
+      triggers: [{ on: { event: 'click', part: 'pump' }, do: [{ action: 'go-to-board', board: 'detail', variables: { pump: '{{key}}', day: '{{$day}}', tab: 'trend' } }] }],
+    };
+    expect(toViewDocument(b, { keysOf: () => ['P1', 'P2'], variables: { day: '2026-02-01' } }).triggers).toEqual(
+      ['P1', 'P2'].map(pump => ({ on: { event: 'click', node: `pump/${pump}` }, do: [{ action: 'go-to-board', board: 'detail', variables: { pump, day: '2026-02-01', tab: 'trend' } }] }))
+    );
+  });
+
   it('fills in what a click on an item sets a variable to, and says which item is the one chosen', () => {
     const b: Board = {
       ...board(parts, layout),

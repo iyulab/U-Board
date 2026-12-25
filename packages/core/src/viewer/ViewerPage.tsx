@@ -22,7 +22,7 @@ import { AttributionLine, boardAttributions, showsExampleData } from './attribut
 import { ElementHost } from '../renderer/element-view.js';
 import { boardStateOf, type BoardState } from '../board-state.js';
 import type { BoardInput, PartInput } from '../board-input.js';
-import { focusPart, useTriggers, type BoardEvent, type VariableChoice } from './use-triggers.js';
+import { focusPart, useTriggers, type BoardEvent, type BoardTarget, type VariableChoice } from './use-triggers.js';
 
 export interface ViewerPageProps {
   /** Where the values come from. The page reads again when this is another array (by identity) and not when it is the same one — so a host
@@ -91,7 +91,7 @@ export interface ViewerPageProps {
   onTrigger?: (event: BoardEvent) => void;
   /** Called when a trigger asks to show another board of the same workspace (`go-to-board`). Without it, nothing
    *  happens — the viewer does not go anywhere on its own. */
-  onNavigate?: (target: { board: string }) => void;
+  onNavigate?: (target: BoardTarget) => void;
   /** Called when a click on a part gives one of the board's variables a value (`set-variable`). A document is drawn at the
    *  values it was made with, so the host answers with the document for the new one; `BoardView` does that itself.
    *  Without it, nothing happens. */

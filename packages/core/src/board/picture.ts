@@ -1626,6 +1626,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
             : { event: t.on.event, node: stateOf(t.on, `${at}/on`), state: t.on.status };
       const actions = t.do.map((a, j): ViewTriggerAction => a.action === 'focus' ? { action: 'focus', node: nodeFor(a.part, `${at}/do/${j}/part`).id }
         : a.action === 'open-link' ? { action: 'open-link', url: itemText(a.url, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/url`, encodeURIComponent).replace(/\{\{\s*part\s*\}\}/g, '{{node}}').replace(/\{\{\s*status\s*\}\}/g, '{{state}}') }
+          : a.action === 'go-to-board' && a.variables !== undefined ? { ...a, variables: Object.fromEntries(Object.entries(a.variables).map(([name, value]) => [name, itemText(value, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/variables/${name}`, String)])) }
           : a.action === 'set-variable' ? { ...a, value: itemText(a.value, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/value`, String) }
           : a);
       return { on, ...(t.when !== undefined ? { when: { node: stateOf(t.when, `${at}/when`), state: t.when.status } } : {}), do: actions };

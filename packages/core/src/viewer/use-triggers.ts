@@ -13,6 +13,13 @@ export interface BoardEvent {
   board?: string;
 }
 
+/** The board a `go-to-board` asks for, with the values its variables take when the trigger gives any. A value may come from
+ *  the data the board reads: a host hands it to `BoardView` as `variables`, or puts it in an address as one encoded component. */
+export interface BoardTarget {
+  board: string;
+  variables?: Record<string, string>;
+}
+
 /** A value a person chose for one of the board's variables by clicking a part (`set-variable`). */
 export interface VariableChoice {
   variable: string;
@@ -25,7 +32,7 @@ export interface TriggerHandlers {
   /** Called for an `emit` action. */
   onTrigger?: (event: BoardEvent) => void;
   /** Called for a `go-to-board` action. Without it, the action does nothing. */
-  onNavigate?: (target: { board: string }) => void;
+  onNavigate?: (target: BoardTarget) => void;
   /** Called for a `set-variable` action. Without it, the action does nothing. */
   onVariable?: (choice: VariableChoice) => void;
   /** The origins an `open-link` may open besides this installation's own paths — any `https` origin when left out. */
@@ -124,7 +131,7 @@ function carryOut(action: TriggerAction, from: { node?: string; state?: string }
       on.onTrigger?.({ name: action.name, ...(from.node !== undefined && { node: from.node }), ...(from.state !== undefined && { state: from.state }), ...(on.boardId !== undefined && { board: on.boardId }) });
       return;
     case 'go-to-board':
-      on.onNavigate?.({ board: action.board });
+      on.onNavigate?.({ board: action.board, ...(action.variables !== undefined && { variables: action.variables }) });
       return;
     case 'set-variable':
       on.onVariable?.({ variable: action.variable, value: action.value });

@@ -582,12 +582,12 @@ export type TriggerEvent =
 /** What a trigger does. `open-link` opens `url` in a new tab — an `https://` address, or a path on the installation
  *  the board is served from; `{{node}}`, `{{state}}` and `{{board}}` in it are filled in. `focus` brings a part into
  *  view. `emit` hands the host page an event of that name. `go-to-board` asks the host to show another board of the
- *  same workspace. `set-variable` asks for the board drawn with one of its variables at `value` — on a click only. */
+ *  same workspace, its variables at `variables` where given. `set-variable` asks for the board drawn with one of its variables at `value` — on a click only. */
 export type TriggerAction =
   | { action: 'open-link'; url: string }
   | { action: 'focus'; node: string }
   | { action: 'emit'; name: string }
-  | { action: 'go-to-board'; board: string }
+  | { action: 'go-to-board'; board: string; variables?: Record<string, string> }
   | { action: 'set-variable'; variable: string; value: string };
 
 /**

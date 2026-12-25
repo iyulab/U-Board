@@ -373,14 +373,14 @@ export type TriggerEvent =
   | { event: 'open' };
 
 /** What a trigger does: open a link (`{{part}}`, `{{status}}` and `{{board}}` filled in), bring a part into view, hand
- *  the host page an event, ask the host to show another board of the same workspace, or give one of the board's variables
- *  a value (`set-variable`, on a click only) — `value` is written out, or for a click on a part made per item holds the
- *  item's `{{key}}` or `{{<field>}}`. */
+ *  the host page an event, ask the host to show another board of the same workspace — with values for that board's
+ *  variables, if given —, or give one of the board's own variables a value (`set-variable`, on a click only). A `value`, and
+ *  each of `variables`, is written out, or for an event of a part made per item holds the item's `{{key}}` or `{{<field>}}`. */
 export type TriggerAction =
   | { action: 'open-link'; url: string }
   | { action: 'focus'; part: string }
   | { action: 'emit'; name: string }
-  | { action: 'go-to-board'; board: string }
+  | { action: 'go-to-board'; board: string; variables?: Record<string, string> }
   | { action: 'set-variable'; variable: string; value: string };
 
 /** `on` an event, only `when` a part is in one of the statuses (if given), `do` the actions in order. Triggers only show,

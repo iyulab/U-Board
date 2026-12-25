@@ -1212,6 +1212,19 @@ describe('validateBoard — triggers', () => {
     expect(on({ event: 'click', part: 'eq' }, { variable: 'eq', value: '{{nope}}' })).toEqual([expect.stringMatching(/^\/triggers\/0\/do\/0\/value: "\{\{nope\}\}" is not a field of "equipment"/)]);
     expect(on({ event: 'open' }, { variable: 'line', value: 'L2' })).toEqual([expect.stringMatching(/^\/triggers\/0\/do\/0: a variable is set by a click/)]);
   });
+
+  it('takes values for the variables of the board gone to: written out, this board’s own, or the item’s', () => {
+    const go = (part: string, given: unknown) =>
+      issues({ ...withTriggers([{ on: { event: 'click', part }, do: [{ action: 'go-to-board', board: 'detail', variables: given }] }]), variables: { line: { options: ['L1'], default: 'L1' } } });
+    expect(go('eq', { eq: '{{key}}', state: '{{state}}', line: '{{$line}}', tab: 'trend' })).toEqual([]);
+    expect(go('card', { line: '{{$line}}' })).toEqual([]);
+    const at = '/triggers/0/do/0/variables';
+    expect(go('card', { eq: '{{key}}' })).toEqual([expect.stringContaining(`${at}/eq: "{{key}}" is an item's`)]);
+    expect(go('eq', { eq: '{{nope}}' })).toEqual([expect.stringContaining(`${at}/eq: "{{nope}}" is not a field of "equipment"`)]);
+    expect(go('eq', { eq: '{{$nope}}' })).toEqual([expect.stringContaining(`${at}/eq: `)]);
+    expect(go('eq', { eq: 3 })).toEqual([expect.stringContaining(`${at}/eq: the value of a variable is text`)]);
+    expect(go('eq', ['{{key}}'])).toEqual([expect.stringContaining(`${at}: "variables" gives`)]);
+  });
 });
 
 describe('the variables of a board', () => {

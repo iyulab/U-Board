@@ -11,7 +11,7 @@ const doc: GridView = {
     { on: { event: 'click', node: 'pump' }, do: [{ action: 'emit', name: 'pump-clicked' }, { action: 'open-link', url: 'https://cmms.example.com/assets/{{node}}' }] },
     { on: { event: 'open' }, do: [{ action: 'emit', name: 'opened' }] },
     { on: { event: 'enter', node: 'pump', state: 'fault' }, do: [{ action: 'focus', node: 'pump' }, { action: 'emit', name: 'fault' }] },
-    { on: { event: 'click', node: 'valve' }, do: [{ action: 'go-to-board', board: 'b2' }] },
+    { on: { event: 'click', node: 'valve' }, do: [{ action: 'go-to-board', board: 'b2' }, { action: 'go-to-board', board: 'b3', variables: { pump: 'P1' } }] },
   ],
 };
 const resolved = (pump?: string): ResolvedGridView => ({
@@ -115,7 +115,7 @@ describe('useTriggers', () => {
     const onNavigate = vi.fn();
     const withHost = setup({ onNavigate });
     act(() => withHost.hook.result.current.activate('valve'));
-    expect(onNavigate).toHaveBeenCalledWith({ board: 'b2' });
+    expect(onNavigate.mock.calls).toEqual([[{ board: 'b2' }], [{ board: 'b3', variables: { pump: 'P1' } }]]);
     const without = setup();
     expect(() => act(() => without.hook.result.current.activate('valve'))).not.toThrow();
   });

@@ -13,6 +13,7 @@ All notable changes to this package are documented here. The format follows
 - The frame `glass`: a see-through pane that blurs the drawing under it.
 - `segments` as a form of a status card's `meter`, a `bar-list` and a `gauge` — a scale cut as an instrument's is — and `lastValue` on `chart.line` and `chart.area`, the newest value written at the line's end.
 - The trigger action `set-variable`: a click on a part gives one of the board's variables a value — written out, or the `{{key}}` or a field of the item clicked — and what reads the variable is drawn again. The part chosen is marked, and is a pressed button to assistive technology. `BoardView` draws the choice itself and tells it to `onVariable`; `ViewerPage` tells it to its host.
+- `variables` on the trigger action `go-to-board`: values for the variables of the board gone to, by name — written out, this board's own (`{{$name}}`), or the `{{key}}` or a field of the item clicked. `onNavigate` hands them to the host.
 - `drawBoard` answers `unread`: the data a part is made per item of that gave no answer, with the reason.
 
 ### Changed
