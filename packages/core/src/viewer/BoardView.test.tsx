@@ -21,6 +21,21 @@ describe('BoardView', () => {
     await waitFor(() => expect([...region.querySelectorAll<HTMLElement>('[data-item-id]')].map(item => item.dataset.itemId)).toEqual(['pump/P1', 'pump/P2']));
   });
 
+  it('says when the list a part is made per item of gives no answer, and draws the items once the source answers', async () => {
+    let up = false;
+    const source: Adapter = {
+      id: 'plant',
+      resolve: async ref => (up ? plant.resolve(ref) : { value: undefined, quality: 'disconnected', reason: 'transport' }),
+    };
+    render(<BoardView board={board} adapters={[source]} pollIntervalMs={30} ariaLabel="Pumps" />);
+    const region = await screen.findByRole('region', { name: 'Pumps' });
+    expect(await screen.findByText('No reply from source', { selector: '[data-unread]' })).toBeTruthy();
+    up = true;
+    await waitFor(() => expect(document.querySelector('[data-unread]')).toBeNull());
+    expect(region.isConnected).toBe(true);
+    await waitFor(() => expect(document.querySelectorAll('[data-item-id], [data-node-id]').length).toBeGreaterThan(1));
+  });
+
   it('reads again when the host passes other adapters, and not when it passes the same ones — the way a host carries a value it chose to the source', async () => {
     let reads = 0;
     // An adapter bound to what the host chose (a point in time, say): another choice is another adapter.

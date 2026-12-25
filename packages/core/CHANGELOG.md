@@ -13,9 +13,16 @@ All notable changes to this package are documented here. The format follows
 - The frame `glass`: a see-through pane that blurs the drawing under it.
 - `segments` as a form of a status card's `meter`, a `bar-list` and a `gauge` — a scale cut as an instrument's is — and `lastValue` on `chart.line` and `chart.area`, the newest value written at the line's end.
 - The trigger action `set-variable`: a click on a part gives one of the board's variables a value — written out, or the `{{key}}` or a field of the item clicked — and what reads the variable is drawn again. The part chosen is marked, and is a pressed button to assistive technology. `BoardView` draws the choice itself and tells it to `onVariable`; `ViewerPage` tells it to its host.
+- `drawBoard` answers `unread`: the data a part is made per item of that gave no answer, with the reason.
+
+### Changed
+
+- What a part only remembers is drawn as remembered: while its source does not answer, or the page has stopped updating, the drawing inside the frame is faded and without colour. The dashed frame said so already, but a status word or an "0 min ago" inside it still read as the source's word of now. A value that is late (`lagging`) is the source's latest and keeps its colours.
 
 ### Fixed
 
+- `BoardView` says above the board when a list that parts are made per item of gives no answer, and with `pollIntervalMs` asks for it again. Those parts were missing without a word, and stayed missing after the source came back.
+- A list the source wrote as `null` has no items when a `where` picks among them, as it had without one. It read as a value not found.
 - The ring of `highlight` follows the rounded corners a skin gives the parts.
 - `dim` fades a part laid out by a grid too, not only one on a canvas.
 - A trigger on `enter` or `leave` no longer fires on a part that reads something else because a variable changed.

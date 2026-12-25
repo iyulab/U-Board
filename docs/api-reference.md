@@ -608,8 +608,8 @@ function toViewDocument(board: Board, options?: {
 
 The renderer draws a board through its picture (below). `pictureOf` makes it, reading through `read` which items a list
 has — a grid laying out a part per item lays out one item per key; a canvas names its items where it places them, or
-takes them with their fields when it places a part by those (`drawBoard` answers the picture and how many items each such
-part left out).
+takes them with their fields when it places a part by those (`drawBoard` answers the picture, how many items each such
+part left out, and — `unread` — which lists gave no answer, with the reason).
 `readerOf(adapters)` reads each reference through the adapter it names, and nothing for one there is none of. `toViewDocument`
 is the same without reading, given the keys; it throws `PictureError` (with the board pointer `at`) for a board that
 does not draw. `keyReadsOf(board)` lists the reads that give those keys, `keysIn(board, data, value)` the keys in a
@@ -699,7 +699,7 @@ type ConnectionQuality = 'live' | 'stale' | 'disconnected';
 ```
 
 - `live` — the adapter reached the source system just now.
-- `stale` — the value shown is not current: the adapter could not reach the source and shows a previously-live value
+- `stale` — the value shown is not current (unless its reason is `lagging`, the part's drawing is faded and without colour): the adapter could not reach the source and shows a previously-live value
   as last-known, or the source answered with its latest value and that is older than the read expects of it (reason
   `lagging`).
 - `disconnected` — no value has been reached (no matching adapter, the adapter rejected, the source could not be

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Viewer } from '@canvas-kit/viewer';
 import { useResolvedDocument } from './useResolvedDocument.js';
 import { documentExtent, documentPadding } from './document-extent.js';
@@ -15,6 +15,7 @@ import { needChartEntry } from '../renderer/chart-entry.js';
 import type { UBoardLabels } from '../labels.js';
 import type { ResolvedGridView, ResolvedViewDocument } from '../resolve-document.js';
 import { useLabels } from '../use-labels.js';
+import { NOT_UPDATING_STYLE } from './notice-style.js';
 import { TOOLBAR_STYLE, MUTED_STYLE } from '../ui-style.js';
 import { isSkinColor } from '../css-color.js';
 import { AttributionLine, boardAttributions, showsExampleData } from './attribution.js';
@@ -315,15 +316,6 @@ function asLastKnown(doc: ResolvedViewDocument): ResolvedViewDocument {
  * A time of day rather than an age, so the line itself never goes out of date. The announcing region
  * is always there and only its text changes: one inserted with its text already in it is not read
  * out by many screen readers. */
-/** A board that has stopped updating says so in the warning colors — with or without the stylesheet. */
-const NOT_UPDATING_STYLE: CSSProperties = {
-  padding: '2px 8px',
-  borderRadius: 4,
-  background: 'var(--_ub-warning-bg, var(--ub-warning-bg, #fef3c7))',
-  color: 'var(--_ub-warning, var(--ub-warning, #92400e))',
-  fontWeight: 600,
-};
-
 function Freshness({ resolvedAt, stalled, labels }: { resolvedAt: number | null; stalled: boolean; labels: UBoardLabels }) {
   const time = resolvedAt === null ? null : labels.time(resolvedAt);
   const notUpdating = stalled && time !== null;

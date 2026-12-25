@@ -35,6 +35,11 @@ describe('drawing a board wherever it is hosted', () => {
     // A list, an answer that cannot be read and an empty object are not it.
     expect((await drawBoard(board, readerOf([plant]))).notLists).toEqual([]);
     expect((await drawBoard(board, readerOf([]))).notLists).toEqual([]);
+    // No answer is another thing than an answer without items.
+    const down: Adapter = { id: 'plant', resolve: async () => ({ value: undefined, quality: 'disconnected', reason: 'transport' }) };
+    expect((await drawBoard(board, readerOf([down]))).unread).toEqual({ pumps: 'transport' });
+    expect(Object.keys((await drawBoard(board, readerOf([]))).unread)).toEqual(['pumps']);
+    expect((await drawBoard(board, readerOf([plant]))).unread).toEqual({});
     const empty: Adapter = { id: 'plant', resolve: async () => ({ value: {}, quality: 'live' }) };
     expect((await drawBoard(board, readerOf([empty]))).notLists).toEqual([]);
   });

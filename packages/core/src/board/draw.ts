@@ -2,14 +2,14 @@
 // values for its host — an application's own adapters, or the server's data sources — and the view document the
 // renderer draws it from.
 
-import type { Adapter } from '../adapter.js';
+import type { Adapter, QualityReason } from '../adapter.js';
 import type { ViewDocument } from '../view-document.js';
 import { keyReadsOf, keysIn, toViewDocument } from './picture.js';
 import type { Board } from './types.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 
 /** Reads one value for a board — a binding's adapter and reference. */
-export type ValueReader = (adapter: string, ref: unknown) => Promise<{ value?: unknown }>;
+export type ValueReader = (adapter: string, ref: unknown) => Promise<{ value?: unknown; reason?: QualityReason }>;
 
 /** A reader over a host's adapters: each reference read by the adapter its binding names, nothing for one it has none of. */
 export function readerOf(adapters: readonly Adapter[]): ValueReader {
@@ -20,7 +20,7 @@ export function readerOf(adapters: readonly Adapter[]): ValueReader {
     try {
       return await found.resolve(ref);
     } catch {
-      return {};
+      return { reason: 'transport' };
     }
   };
 }
@@ -43,17 +43,18 @@ export async function readLists(board: Board, read: ValueReader, options: DrawOp
 
 /** `readLists`, and the data whose answer is an object — keyed by names, as `{ "g1": {…}, "g6": {…} }` — and not a list:
  *  it has no items, and a part made per item of it makes none. */
-async function readListsNoted(board: Board, read: ValueReader, options: DrawOptions): Promise<{ lists: Record<string, unknown[]>; notLists: string[] }> {
+async function readListsNoted(board: Board, read: ValueReader, options: DrawOptions): Promise<{ lists: Record<string, unknown[]>; notLists: string[]; unread: Record<string, QualityReason | undefined> }> {
   const written = expandVariables(board, variableValues(variablesOf(board), options.variables));
   const entries = await Promise.all(
     keyReadsOf(written).map(async ({ data, adapter, ref }) => {
-      const { value } = await read(adapter, ref);
-      return { data, items: Array.isArray(value) ? value : [], keyed: typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length > 0 } as const;
+      const { value, reason } = await read(adapter, ref);
+      return { data, value, reason, items: Array.isArray(value) ? value : [], keyed: typeof value === 'object' && value !== null && !Array.isArray(value) && Object.keys(value).length > 0 } as const;
     })
   );
   return {
     lists: Object.fromEntries(entries.map(e => [e.data, e.items])),
     notLists: entries.filter(e => e.keyed).map(e => e.data),
+    unread: Object.fromEntries(entries.filter(e => e.value === undefined).map(e => [e.data, e.reason])),
   };
 }
 
@@ -76,14 +77,16 @@ export async function pictureOf(board: Board, read: ValueReader, options: DrawOp
  *  not place (no number in a field, or outside the frame). `unplaced` has the parts that left some out and no other.
  *  `frames` has, for such a part, a frame that would place them all (see `onUnplaced`).
  *  `notLists` has the data a part is made per item of whose answer was an object keyed by names and not a list — they have no items.
+ *  `unread` has the data a part is made per item of that gave no answer, each with the reason its reader gave: such a part is not on
+ *  the picture at all, so nothing there says that it is missing — a host says it, and draws again once the source answers.
  *  `variables` is what the board's variables took — each declared name's value, and the names asked for with a value
  *  that is not one of its options (they took their default instead). */
 export async function drawBoard(
   board: Board,
   read: ValueReader,
   options: DrawOptions = {},
-): Promise<{ picture: ViewDocument; unplaced: Record<string, number>; frames: Record<string, [number, number, number, number]>; notLists: string[]; variables: { values: Record<string, string>; unknown: string[] } }> {
-  const { lists, notLists } = await readListsNoted(board, read, options);
+): Promise<{ picture: ViewDocument; unplaced: Record<string, number>; frames: Record<string, [number, number, number, number]>; notLists: string[]; unread: Record<string, QualityReason | undefined>; variables: { values: Record<string, string>; unknown: string[] } }> {
+  const { lists, notLists, unread } = await readListsNoted(board, read, options);
   const keysOf = (data: string) => keysIn(board, data, lists[data] ?? []);
   const declared = variablesOf(board);
   const values = variableValues(declared, options.variables, keysOf);
@@ -99,5 +102,5 @@ export async function drawBoard(
       if (frame) frames[part] = frame;
     },
   });
-  return { picture, unplaced, frames, notLists, variables: { values, unknown } };
+  return { picture, unplaced, frames, notLists, unread, variables: { values, unknown } };
 }
