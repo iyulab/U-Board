@@ -803,7 +803,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
       const whereWord = key === 'where'
         ? '"where" narrows the list of a data, not a part — put it on the data ("data": { "<name>": { …, "where": { "<field>": "<value>" } } }) and let the part read that data'
         : undefined;
-      fail(keyAt, sizeWord ?? whereWord ?? (word !== undefined ? `"${key}" is the widget's name for it — a ${kind.kind} writes "${word}"` : `"${key}" is not an option — ${axisEnd}${offered}`));
+      // A label's fixed words are its title.
+      const wordsOf = kind.kind === 'label' && ['text', 'label', 'content', 'value'].includes(key)
+        ? `the words of a label are its "title" ("title": "…", or "title": "{{<field>}}" with "of")`
+        : undefined;
+      fail(keyAt, sizeWord ?? whereWord ?? wordsOf ?? (word !== undefined ? `"${key}" is the widget's name for it — a ${kind.kind} writes "${word}"` : `"${key}" is not an option — ${axisEnd}${offered}`));
     }
   };
 

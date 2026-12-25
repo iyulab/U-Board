@@ -18,6 +18,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- The check says, of a `label` given `text`, `content`, `label` or `value`, that its words are its `title`. It listed the options of a label, which do not include it.
 - A `table` that leaves `show` out shows the fields its data declares, under their labels. It showed every key an item holds — with keys the library adds for its own use (`status$tone`) among them.
 - A `gauge` whose source has not answered draws an empty scale and `—`. It was drawn as a reading of 0.
 - A grid's cell draws no surface of its own under an element or on a board whose skin gives its parts a frame: it was a box around a box.
