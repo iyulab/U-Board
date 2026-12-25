@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-26
+
 ### Added
 
 - `onUnplaced` is told, beside how many items a place by fields left out, a `frame` that would place them all; `drawBoard` answers it as `frames`.
