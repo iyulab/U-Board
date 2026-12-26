@@ -16,14 +16,15 @@ export const GRID_WIDE_MIN_WIDTH = 1024;
 
 // Rules a style attribute cannot carry — the container queries — so the component brings them itself (React
 // hoists and dedupes a `<style>` with `href` and `precedence`), and a grid lays out with or without the
-// package stylesheet. Narrow: one item per row, in order. Medium: 6 columns, `spanMedium`. Wide: 12, `span`. From
+// package stylesheet. `styles.css` holds the same rules, for a page whose content security policy refuses a `<style>`
+// element; styles.grid.test.ts keeps the two the same. Narrow: one item per row, in order. Medium: 6 columns, `spanMedium`. Wide: 12, `span`. From
 // medium up an item spans `rowSpan` rows, and the items after it fill the rows beside it in order.
 // Each item sits on a cell — a faint surface, translucent so it reads on light and dark paper alike — so an item
 // in its normal state, which has no frame (ISA-101: normal is unmarked), still reads as one; and a cell keeps a
 // height of its own, so a widget with nothing to show yet does not fold away with its quality mark. What draws a ground of its own
 // stands on none (`data-bare`). The row gap
 // leaves room above each cell for that mark, which sits over the frame's top edge.
-const GRID_CSS = `
+export const GRID_CSS = `
 .ub-grid { container-type: inline-size; height: 100%; overflow-y: auto; box-sizing: border-box; }
 .ub-grid__items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 12px; padding: 24px 12px 12px; }
 .ub-grid__item[data-bare] { padding: 0; }

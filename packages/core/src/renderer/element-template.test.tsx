@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
-import { ELEMENT_THEME, accentTokens, boardTheme, fillTemplate, renderTemplateElement } from './element-template';
+import { ELEMENT_THEME, accentTokens, boardTheme, fillTemplate, renderTemplateElement, templateElementStyle } from './element-template';
 import { ElementHost, ElementOriginsContext, ElementView, FRAME_PING_INTERVAL_MS, FRAME_STALL_MS } from './element-view';
 import { NodeFrame } from './node-frame';
 import { elementDefinitionHash, elementFrameLabel } from '../elements/definition-hash';
@@ -13,12 +13,11 @@ function filled(template: string, props: unknown): string {
   return fillTemplate(parsed.nodes, props);
 }
 
-/** The markup a definition draws with `props`, its leading style left out. */
+/** The markup a definition draws with `props`. */
 function drawn(definition: Partial<ElementDefinition>, props: unknown = {}, origins: string[] = []): string {
   const fragment = renderTemplateElement({ render: 'template', ...definition }, props, document, origins);
   const box = document.createElement('div');
   box.append(fragment);
-  box.querySelector('style')?.remove();
   return box.innerHTML;
 }
 
@@ -121,7 +120,7 @@ describe('renderTemplateElement', () => {
   it('holds a filled value to the policy: a URL off the declared origins, CSS that loads one', () => {
     const template = '<img src="{{photo}}"><div style="--v: {{ratio}}"></div>';
     expect(drawn({ template }, { photo: 'https://x.example.com/p.png', ratio: '1;background:url(https://x.example.com/t.gif)' })).toBe('<img><div></div>');
-    expect(drawn({ template }, { photo: '#mark', ratio: '0.5' })).toBe('<img src="#mark"><div style="--v: 0.5"></div>');
+    expect(drawn({ template }, { photo: '#mark', ratio: '0.5' })).toBe('<img src="#mark"><div style="--v: 0.5;"></div>');
   });
 
   it('reaches an origin only when the element declares it and the host allows it', () => {
@@ -131,19 +130,13 @@ describe('renderTemplateElement', () => {
   });
 
   it('puts the definition’s CSS after the base style, and leaves out CSS the policy refuses', () => {
-    const style = (css: string) => {
-      const box = document.createElement('div');
-      box.append(renderTemplateElement({ render: 'template', template: '', style: css }, {}, document));
-      return box.querySelector('style')!.textContent!;
-    };
+    const style = (css: string) => templateElementStyle({ render: 'template', template: '', style: css });
     expect(style('.a{fill:red}')).toMatch(/^:host\{.*\}\.a\{fill:red\}$/);
     expect(style('@import "x.css";')).not.toContain('@import');
   });
 
   it('sizes every box of an element with its padding and border — height: 100% with padding fits — and lets the element say otherwise', () => {
-    const box = document.createElement('div');
-    box.append(renderTemplateElement({ render: 'template', template: '', style: '.c{box-sizing:content-box}' }, {}, document));
-    expect(box.querySelector('style')!.textContent).toMatch(/\*,\*::before,\*::after\{box-sizing:border-box\}\.c\{box-sizing:content-box\}$/);
+    expect(templateElementStyle({ render: 'template', template: '', style: '.c{box-sizing:content-box}' })).toMatch(/\*,\*::before,\*::after\{box-sizing:border-box\}\.c\{box-sizing:content-box\}$/);
   });
 });
 
@@ -171,7 +164,7 @@ describe('ElementView', () => {
   it('writes the board’s skin into the pictures its style draws, and draws them as they were without one', () => {
     const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg"><path fill="var(--u-widget-text, #1c1b19)"/></svg>')}`;
     const element: ElementDefinition = { render: 'template', template: '<i class="bk"></i>', style: `.bk{background-image:url("${picture}")}` };
-    const styleOf = (skin?: ViewSkin) => render(<ElementView definition={element} name="bike" props={{}} skin={skin} />).container.querySelector('[data-element]')!.shadowRoot!.querySelector('style')!.textContent!;
+    const styleOf = (skin?: ViewSkin) => Array.from(render(<ElementView definition={element} name="bike" props={{}} skin={skin} />).container.querySelector('[data-element]')!.shadowRoot!.adoptedStyleSheets[0]!.cssRules).find(rule => rule.cssText.startsWith('.bk'))!.cssText;
     const pictureIn = (sheet: string) => decodeURIComponent(/url\("data:image\/svg\+xml,([^"]*)"\)/.exec(sheet)![1]!);
     expect(pictureIn(styleOf({ palette: { ink: '#102030' } }))).toContain('fill="#102030"');
     expect(pictureIn(styleOf())).toContain('fill="var(--u-widget-text, #1c1b19)"');

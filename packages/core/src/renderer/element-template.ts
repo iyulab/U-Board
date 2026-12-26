@@ -201,8 +201,18 @@ function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 }
 
+/** The origins an element's resources may come from: those it declares and the host allows — none, unless the host says so. */
+function reachable(definition: ElementDefinition, allowedOrigins: readonly string[]): string[] {
+  return (definition.resources ?? []).filter(origin => isResourceOrigin(origin) && allowedOrigins.includes(origin));
+}
+
+/** The CSS of a template element's isolated root: the base every element stands on, then its own where the markup policy takes it. */
+export function templateElementStyle(definition: ElementDefinition, allowedOrigins: readonly string[] = []): string {
+  return BASE_CSS + (definition.style && checkStyle(definition.style, reachable(definition, allowedOrigins)).length === 0 ? definition.style : '');
+}
+
 /**
- * A template element drawn with `props`: its style, then its markup, ready to put in the element's isolated root.
+ * A template element's markup drawn with `props`, ready to put in the element's isolated root.
  * The markup is parsed inert (nothing in it runs or loads while it is read) and then held to the markup policy
  * again, with every value filled in — a tag or attribute the policy refuses is dropped, so a document that never
  * met the validator draws nothing it should not, and a value cannot bring in what its template did not (a URL off
@@ -216,12 +226,7 @@ export function renderTemplateElement(
   symbols?: Readonly<Record<string, SymbolDefinition>>
 ): DocumentFragment {
   const fragment = owner.createDocumentFragment();
-  // An origin reaches the element only when it declares it and the host allows it — none, unless the host says so.
-  const resources = (definition.resources ?? []).filter(origin => isResourceOrigin(origin) && allowedOrigins.includes(origin));
-  const style = owner.createElement('style');
-  style.textContent = BASE_CSS + (definition.style && checkStyle(definition.style, resources).length === 0 ? definition.style : '');
-  fragment.append(style);
-
+  const resources = reachable(definition, allowedOrigins);
   const parsed = parseTemplate(definition.template ?? '');
   if (!parsed.ok) return fragment;
   const inert = owner.createElement('template');
@@ -231,7 +236,15 @@ export function renderTemplateElement(
   const used = symbolsUsed(filled, symbols);
   inert.innerHTML = (used.length > 0 ? symbolSheet(used, symbols!) : '') + filled;
   keepToPolicy(inert.content, resources);
+  // A page's content security policy may refuse a `style` attribute that came with markup; the same declarations set
+  // on the element's style are let through. Taken off before the markup joins the page, so nothing is refused either.
+  const styled = Array.from(inert.content.querySelectorAll('[style]'), element => {
+    const css = element.getAttribute('style')!;
+    element.removeAttribute('style');
+    return [element as HTMLElement | SVGElement, css] as const;
+  });
   fragment.append(inert.content);
+  for (const [element, css] of styled) element.style.cssText = css;
   return fragment;
 }
 

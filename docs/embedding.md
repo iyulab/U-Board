@@ -155,6 +155,17 @@ input and selected text, and with Shift held. Two options change this: `contextM
 is only to be looked at (a kiosk, a frame inside another page), and `zoomButtons` draws zoom buttons above the board as well. Under a finger, two
 fingers pinch the board.
 
+## A page with a strict content security policy
+
+A board draws under `style-src 'self'`, without `'unsafe-inline'`, on a page that links the package stylesheet as a file
+(`@iyulab/u-board/styles.css`, served by your host or bundled into its own sheet). The stylesheet holds the rules a grid lays out by; a grid
+also brings them in a `<style>` element, which such a page refuses — the browser logs one message for it, and nothing is missing. A template
+element's own CSS, and the `style` its markup carries, are set through the DOM, which the policy lets through.
+
+Three things of a board load what a policy may name: a background or picture written as `data:` needs `img-src data:`, a script element needs its
+frames' address in `frame-src`, and your adapters need the addresses they read in `connect-src`. Still refused: the length of the bars the
+widget library draws (a `bar-list`, a `progress`, a status card's meter), and the look of a chart's tooltip.
+
 ## Large boards
 
 A canvas with thousands of parts is met as far as the view has reached: past 500 parts the viewer leaves out those well outside the

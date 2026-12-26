@@ -3,7 +3,7 @@ import type { BoardAppearance, ElementDefinition, SymbolDefinition, ViewSkin } f
 import { ELEMENT_EVENT_VALUE_LIMIT, elementEventName, elementEventValue, type ElementFrameMessage } from '../elements/frame.js';
 import { elementDefinitionHash, elementFrameLabel } from '../elements/definition-hash.js';
 import { skinStyleImages } from './background-skin.js';
-import { boardTheme, renderTemplateElement } from './element-template.js';
+import { boardTheme, renderTemplateElement, templateElementStyle } from './element-template.js';
 import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
 
 /** The origins this host lets an element load from — an element reaches an origin only when it declares it in
@@ -95,6 +95,36 @@ const hasWords = (root: ShadowRoot): boolean =>
     (child.textContent ?? '').trim() !== '' || [child, ...child.querySelectorAll('[aria-label], [alt]')].some(e => (e.getAttribute('aria-label') ?? e.getAttribute('alt') ?? '').trim() !== '')
   ));
 
+/** The sheet a definition's CSS was built into, for the document it was built for: one for every part that draws the definition. */
+const elementSheets = new WeakMap<ElementDefinition, { css: string; owner: Document; sheet: CSSStyleSheet }>();
+const sheetCss = new WeakMap<CSSStyleSheet, string>();
+
+/**
+ * Gives an element's root its CSS. A constructed sheet, which a page's content security policy lets through — a
+ * `<style>` element is refused by one whose `style-src` has no `'unsafe-inline'`, and the element would draw bare.
+ * Where the document builds none (a DOM without a browser), a `<style>` ahead of the markup.
+ */
+function placeStyle(root: ShadowRoot, markup: DocumentFragment, definition: ElementDefinition, css: string): void {
+  const owner = root.ownerDocument;
+  const Sheet = owner.defaultView?.CSSStyleSheet;
+  if (!Sheet || !('replaceSync' in Sheet.prototype) || !('adoptedStyleSheets' in root)) {
+    const style = owner.createElement('style');
+    style.textContent = css;
+    markup.prepend(style);
+    return;
+  }
+  const placed = root.adoptedStyleSheets[0];
+  if (placed && sheetCss.get(placed) === css) return;
+  let built = elementSheets.get(definition);
+  if (!built || built.css !== css || built.owner !== owner) {
+    const sheet = new Sheet();
+    sheet.replaceSync(css);
+    sheetCss.set(sheet, css);
+    elementSheets.set(definition, (built = { css, owner, sheet }));
+  }
+  root.adoptedStyleSheets = [built.sheet];
+}
+
 /**
  * One placed element. A template element is drawn into an isolated root of its own: its CSS reaches only its markup,
  * the page's CSS does not reach in, and only the board's theme variables (`--u-widget-*`) pass through. A script
@@ -165,6 +195,7 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
       if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '0');
       if (!region.hasAttribute('role')) region.setAttribute('role', 'button');
     }
+    placeStyle(root, next, drawn, templateElementStyle(drawn, origins));
     // A redraw that comes out the same leaves the parts where they are. A host that re-reads its data on an interval
     // hands over new `props` each time; replacing the parts would detach the one a pointer is pressed on (the browser
     // then fires no `click` at release) and drop the focus a keyboard user holds on a listened region.

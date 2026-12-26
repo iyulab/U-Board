@@ -178,6 +178,26 @@
   }
 }
 
+/* How a grid view lays out. The viewer brings these rules itself, in a `<style>` element; they are here too for a page whose
+   content security policy refuses one (`style-src 'self'`), which needs only this sheet linked. */
+.ub-grid { container-type: inline-size; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.ub-grid__items { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px 12px; padding: 24px 12px 12px; }
+.ub-grid__item[data-bare] { padding: 0; }
+.ub-grid .ub-grid__item[data-bare] { background: none; }
+.ub-grid__item {
+  grid-column: span 1; min-width: 0; min-height: 48px; box-sizing: border-box; padding: 8px; border-radius: 8px;
+  background: var(--ub-grid-cell-bg, rgb(15 23 42 / 4%));
+}
+.ub-grid[data-appearance="dark"] .ub-grid__item { background: var(--ub-grid-cell-bg-dark, rgb(255 255 255 / 6%)); }
+@container (min-width: 600px) {
+  .ub-grid__items { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ub-grid__item { grid-column: span var(--_ub-span-medium); grid-row: span var(--_ub-row-span, 1); }
+}
+@container (min-width: 1024px) {
+  .ub-grid__items { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .ub-grid__item { grid-column: span var(--_ub-span); }
+}
+
 /* The host's identity reaches the widgets of a board: its brand colour, typeface and corner radius. A board keeps its
    own tone — paper, ink and the status colours follow the board's theme and skin, not the page — so these three are
    all that cross. Every value falls back to the widget library's own default for the board's theme, so a host that
