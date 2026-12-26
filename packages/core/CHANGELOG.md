@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- In a grid, an element with a `click` trigger and no words in its drawing is named by its part id, as on a canvas. It was a button without a name.
+
 ## [0.51.1] - 2026-12-26
 
 ### Changed

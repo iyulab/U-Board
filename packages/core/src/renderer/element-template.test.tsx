@@ -442,6 +442,14 @@ describe('NodeFrame — an element that is a button', () => {
     expect(pressable('<svg><circle r="4"/></svg>', {}, { style: 'circle{fill:red}' }).getAttribute('aria-label')).toBe('planet/earth');
   });
 
+  it('falls back to the item’s id in a grid, where a prepared widget is left to say what it shows', () => {
+    const inGrid = (type: string, template: string) =>
+      render(<NodeFrame widget={{ type, props: {}, quality: {} }} elements={{ card: { render: 'template', template } }} itemId="valve" now={0} onActivate={() => {}} />).container.querySelector('[role="button"]')!;
+    expect(inGrid('element:card', '<svg><circle r="4"/></svg>').getAttribute('aria-label')).toBe('valve');
+    expect(inGrid('element:card', '<b>Open</b>').getAttribute('aria-label')).toBe('Open');
+    expect(inGrid('metric', '').hasAttribute('aria-label')).toBe(false);
+  });
+
   it('keeps the caption it is given, and the id of a script element, whose words are in a frame', () => {
     expect(pressable('<b>Earth</b>', {}, {}, 'Our planet').getAttribute('aria-label')).toBe('Our planet');
     expect(pressable('', {}, { render: 'script', template: undefined, script: 'x' }).getAttribute('aria-label')).toBe('planet/earth');

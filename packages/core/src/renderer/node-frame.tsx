@@ -95,6 +95,9 @@ export interface NodeFrameProps {
   /** The canvas node this frame draws, marked on it as `data-node-id` — how a page (a test, a tool taking a picture
    *  of one node) finds a node on screen. */
   nodeId?: string;
+  /** The grid item's id: the name of an element that is a button and says nothing. A prepared widget in a grid is named by
+   *  what is in it, which the browser reads by itself. */
+  itemId?: string;
   /** The state the part is in (`StateRule`), marked on it as `data-state` and named first in what it says about itself. */
   state?: string;
   /** How each state is shown, by name — the part’s `states.looks`. */
@@ -145,7 +148,7 @@ function isTemplate({ widget, elements }: NodeFrameProps): boolean {
   return element !== undefined && elements?.[element]?.render === 'template';
 }
 
-function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, state, looks, highlighted, chosen, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
+function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
@@ -179,7 +182,7 @@ function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DE
         role: 'button',
         ...(chosen !== undefined && { 'aria-pressed': chosen }),
         // A part with neither a caption nor words of its own — a widget, a script element's frame — is named by its id.
-        'aria-label': named ?? (words || nodeId),
+        'aria-label': named ?? (words || nodeId || (element !== undefined ? itemId : undefined)),
         tabIndex: 0,
         onClick: onActivate,
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
