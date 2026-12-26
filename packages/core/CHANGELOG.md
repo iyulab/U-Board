@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-26
+
 ### Added
 
 - `change` and `polarity` on a `stat`: how much the value moved, read from a field and written with that field's unit, with an arrow from its sign and — with `polarity` — the good or bad colour.
