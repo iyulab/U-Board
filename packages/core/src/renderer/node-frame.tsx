@@ -12,24 +12,7 @@ import { HELD_STYLE, QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qua
 import { describeQuality, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
 import { inputOf, type PartInput } from '../board-input.js';
 import { metaLines } from '../value-meta.js';
-
-// Standard visually-hidden ("sr-only") technique: present in the accessibility tree, invisible
-// on screen. Kept off the frame `<div>` itself and off `UWidget` — each `uw-*` custom element
-// already renders its own role (e.g. `role="list"`/`"meter"`/`"img"`) inside its shadow root, and
-// a `title` attribute or a border-style change carries no text for `aria-live` to observe. This
-// sibling node exists purely to hold the announced text in the light DOM, next to (not wrapping)
-// the widget, so it can't collide with either.
-const VISUALLY_HIDDEN_STYLE: CSSProperties = {
-  position: 'absolute',
-  width: 1,
-  height: 1,
-  padding: 0,
-  margin: -1,
-  overflow: 'hidden',
-  clip: 'rect(0, 0, 0, 0)',
-  whiteSpace: 'nowrap',
-  border: 0,
-};
+import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
 
 const WIDGET_FILL_STYLE: CSSProperties = { width: '100%', height: '100%' };
 
@@ -164,6 +147,10 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
   // Whatever way a board reaches the screen, a chart drawn here has its entry loading (a viewer with the document
   // starts it earlier, before the first reading is back).
   needChartEntry([widget.type]);
+  const named = name?.trim() || undefined;
+  // A template element is markup in this page: as a button, it is named by what it says. Any other part — a widget, a script
+  // element's frame — is named by its id when it has no caption.
+  const saysItself = element !== undefined && elements?.[element]?.render === 'template';
 
   return (
     <div
@@ -179,7 +166,7 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
       {...(onActivate && {
         role: 'button',
         ...(chosen !== undefined && { 'aria-pressed': chosen }),
-        'aria-label': name?.trim() || nodeId,
+        'aria-label': named ?? (saysItself ? undefined : nodeId),
         tabIndex: 0,
         onClick: onActivate,
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
@@ -196,7 +183,7 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
       {...(dimmed && { 'data-dimmed': '' })}
     >
       {element !== undefined ? (
-        <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} style={held} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} />
+        <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} style={held} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} wordless={onActivate && named === undefined ? nodeId : undefined} />
       ) : (
         // u-widgets takes one `spec` object with `widget` as the type discriminator alongside
         // `data`/`mapping`/`options` — `type` + `props` recombine into exactly that shape.
@@ -207,6 +194,8 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
           {badge}
         </span>
       )}
+      {/* Kept off the frame and off `UWidget`: each widget renders a role of its own in its shadow root, and a `title` or a
+          border's change carries no text for `aria-live` to observe. */}
       <span role="status" aria-live="polite" style={VISUALLY_HIDDEN_STYLE}>
         {label ?? ''}
       </span>

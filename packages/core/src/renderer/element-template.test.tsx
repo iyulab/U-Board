@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { act, render, waitFor } from '@testing-library/react';
 import { ELEMENT_THEME, accentTokens, boardTheme, fillTemplate, renderTemplateElement } from './element-template';
 import { ElementHost, ElementOriginsContext, ElementView, FRAME_PING_INTERVAL_MS, FRAME_STALL_MS } from './element-view';
+import { NodeFrame } from './node-frame';
 import { elementDefinitionHash, elementFrameLabel } from '../elements/definition-hash';
 import { parseTemplate } from '../elements/template';
 import type { ElementDefinition, ViewSkin } from '../view-document';
@@ -413,5 +414,37 @@ describe('ElementView — script element', () => {
         vi.useRealTimers();
       }
     });
+  });
+});
+
+describe('NodeFrame — an element that is a button', () => {
+  const pressable = (template: string, props: Record<string, unknown> = {}, more: Partial<ElementDefinition> = {}, name?: string) =>
+    render(
+      <NodeFrame
+        widget={{ type: 'element:card', props, quality: {} }}
+        elements={{ card: { render: 'template', template, ...more } }}
+        nodeId="planet/earth"
+        now={0}
+        name={name}
+        onActivate={() => {}}
+      />
+    ).container.querySelector('[role="button"]')!;
+
+  it('is named by what its drawing says, not by the part’s id', () => {
+    for (const button of [pressable('<b>{{name}}</b>', { name: 'Earth' }), pressable('<svg role="img" aria-label="Earth"><circle r="4"/></svg>')]) {
+      expect(button.hasAttribute('aria-label')).toBe(false);
+      expect(button.textContent).not.toContain('planet/earth');
+    }
+  });
+
+  it('falls back to the id while the drawing holds no words — its CSS is none', () => {
+    const button = pressable('<svg><circle r="4"/></svg>', {}, { style: 'circle{fill:red}' });
+    expect(button.hasAttribute('aria-label')).toBe(false);
+    expect(button.textContent).toContain('planet/earth');
+  });
+
+  it('keeps the caption it is given, and the id of a script element, whose words are in a frame', () => {
+    expect(pressable('<b>Earth</b>', {}, {}, 'Our planet').getAttribute('aria-label')).toBe('Our planet');
+    expect(pressable('', {}, { render: 'script', template: undefined, script: 'x' }).getAttribute('aria-label')).toBe('planet/earth');
   });
 });

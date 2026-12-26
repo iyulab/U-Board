@@ -535,7 +535,10 @@ tell: nothing a trigger does writes to the systems a board reads.
   part that reads something else than before because a variable changed.
 - A part with a `click` trigger becomes a button: Enter and Space press it. A drag that starts on it pans the board and
   presses nothing. It is a button only while a click trigger of it can run — one whose `when` does not hold now leaves the
-  part as it is, neither focusable nor a button, until it does.
+  part as it is, neither focusable nor a button, until it does. Its name is its caption; without one, a template element is
+  named by the words in its drawing (an `aria-label` or `alt` counts), and any other part by its id.
+- An element has no state of its own: a trigger names the `field` whose status or tone the element binds —
+  `"when": { "part": "heat", "field": "level", "status": "alarm" }` with `"bind": { "level": "level.status" }`.
 - An element raises an event with `ub.emit(name)` in a script element, or, in a template, from a region marked
   `data-ub-event="name"` that is clicked; a marked region some trigger listens for is focusable and a button to
   assistive technology, and Enter or Space raise its event.

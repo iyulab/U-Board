@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A trigger reads a status an element binds (`"<field>.status"` or `"<field>.tone"`), named by `field` in `when`, `enter` and `leave`. `validateBoard` accepted such a trigger and `drawBoard` refused it.
+- A template element with a `click` trigger is a button named by the words in its drawing. It was announced by its part id — `planet/earth` for one made per item. A drawing without words keeps the id.
+
 ## [0.50.0] - 2026-12-26
 
 ### Added
