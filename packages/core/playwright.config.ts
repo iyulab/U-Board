@@ -17,9 +17,11 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { browserName: 'chromium' } }],
   webServer: {
-    command: 'npx vite --force --host 127.0.0.1 --port 5183 --strictPort',
+    // The built demo, not the development server: that one transforms modules and bundles dependencies as the first pages
+    // ask for them, and reloads a page under a test when it finds one more.
+    command: 'npx vite build && npx vite preview --host 127.0.0.1 --port 5183 --strictPort',
     url: 'http://127.0.0.1:5183/',
-    reuseExistingServer: true,
+    reuseExistingServer: false,
     timeout: 120_000,
     stdout: 'pipe',
     stderr: 'pipe',

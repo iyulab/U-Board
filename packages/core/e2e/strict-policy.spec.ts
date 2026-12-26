@@ -1,13 +1,12 @@
 import { test, expect, type Page } from '@playwright/test';
 
-// A page whose content security policy takes styles from its own files only, and links the package stylesheet: every
-// `<style>` element and `style="…"` attribute is refused, and a board must look as it does anywhere else.
+// A page whose content security policy takes styles from its own files only, and links the package stylesheet, as the built
+// demo does: every `<style>` element and `style="…"` attribute is refused, and a board must look as it does anywhere else.
 async function open(page: Page, view: string, strict: boolean) {
   if (strict) {
     await page.route(url => url.pathname === '/', async route => {
       const response = await route.fetch();
-      const body = (await response.text()).replace('</head>', '<link rel="stylesheet" href="/styles.css?direct"></head>');
-      await route.fulfill({ response, body, headers: { ...response.headers(), 'content-security-policy': "style-src 'self'" } });
+      await route.fulfill({ response, headers: { ...response.headers(), 'content-security-policy': "style-src 'self'" } });
     });
   }
   await page.setViewportSize({ width: 1400, height: 1000 });
