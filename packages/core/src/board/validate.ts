@@ -352,6 +352,17 @@ export function validateBoard(input: unknown): BoardIssue[] {
   };
 
   // ── data ──
+  /** How a value is written — a field's `format`, a part's own, a chart axis's. The widgets show what they do not read as the plain value, without a word. */
+  const checkFormat = (format: unknown, at: string) => {
+    if (typeof format !== 'string') { fail(at, 'a format is a string, as the widgets write values: "number:1", "percent", "time" …'); return; }
+    // The widgets read these words and plain number codes (digits, thousands, `%`: `#,##0.0`). Any other code (colours, sections, literals)
+    // is read only in an app that imports the widget library's components entry, which a board cannot see.
+    if (/^(number|compact|currency|percent|date|datetime|time|bytes)(:.*)?$/.test(format) || /^[0#]+(?:,[0#]+)*(?:\.[0#]*)?%?$/.test(format)) return;
+    if (/[0#]/.test(format)) {
+      issues.push({ at, message: `"${format}" is a spreadsheet number code with more than digits, thousands and % — it is read only where the app imports "@iyulab/u-widgets/components"; elsewhere the value is shown as the source wrote it. A word needs no import: "number:1", "percent:1" (73 is written 73%)`, hint: true });
+    } else fail(at, `"${format}" is not a format the widgets read — number · compact · currency · percent · date · datetime · time · bytes (digits after a colon: "number:1"), or a number code such as "#,##0.0"`);
+  };
+
   const data = isObj(board.data) ? board.data : {};
   for (const [name, q] of Object.entries(data)) {
     const at = `/data/${name}`;
@@ -410,15 +421,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         fail(`${fieldAt}/at`, byRef ? '"at" is where the value lives in the item, starting with "/" — or "" when the item is the value' : '"at" is where the value lives in an item, starting with "/"');
       }
       if (f.digits !== undefined && !(Number.isInteger(f.digits) && (f.digits as number) >= 0)) fail(`${fieldAt}/digits`, '"digits" is a whole number of decimal places');
-      if (f.format !== undefined && typeof f.format !== 'string') fail(`${fieldAt}/format`, 'a format is a string, as the widgets write values: "number:1", "percent", "time" …');
-      // The widgets read these words and plain number codes (digits, thousands, `%`: `#,##0.0`). Any other code (colours, sections, literals)
-      // is read only in an app that imports the widget library's components entry, which a board cannot see.
-      const isWord = typeof f.format !== 'string' || /^(number|compact|currency|percent|date|datetime|time|bytes)(:.*)?$/.test(f.format) || /^[0#]+(?:,[0#]+)*(?:\.[0#]*)?%?$/.test(f.format);
-      if (!isWord && /[0#]/.test(f.format as string)) {
-        issues.push({ at: `${fieldAt}/format`, message: `"${String(f.format)}" is a spreadsheet number code with more than digits, thousands and % — it is read only where the app imports "@iyulab/u-widgets/components"; elsewhere the value is shown as the source wrote it. A word needs no import: "number:1", "percent:1" (73 is written 73%)`, hint: true });
-      } else if (!isWord) {
-        fail(`${fieldAt}/format`, `"${f.format}" is not a format the widgets read — number · compact · currency · percent · date · datetime · time · bytes (digits after a colon: "number:1"), or a number code such as "#,##0.0"`);
-      }
+      if (f.format !== undefined) checkFormat(f.format, `${fieldAt}/format`);
       if (typeof f.format === 'string' && /^percent\b/.test(f.format) && typeof f.unit === 'string' && /^\s*[%％]\s*$/.test(f.unit)) {
         issues.push({ at: `${fieldAt}/unit`, message: '"percent" writes the % sign itself — the value shows it twice; leave "unit" out', hint: true });
       }
@@ -770,6 +773,15 @@ export function validateBoard(input: unknown): BoardIssue[] {
         reportedPresetOptions.add(keyAt);
       }
       fail(keyAt, `"${value}" is not a ${key} of a ${kind.kind} — ${words.join(' · ')}`);
+    }
+    for (const key of ['format', 'xFormat', 'yFormat']) {
+      if (part[key] === undefined || !kind.options.includes(key)) continue;
+      const keyAt = key in raw ? `${at}/${key}` : `/presets/${String(raw.use)}/${key}`;
+      if (!(key in raw)) {
+        if (reportedPresetOptions.has(keyAt)) continue;
+        reportedPresetOptions.add(keyAt);
+      }
+      checkFormat(part[key], keyAt);
     }
     // An option that is a list of settings (a chart's `referenceLines`): a list of objects that carry only the fields the widget reads. A field it
     // does not know is dropped by the chart without a sign (an ECharts-shaped `yAxis` or `lineStyle` on a reference line), and an object where

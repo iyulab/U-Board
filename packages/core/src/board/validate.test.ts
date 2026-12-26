@@ -323,6 +323,17 @@ describe('validateBoard', () => {
     for (const ok of ['number', 'number:2', 'compact', 'currency:KRW', 'percent', 'date', 'datetime', 'time', 'bytes', '#,##0.0', '0.00%']) expect(issues(withFormat(ok)), ok).toEqual([]);
   });
 
+  it("refuses such a format on a part too — a chart's axes, a part's own — once where a preset holds it", () => {
+    const chart = (options: object) => issues({ data: { d: { from: 'plant', path: '/d', list: '', key: 'm' } }, parts: { c: { as: 'chart.bar', of: 'd', x: 'm', y: ['v'], ...options } }, layout: { kind: 'grid', items: [['c', 12]] } });
+    expect(chart({ xFormat: 'month' })).toEqual([expect.stringMatching(/^\/parts\/c\/xFormat: "month" is not a format the widgets read/)]);
+    expect(chart({ yFormat: { digits: 1 } })).toEqual([expect.stringMatching(/^\/parts\/c\/yFormat: a format is a string/)]);
+    expect(chart({ xFormat: 'date', yFormat: 'number:1' })).toEqual([]);
+    const stat = { as: 'stat', of: 'totals', show: 'load', use: 'big' };
+    expect(issues({ data: { totals: { from: 'plant', path: '/t' } }, presets: { big: { format: 'HH:mm' } }, parts: { a: stat, b: stat }, layout: { kind: 'grid', items: [['a', 6], ['b', 6]] } })).toEqual([
+      expect.stringMatching(/^\/presets\/big\/format: "HH:mm" is not a format/),
+    ]);
+  });
+
   it('names the kinds there are for a kind that is not one, and asks what a kind shows', () => {
     const [unknown] = issues(canvas({ g: { as: 'timeline', of: 'equipment' } }));
     expect(unknown).toMatch(/^\/parts\/g\/as: unknown kind "timeline" — one of status-card, header, stat, /);
