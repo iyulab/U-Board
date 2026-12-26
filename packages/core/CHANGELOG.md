@@ -10,6 +10,10 @@ All notable changes to this package are documented here. The format follows
 
 - `validateBoard` refuses a `format`, `xFormat` or `yFormat` of a part that the widgets do not read (`"xFormat": "month"`), as it does a field's `format`. The chart wrote the plain value and nothing said why. To write a category in words, give the field `names`.
 
+### Fixed
+
+- A template element with a `click` trigger has a name whatever its markup starts with. Drawn in an `<article>`, `<main>`, `<figure>` or `<nav>` it was a button without a name in 0.51.0: a browser does not look into those for a button's words. What the element's CSS hides is left out of the name.
+
 ## [0.51.0] - 2026-12-26
 
 ### Added

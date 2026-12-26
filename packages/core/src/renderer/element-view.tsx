@@ -4,7 +4,6 @@ import { ELEMENT_EVENT_VALUE_LIMIT, elementEventName, elementEventValue, type El
 import { elementDefinitionHash, elementFrameLabel } from '../elements/definition-hash.js';
 import { skinStyleImages } from './background-skin.js';
 import { boardTheme, renderTemplateElement, templateElementStyle } from './element-template.js';
-import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
 
 /** The origins this host lets an element load from — an element reaches an origin only when it declares it in
  *  `resources` and the host lists it here. Empty unless the host provides it: a board loads nothing from another
@@ -84,16 +83,33 @@ export interface ElementViewProps {
    *  focusable (`tabindex="0"`), a button to assistive technology (`role="button"`) unless the markup says otherwise,
    *  and raised by Enter or Space as by a click. */
   events?: ReadonlySet<string>;
-  /** What to tell assistive technology, out of sight, while a template element's drawing holds no words of its own — for a
-   *  button that is named by what is in it. */
-  wordless?: string;
+  /** Told the words a template element's drawing says, each time it is drawn — for a button that is named by them. */
+  onWords?: (words: string) => void;
 }
 
-/** Whether a drawing says anything to assistive technology: a text, or a name or description its markup carries. */
-const hasWords = (root: ShadowRoot): boolean =>
-  Array.from(root.children).some(child => child.localName !== 'style' && (
-    (child.textContent ?? '').trim() !== '' || [child, ...child.querySelectorAll('[aria-label], [alt]')].some(e => (e.getAttribute('aria-label') ?? e.getAttribute('alt') ?? '').trim() !== '')
-  ));
+/**
+ * The words a drawing says: its texts, and the `aria-label` or `alt` its markup carries in place of what is under it.
+ * Read here and not left to the browser: a name taken from a button's content stops at an `<article>`, `<main>`,
+ * `<figure>` or `<nav>`, and an element drawn in one would be a button without a name. What the element's CSS does not
+ * show is not said — unless the whole drawing is out of sight, where nothing tells the two apart.
+ */
+function wordsOf(host: Element, root: ShadowRoot): string {
+  const seen = (e: Element) => typeof e.checkVisibility !== 'function' || e.checkVisibility({ visibilityProperty: true });
+  const shown = seen(host);
+  const said: string[] = [];
+  const read = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) said.push(node.textContent ?? '');
+    if (!(node instanceof Element)) return;
+    if (node.localName === 'style' || node.getAttribute('aria-hidden') === 'true') return;
+    // `display: contents` has no box of its own, and what is in it shows.
+    if (shown && !seen(node) && getComputedStyle(node).display !== 'contents') return;
+    const label = (node.getAttribute('aria-label') ?? node.getAttribute('alt') ?? '').trim();
+    if (label !== '') said.push(label);
+    else node.childNodes.forEach(read);
+  };
+  root.childNodes.forEach(read);
+  return said.join(' ').replace(/\s+/g, ' ').trim();
+}
 
 /** The sheet a definition's CSS was built into, for the document it was built for: one for every part that draws the definition. */
 const elementSheets = new WeakMap<ElementDefinition, { css: string; owner: Document; sheet: CSSStyleSheet }>();
@@ -131,7 +147,7 @@ function placeStyle(root: ShadowRoot, markup: DocumentFragment, definition: Elem
  * element runs in a sandboxed frame its server builds — a frame of its own origin, with no network — and receives
  * its props by message. An element it cannot draw says so in its box rather than leaving it blank.
  */
-export function ElementView({ definition, name, props, style, appearance = 'light', accent, skin, symbols, onEvent, onValue, events, wordless }: ElementViewProps) {
+export function ElementView({ definition, name, props, style, appearance = 'light', accent, skin, symbols, onEvent, onValue, events, onWords }: ElementViewProps) {
   const frames = useContext(ElementFrameContext);
   const theme = useMemo(() => boardTheme(appearance, accent, skin), [appearance, accent, skin]);
   if (!definition) return <div style={NOTICE_STYLE} data-element-notice="">{`No element “${name}”`}</div>;
@@ -139,12 +155,11 @@ export function ElementView({ definition, name, props, style, appearance = 'ligh
     if (!frames) return <div style={NOTICE_STYLE} data-element-notice="">{`“${name}” runs a script — shown where the board is served`}</div>;
     return <ScriptElement name={name} definition={definition} frames={frames} props={props} style={style} appearance={appearance} theme={theme} onEvent={onEvent} onValue={onValue} />;
   }
-  return <TemplateElement definition={definition} name={name} props={props} style={style} theme={theme} skin={skin} symbols={symbols} onEvent={onEvent} events={events} wordless={wordless} />;
+  return <TemplateElement definition={definition} name={name} props={props} style={style} theme={theme} skin={skin} symbols={symbols} onEvent={onEvent} events={events} onWords={onWords} />;
 }
 
-function TemplateElement({ definition, name, props, style, theme, skin, symbols, onEvent, events, wordless }: { definition: ElementDefinition; name: string; props: unknown; style?: CSSProperties; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string) => void; events?: ReadonlySet<string>; wordless?: string }) {
+function TemplateElement({ definition, name, props, style, theme, skin, symbols, onEvent, events, onWords }: { definition: ElementDefinition; name: string; props: unknown; style?: CSSProperties; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string) => void; events?: ReadonlySet<string>; onWords?: (words: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
-  const [silent, setSilent] = useState(false);
   // the pictures its style draws follow the skin as the background does (the style is held to its policy as it is drawn, after this)
   const drawn = useMemo(() => (definition.style && skin ? { ...definition, style: skinStyleImages(definition.style, skin) } : definition), [definition, skin]);
   const origins = useContext(ElementOriginsContext);
@@ -203,14 +218,12 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
     const there = Array.from(next.childNodes);
     if (here.length === there.length && here.every((node, i) => node.isEqualNode(there[i]))) return;
     root.replaceChildren(next);
-    setSilent(!hasWords(root));
   }, [drawn, props, origins, symbols, events]);
-  return (
-    <>
-      <div ref={host} style={{ ...FILL, ...(theme as CSSProperties), ...style }} data-element={name} />
-      {silent && wordless !== undefined && <span style={VISUALLY_HIDDEN_STYLE}>{wordless}</span>}
-    </>
-  );
+  // After the drawing above, and on its own: a part that becomes a button later is drawn already.
+  useLayoutEffect(() => {
+    if (onWords && host.current?.shadowRoot) onWords(wordsOf(host.current, host.current.shadowRoot));
+  }, [drawn, props, origins, symbols, events, onWords]);
+  return <div ref={host} style={{ ...FILL, ...(theme as CSSProperties), ...style }} data-element={name} />;
 }
 
 /** A script element's frame. `sandbox="allow-scripts"` without `allow-same-origin` gives it an origin of its own: it

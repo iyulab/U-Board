@@ -585,7 +585,8 @@ export const elementsDemo: Board = {
       { "id": "t-2", "span": 4, "height": 160 },
       { "id": "avail", "span": 4, "height": 160 }
     ]
-  }
+  },
+  "triggers": [{ "on": { "event": "click", "part": "p-102" }, "do": [{ "action": "emit", "name": "pump" }] }]
 };
 
 /** Eight hundred events placed by their own fields on the world — more parts than one view holds, so the viewer leaves

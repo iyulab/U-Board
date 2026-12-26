@@ -40,3 +40,8 @@ test('fills a level from its value through CSS', async ({ page }) => {
   expect(share).toBeGreaterThan(0.6);
   expect(share).toBeLessThan(0.66);
 });
+
+// Its markup is a `<figure>`, which a browser does not look into for a button's name; the picture's label counts as words.
+test('names an element that is a button by the words in its drawing', async ({ page }) => {
+  await expect(page.locator('.ub-grid').getByRole('button', { name: 'P-102: stop P-102', exact: true })).toHaveCount(1);
+});

@@ -1,4 +1,4 @@
-import type { CSSProperties, KeyboardEvent } from 'react';
+import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { UWidget } from '@iyulab/u-widgets/react';
 import '@iyulab/u-widgets';
 import { needChartEntry } from './chart-entry.js';
@@ -130,7 +130,22 @@ export interface NodeFrameProps {
  * When it has states, the one it is in is named on it and drawn by its look around the frame — never in place of the
  * quality’s border.
  */
-export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, state, looks, highlighted, chosen, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps) {
+export function NodeFrame(props: NodeFrameProps) {
+  return isTemplate(props) ? <TemplateFrame {...props} /> : drawFrame(props);
+}
+
+/** A template element is markup in this page: as a button without a caption, it is named by what it says, once it is drawn. */
+function TemplateFrame(props: NodeFrameProps) {
+  const [words, setWords] = useState('');
+  return drawFrame(props, words, setWords);
+}
+
+function isTemplate({ widget, elements }: NodeFrameProps): boolean {
+  const element = elementNameOf(widget.type);
+  return element !== undefined && elements?.[element]?.render === 'template';
+}
+
+function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, state, looks, highlighted, chosen, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
@@ -148,9 +163,6 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
   // starts it earlier, before the first reading is back).
   needChartEntry([widget.type]);
   const named = name?.trim() || undefined;
-  // A template element is markup in this page: as a button, it is named by what it says. Any other part — a widget, a script
-  // element's frame — is named by its id when it has no caption.
-  const saysItself = element !== undefined && elements?.[element]?.render === 'template';
 
   return (
     <div
@@ -166,7 +178,8 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
       {...(onActivate && {
         role: 'button',
         ...(chosen !== undefined && { 'aria-pressed': chosen }),
-        'aria-label': named ?? (saysItself ? undefined : nodeId),
+        // A part with neither a caption nor words of its own — a widget, a script element's frame — is named by its id.
+        'aria-label': named ?? (words || nodeId),
         tabIndex: 0,
         onClick: onActivate,
         onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
@@ -183,7 +196,7 @@ export function NodeFrame({ widget, appearance, accent, skin, symbols, qualityTe
       {...(dimmed && { 'data-dimmed': '' })}
     >
       {element !== undefined ? (
-        <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} style={held} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} wordless={onActivate && named === undefined ? nodeId : undefined} />
+        <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} style={held} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} onWords={onActivate && named === undefined ? onWords : undefined} />
       ) : (
         // u-widgets takes one `spec` object with `widget` as the type discriminator alongside
         // `data`/`mapping`/`options` — `type` + `props` recombine into exactly that shape.

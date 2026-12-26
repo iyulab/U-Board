@@ -424,16 +424,22 @@ describe('NodeFrame — an element that is a button', () => {
     ).container.querySelector('[role="button"]')!;
 
   it('is named by what its drawing says, not by the part’s id', () => {
-    for (const button of [pressable('<b>{{name}}</b>', { name: 'Earth' }), pressable('<svg role="img" aria-label="Earth"><circle r="4"/></svg>')]) {
-      expect(button.hasAttribute('aria-label')).toBe(false);
-      expect(button.textContent).not.toContain('planet/earth');
-    }
+    expect(pressable('<b>{{name}}</b>', { name: 'Earth' }).getAttribute('aria-label')).toBe('Earth');
+    expect(pressable('<svg role="img" aria-label="Earth"><circle r="4"/></svg>').getAttribute('aria-label')).toBe('Earth');
+    expect(pressable('<article><h2>Heat</h2><p>31 °C<span aria-hidden="true">!</span></p></article>').getAttribute('aria-label')).toBe('Heat 31 °C');
+  });
+
+  it('is named anew when its drawing says something else', () => {
+    const frame = (name: string) => (
+      <NodeFrame widget={{ type: 'element:card', props: { name }, quality: {} }} elements={{ card: { render: 'template', template: '<b>{{name}}</b>' } }} nodeId="p" now={0} onActivate={() => {}} />
+    );
+    const { container, rerender } = render(frame('Earth'));
+    rerender(frame('Mars'));
+    expect(container.querySelector('[role="button"]')!.getAttribute('aria-label')).toBe('Mars');
   });
 
   it('falls back to the id while the drawing holds no words — its CSS is none', () => {
-    const button = pressable('<svg><circle r="4"/></svg>', {}, { style: 'circle{fill:red}' });
-    expect(button.hasAttribute('aria-label')).toBe(false);
-    expect(button.textContent).toContain('planet/earth');
+    expect(pressable('<svg><circle r="4"/></svg>', {}, { style: 'circle{fill:red}' }).getAttribute('aria-label')).toBe('planet/earth');
   });
 
   it('keeps the caption it is given, and the id of a script element, whose words are in a frame', () => {
