@@ -196,6 +196,7 @@ interface Query {
   ref?: unknown;                // what any other adapter reads, as it defines it
   list?: string;                // a JSON Pointer to the list of items in the answer
   key?: string;                 // the field that names each item
+  members?: true | { value: string }; // the list is an object keyed by names: one item per member
   where?: Record<string, string | number | boolean>;
   time?: string;                // the field holding when the source observed an item
   answerTime?: string;          // where the answer says when it was observed as a whole
@@ -231,7 +232,10 @@ statuses live in `fields`, never in the data. Parts name a read whole (`"pumps"`
   (`{ "room": { "not": "704" } }`) or to be one of some (`{ "room": { "in": ["701", "702"] } }`); an item without the field
   equals nothing, so `not` keeps it and `in` leaves it out. Nothing else is a condition. `pivot` reads a list of one row per name
   (`{ "category": "T1H", "obsrValue": 3.1 }`) as one item: each row's `key` field names a field, its `value` field is
-  that field's value.
+  that field's value. `members` reads an object keyed by names as a list: `"list": "/by_line", "key": "line", "members": true` makes
+  of `{ "by_line": { "press": { "kw": 40 }, … } }` the items `{ "line": "press", "kw": 40 }`, …. When the members are values and not
+  objects (`{ "p50": 0, "p90": 70 }`), `{ "value": "<field>" }` names the field each goes in. The items stand in the order JSON
+  gives the names, those that are whole numbers first; without `members` an object where a list goes is no list.
 - **Any other adapter** — one the host provides — is given its own `ref` and answers one item (an object of fields, or
   a value a field reads with `at: ""`); a `ref` read takes only `fields`.
 - **Time.** `time` names the field (or a field declared with `at`) holding when the source observed an item, and
@@ -971,6 +975,7 @@ interface HttpRef {
   path: string;
   item?: { list: string; where: Record<string, string | number | boolean>; inside?: { list: string; where: Record<string, string | number | boolean> } };
   items?: { list: string; where: Record<string, string | number | boolean> };
+  members?: { key: string; value?: string };
   valuePath?: string;
   observedAtPath?: string;
   timeZone?: string;
@@ -981,7 +986,7 @@ interface HttpRef {
 
 The reference a data read with a `path` becomes, and what the hosted HTTP connector reads — implement it in an adapter
 that stands in for one. `path` is the read's request; `item` one element of the list (by `key`, or a `pivot`'s row),
-`items` the elements `where` keeps (a value, `{ "not": value }` or `{ "in": [values] }` for each field), `valuePath` a JSON Pointer to the value inside the item or the answer. `inside` goes one
+`members` (`{ key, value? }`) the object's names and values as that list's elements, `items` the elements `where` keeps (a value, `{ "not": value }` or `{ "in": [values] }` for each field), `valuePath` a JSON Pointer to the value inside the item or the answer. `inside` goes one
 level further in: the element of the list at `inside.list` (a JSON Pointer read from the item) whose fields equal
 `inside.where` — an item of a list that sits inside an item, found by its fields rather than its place; `valuePath` then
 reads inside it, and `observedAtPath` still reads inside the outer item. `observedAtPath`, `timeZone`, `maxAgeSeconds` and `requestTime` the read's `time`, `zone`, `fresh` and `now`.

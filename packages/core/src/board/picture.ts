@@ -245,6 +245,8 @@ function readOf(data: Record<string, Query>, query: string, item: string | undef
 function refFor(q: Query, query: string, item: string | undefined, field: string | undefined, valueAt: string | undefined, at: string): HttpRef {
   const ref: HttpRef = { path: q.path! };
   const derived = (q as DerivedQuery).within !== undefined ? (q as DerivedQuery) : undefined;
+  const { members, key } = derived?.base ?? q;
+  if (members !== undefined && key !== undefined) ref.members = { key, ...(members !== true ? { value: members.value } : {}) };
   if (derived !== undefined && item !== undefined) {
     // An item of a list inside an item (`each: '/assets'` in a group): the outer item, then the list in it and the place
     // of this one — the value is read from the one answer, never asked for again.

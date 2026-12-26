@@ -341,6 +341,47 @@ describe('readHttpRef', () => {
       expect(readHttpRef('OK', { path: '/air', items: { list: '/items', where: { item: 'PM10' } } }, READ_AT)).toMatchObject({ ok: false, reason: 'format' });
     });
   });
+
+  describe('an object’s members read as a list (`members`)', () => {
+    const body = { at: '2026-10-09T10:00:00Z', lines: { press: { kw: 40, at: '2026-10-09T09:00:00Z' }, paint: { kw: 12, line: 'other' } }, ages: { p50: 0, p90: 70 }, none: null, rows: [{ id: 1 }] };
+    const now = Date.parse('2026-10-09T10:01:00Z');
+    const read = (ref: Record<string, unknown>) => readHttpRef(body, { path: '/x', ...ref } as never, now);
+    const lines = { members: { key: 'line' } };
+    const ages = { members: { key: 'p', value: 'minutes' } };
+
+    it('gives each member its name in the key field — over a field of that name — and leaves the answer as it was', () => {
+      expect(read({ valuePath: '/lines', ...lines })).toMatchObject({ ok: true, value: [{ line: 'press', kw: 40 }, { line: 'paint', kw: 12 }] });
+      expect(body.lines.paint).toEqual({ kw: 12, line: 'other' });
+    });
+
+    it('puts a member that is a value in the field named for it', () => {
+      expect(read({ valuePath: '/ages', ...ages })).toMatchObject({ value: [{ p: 'p50', minutes: 0 }, { p: 'p90', minutes: 70 }] });
+      expect(read({ valuePath: '/ages', members: { key: 'p' } })).toEqual({ ok: false, reason: 'format', message: '"p50" of "/ages" is a number, not an object with fields — name the field such members go in: "members": { "value": "<field>" }' });
+    });
+
+    it('finds one by its name, with its own time, and keeps some by a field', () => {
+      expect(read({ item: { list: '/lines', where: { line: 'press' } }, valuePath: '/kw', observedAtPath: '/at', ...lines })).toMatchObject({ ok: true, value: 40, observedAt: Date.parse('2026-10-09T09:00:00Z') });
+      expect(read({ item: { list: '/lines', where: { line: 'weld' } }, valuePath: '/kw', ...lines })).toEqual({ ok: false, reason: 'address', message: expect.stringContaining('no item of "/lines"') });
+      expect(read({ items: { list: '/ages', where: { p: { not: 'p50' } } }, ...ages })).toMatchObject({ value: [{ p: 'p90', minutes: 70 }] });
+    });
+
+    it('reads the whole list at the time the answer says, and the whole answer when it is the object', () => {
+      expect(read({ valuePath: '/lines', observedAtPath: '/at', ...lines })).toMatchObject({ ok: true, observedAt: Date.parse('2026-10-09T10:00:00Z') });
+      expect(readHttpRef({ a: { v: 1 } }, { path: '/x', members: { key: 'id' } }, now)).toMatchObject({ value: [{ id: 'a', v: 1 }] });
+    });
+
+    it('has no items in null, and says so of a list, a value and nothing', () => {
+      expect(read({ valuePath: '/none', ...lines })).toMatchObject({ ok: true, value: [] });
+      expect(read({ valuePath: '/rows', ...lines })).toMatchObject({ ok: false, reason: 'format', message: expect.stringContaining('is a list already') });
+      expect(read({ valuePath: '/at', ...lines })).toMatchObject({ ok: false, reason: 'format', message: expect.stringContaining('is a string') });
+      expect(read({ valuePath: '/gone', ...lines })).toMatchObject({ ok: false, reason: 'address', message: expect.stringContaining('nothing at "/gone"') });
+    });
+
+    it('is a reference only in its known shape', () => {
+      expect(isHttpRef({ path: '/x', members: { key: 'id', value: 'v' } })).toBe(true);
+      for (const bad of [true, {}, { key: '' }, { key: 'id', value: 'id' }, { key: 'id', more: 1 }]) expect(isHttpRef({ path: '/x', members: bad }), JSON.stringify(bad)).toBe(false);
+    });
+  });
 });
 
 describe('parseSourceTime', () => {

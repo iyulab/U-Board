@@ -92,7 +92,7 @@ describe('resolveWidget', () => {
     const read = (ref: string) => resolveWidget({ type: 'chart.bar', props: { data: [] }, bindings: { data: { adapter: 'src', ref, list: true } } }, [source]);
     const keyed = await read('keyed');
     expect(keyed).toMatchObject({ props: { data: [] }, quality: { data: 'disconnected' }, reasons: { data: 'format' } });
-    expect(keyed.messages?.data).toBe('the reading is an object with the names "p50", "p90", "p99", … where the part draws a list — point the read\'s "list" at an array');
+    expect(keyed.messages?.data).toBe('the reading is an object with the names "p50", "p90", "p99", … where the part draws a list — point the read\'s "list" at an array, or read the object\'s members as one: "members": true, with "key" the field their names go in');
     expect((await read('number')).reasons).toEqual({ data: 'format' });
     expect(await read('rows')).toMatchObject({ props: { data: [{ a: 1 }] }, quality: { data: 'live' } });
     expect((await read('none')).quality).toEqual({ data: 'live' });

@@ -361,11 +361,18 @@ export function validateBoard(input: unknown): BoardIssue[] {
     if (byRef) {
       // An adapter that is not an HTTP connector answers one item, and says itself how current it is.
       if (q.path !== undefined) fail(`${at}/path`, 'a data read is either asked a "path" (an HTTP connector) or given a "ref" (another adapter) — not both');
-      for (const k of ['list', 'key', 'where', 'time', 'answerTime', 'fresh', 'now', 'zone', 'pivot']) {
+      for (const k of ['list', 'key', 'members', 'where', 'time', 'answerTime', 'fresh', 'now', 'zone', 'pivot']) {
         if (q[k] !== undefined) fail(`${at}/${k}`, `a "ref" read answers one item and says itself how current it is — "${k}" belongs to a "path" read`);
       }
     } else if (typeof q.path !== 'string' || !q.path.startsWith('/')) fail(`${at}/path`, 'a data read needs "path": the request, starting with "/" — or "ref" for an adapter that is not an HTTP connector');
     if (q.key !== undefined && q.list === undefined) fail(`${at}/key`, 'a "key" names the items of a "list" — give the list too');
+    if (q.members !== undefined && !byRef) {
+      const m = q.members;
+      if (m !== true && !(isObj(m) && typeof m.value === 'string' && m.value !== '')) fail(`${at}/members`, '"members" is true — each member of the object is an item — or { "value": "<field>" } when the members are plain values, naming the field each goes in');
+      else if (q.list === undefined || q.key === undefined) fail(`${at}/members`, '"members" reads the object at "list" as items named by "key" — give both: "list" where the object is ("" for the whole answer), "key" the field its names go in');
+      else if (q.pivot !== undefined) fail(`${at}/pivot`, '"members" makes a list of an object and "pivot" one item of a list — an object keyed by names is one item already: leave out "members", "key" and "pivot", and read its names as fields');
+      else if (isObj(m) && m.value === q.key) fail(`${at}/members/value`, `"${String(q.key)}" holds each member's name — name another field for its value`);
+    }
     if (q.pivot !== undefined) {
       const p = q.pivot;
       if (!isObj(p) || typeof p.key !== 'string' || typeof p.value !== 'string') fail(`${at}/pivot`, '"pivot" is { "key": "<field naming each row>", "value": "<field holding its value>" }');

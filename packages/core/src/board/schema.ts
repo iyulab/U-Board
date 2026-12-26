@@ -137,7 +137,7 @@ export function boardSchema(): Schema {
         required: ['from'],
         oneOf: [
           { required: ['path'] },
-          { required: ['ref'], not: { anyOf: ['list', 'key', 'where', 'time', 'answerTime', 'fresh', 'now', 'zone', 'pivot'].map(k => ({ required: [k] })) } },
+          { required: ['ref'], not: { anyOf: ['list', 'key', 'members', 'where', 'time', 'answerTime', 'fresh', 'now', 'zone', 'pivot'].map(k => ({ required: [k] })) } },
         ],
         additionalProperties: false,
         properties: {
@@ -146,19 +146,23 @@ export function boardSchema(): Schema {
           ref: { description: 'What an adapter that is no HTTP connector reads: one item, its fields under fields (at "" for the item itself).' },
           list: { type: 'string', description: 'A JSON Pointer to the list of items in the answer.' },
           key: { type: 'string', description: 'The field that names each item: parts address one as <data>[<key>].' },
+          members: {
+            anyOf: [{ const: true }, { type: 'object', required: ['value'], additionalProperties: false, properties: { value: { type: 'string', minLength: 1 } } }],
+            description: 'true: list is an object keyed by names ({ "a": {…} }) — one item per member, its name in key. Plain values: { "value": "<their field>" }.',
+          },
           where: map({ anyOf: [{ type: ['string', 'number', 'boolean'] }, { type: 'object', required: ['variable'], additionalProperties: false, properties: { variable: { type: 'string' } } }, ...whereOperators] }, 'Only the items whose fields are what these say — a value (equal), { "not": value } or { "in": [values] }; or a variable of the board: { "variable": "line" }.'),
           time: { type: 'string', description: 'The field of each item holding when the source observed it.' },
           pivot: {
             type: 'object',
             required: ['key', 'value'],
             additionalProperties: false,
-            description: 'A list of one row per name read as one item: each row’s key field names a field, its value field is the value.',
+            description: 'A list of one row per name, as one item: a row’s key field names a field, its value field holds it.',
             properties: { key: { type: 'string' }, value: { type: 'string' } },
           },
           answerTime: { type: 'string', pattern: '^/', description: 'Where the answer says when it was observed as a whole, a JSON Pointer ("/updatedAt"). Only beside a list: without one, time names the field.' },
-          fresh: { type: 'number', exclusiveMinimum: 0, description: 'Seconds a value may be old and still be current.' },
+          fresh: { type: 'number', exclusiveMinimum: 0, description: 'Seconds a value stays current.' },
           now: {
-            description: 'For a source asked for a given time: the delay after a time it has its data, and how often it has new data (seconds).',
+            description: 'For a source asked for a given time: seconds until it has it, and between new data.',
             type: 'object',
             additionalProperties: false,
             properties: { delay: { type: 'number', minimum: 0 }, step: { type: 'number', exclusiveMinimum: 0 } },

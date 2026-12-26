@@ -41,6 +41,10 @@ export interface HttpRef {
    *  that array, possibly empty; it takes neither `item` nor `valuePath`, and no `observedAtPath` — each row has a
    *  time of its own. */
   items?: HttpRefItem;
+  /** What stands where the list does — `item`'s or `items`' `list`, else `valuePath` — is an object keyed by names, read as a
+   *  list of its members: each an element with its name in `key` and, with `value`, the member itself in that field; without
+   *  `value` the member is an object and the element holds its fields. */
+  members?: HttpRefMembers;
   /** A JSON Pointer to the value, inside `item` when there is one, else inside the whole response. */
   valuePath?: string;
   /** A JSON Pointer to the time the source says its value was observed, read where `valuePath` is. Absent:
@@ -64,6 +68,12 @@ export interface HttpRef {
   requestTime?: HttpRefRequestTime;
 }
 
+/** How an object's members are read as a list: see `HttpRef.members`. */
+export interface HttpRefMembers {
+  key: string;
+  value?: string;
+}
+
 /** When a request's `{{now:…}}` is: see `HttpRef.requestTime`. */
 export interface HttpRefRequestTime {
   /** How long after a time the source has its data (seconds, ≥ 0). Absent: 0. */
@@ -84,7 +94,7 @@ export interface HttpRefRequestTime {
  */
 export function isHttpRef(ref: unknown): ref is HttpRef {
   if (!ref || typeof ref !== 'object' || Array.isArray(ref)) return false;
-  const { path, item, items, valuePath, observedAtPath, timeZone, maxAgeSeconds, requestTime } = ref as Record<string, unknown>;
+  const { path, item, items, members, valuePath, observedAtPath, timeZone, maxAgeSeconds, requestTime } = ref as Record<string, unknown>;
   return (
     typeof path === 'string' &&
     path.startsWith('/') &&
@@ -93,6 +103,7 @@ export function isHttpRef(ref: unknown): ref is HttpRef {
     (requestTime === undefined || isRequestTime(requestTime)) &&
     (item === undefined || isHttpRefItem(item)) &&
     (items === undefined || (isHttpRefItem(items) && (items as HttpRefItem).inside === undefined && item === undefined && valuePath === undefined && observedAtPath === undefined)) &&
+    (members === undefined || isMembers(members)) &&
     (valuePath === undefined || typeof valuePath === 'string') &&
     (observedAtPath === undefined || isPointer(observedAtPath)) &&
     (timeZone === undefined || (typeof timeZone === 'string' && isTimeZone(timeZone))) &&
@@ -197,6 +208,12 @@ function isNamingWhere(where: unknown): boolean {
   return values.length > 0 && values.every(isWhereValue);
 }
 
+function isMembers(members: unknown): members is HttpRefMembers {
+  if (!members || typeof members !== 'object' || Array.isArray(members)) return false;
+  const { key, value, ...rest } = members as Record<string, unknown>;
+  return Object.keys(rest).length === 0 && typeof key === 'string' && key !== '' && (value === undefined || (typeof value === 'string' && value !== '' && value !== key));
+}
+
 function isHttpRefItem(item: unknown): item is HttpRefItem {
   if (!item || typeof item !== 'object') return false;
   const { list, where, inside } = item as { list?: unknown; where?: unknown; inside?: unknown };
@@ -245,6 +262,34 @@ export function findHttpRefItem(body: unknown, item: HttpRefItem): { found: true
   if (!list.found || !Array.isArray(list.value)) return { found: false };
   const index = indexOfItem(list.value, item.where);
   return index < 0 ? { found: false } : { found: true, value: list.value[index], index };
+}
+
+/** The lists made of objects' members, by the object and what its names and values are called — kept as long as the response is, so
+ *  the parts of one read share a list and what is indexed of it. */
+const memberLists = new WeakMap<object, Map<string, unknown[]>>();
+
+/** The members of the object at `list` in `body`, as the elements of a list. */
+function membersAt(body: unknown, list: string, { key, value }: HttpRefMembers): { ok: true; rows: unknown[] } | { ok: false; reason: 'address' | 'format'; message: string } {
+  const found = valueAtPath(body, list);
+  if (!found.found) return { ok: false, reason: 'address', message: `nothing at "${list}" in the response${elsewhere(body, list, v => typeof v === 'object' && v !== null && !Array.isArray(v))}` };
+  const holder = found.value;
+  if (holder === null) return { ok: true, rows: [] }; // as a list written `null` is: no items
+  if (Array.isArray(holder)) return { ok: false, reason: 'format', message: `"${list}" is a list already — "members" is for an object keyed by names: leave it out` };
+  if (typeof holder !== 'object') return { ok: false, reason: 'format', message: `"${list}" is a ${typeof holder}, not an object whose members are the items` };
+  const called = JSON.stringify([key, value]);
+  let made = memberLists.get(holder);
+  if (made === undefined) memberLists.set(holder, (made = new Map()));
+  let rows = made.get(called);
+  if (rows === undefined) {
+    rows = [];
+    for (const [name, member] of Object.entries(holder)) {
+      if (value !== undefined) rows.push({ [key]: name, [value]: member });
+      else if (typeof member === 'object' && member !== null && !Array.isArray(member)) rows.push({ ...member, [key]: name });
+      else return { ok: false, reason: 'format', message: `"${name}" of "${list}" is ${member === null ? 'null' : Array.isArray(member) ? 'a list' : `a ${typeof member}`}, not an object with fields — name the field such members go in: "members": { "value": "<field>" }` };
+    }
+    made.set(called, rows);
+  }
+  return { ok: true, rows };
 }
 
 /** A list at least this long is searched through an index; a shorter one is scanned, which costs less than building one. */
@@ -352,13 +397,25 @@ function elsewhere(body: unknown, pointer: string, fits: (value: unknown) => boo
 }
 
 function readValueAndTime(
-  body: unknown,
-  ref: HttpRef,
+  answer: unknown,
+  asked: HttpRef,
   readAt: number
 ): { ok: true; value: unknown; observedAt: number } | { ok: false; reason: 'address' | 'format'; message: string } {
-  if ((ref.valuePath || ref.item || ref.items || ref.observedAtPath) && typeof body === 'string') {
+  let body = answer;
+  let ref = asked;
+  if ((ref.valuePath || ref.item || ref.items || ref.members || ref.observedAtPath) && typeof body === 'string') {
     // Plain text has no fields: a path into it asks for a form the source does not answer in.
     return { ok: false, reason: 'format', message: 'the response is plain text, which a path cannot read into' };
+  }
+  if (ref.members) {
+    const { members, ...rest } = ref;
+    const list = ref.item?.list ?? ref.items?.list ?? ref.valuePath ?? '';
+    const made = membersAt(body, list, members);
+    if (!made.ok) return made;
+    // Read on as if the source had sent the list: an item or the kept rows from the list itself, the whole of it as the value.
+    if (rest.item) [body, ref] = [made.rows, { ...rest, item: { ...rest.item, list: '' } }];
+    else if (rest.items) return { ok: true, value: made.rows.filter(element => matches(element, rest.items!.where)), observedAt: readAt };
+    else return observed(made.rows, body, rest, readAt);
   }
   if (ref.items) {
     const { list, where } = ref.items;
@@ -374,7 +431,7 @@ function readValueAndTime(
     const found = findHttpRefItem(body, ref.item);
     if (!found.found) {
       const where = Object.entries(ref.item.where).map(([field, expected]) => whereText(field, expected)).join(', ');
-      return { ok: false, reason: 'address', message: `no item of "${ref.item.list}" where ${where}` };
+      return { ok: false, reason: 'address', message: `no item of "${asked.item!.list}" where ${where}` };
     }
     scope = found.value;
     timeScope = scope;
@@ -382,18 +439,23 @@ function readValueAndTime(
       const within = findHttpRefItem(scope, ref.item.inside);
       if (!within.found) {
         const where = Object.entries(ref.item.inside.where).map(([field, expected]) => whereText(field, expected)).join(', ');
-        return { ok: false, reason: 'address', message: `no item of "${ref.item.inside.list}" inside the item of "${ref.item.list}" where ${where}` };
+        return { ok: false, reason: 'address', message: `no item of "${ref.item.inside.list}" inside the item of "${asked.item!.list}" where ${where}` };
       }
       scope = within.value;
     }
   }
   const value = valueAtPath(scope, ref.valuePath ?? '');
   if (!value.found) return { ok: false, reason: 'address', message: `valuePath "${ref.valuePath}" not found in ${ref.item ? 'the item' : 'the response'}${elsewhere(scope, ref.valuePath ?? '')}` };
-  if (ref.observedAtPath === undefined) return { ok: true, value: value.value, observedAt: readAt };
+  return observed(value.value, timeScope, ref, readAt);
+}
+
+/** `value`, with the time `ref` says it was observed — read in `timeScope`. */
+function observed(value: unknown, timeScope: unknown, ref: HttpRef, readAt: number): ReturnType<typeof readValueAndTime> {
+  if (ref.observedAtPath === undefined) return { ok: true, value, observedAt: readAt };
 
   const time = valueAtPath(timeScope, ref.observedAtPath);
   if (!time.found) return { ok: false, reason: 'address', message: `the time field "${ref.observedAtPath}" (observedAtPath) is not in ${ref.item ? 'the item' : 'the response'}${ref.item ? ' — the "time" of a list read is a field of each item; when only the whole answer holds its time, write "answerTime": "<pointer>"' : ''}` };
-  if (time.value === null || time.value === '') return { ok: true, value: value.value, observedAt: readAt };
+  if (time.value === null || time.value === '') return { ok: true, value, observedAt: readAt };
   const observedAt = parseSourceTime(time.value, ref.timeZone);
   if (observedAt === null) {
     return { ok: false, reason: 'format', message: `the time field "${ref.observedAtPath}" holds ${JSON.stringify(time.value)}, which is not a time` };
@@ -405,7 +467,7 @@ function readValueAndTime(
       message: `the time field "${ref.observedAtPath}" says ${new Date(observedAt).toISOString()}, later than the read — check the reference's timeZone`,
     };
   }
-  return { ok: true, value: value.value, observedAt: Math.min(observedAt, readAt) };
+  return { ok: true, value, observedAt: Math.min(observedAt, readAt) };
 }
 
 /** `yyyy-MM-dd HH:mm:ss.SSS±hh:mm` and its parts left out: date only, no seconds, `T` or a space between,

@@ -117,6 +117,9 @@ export interface Query {
   list?: string;
   /** The field that names each item — parts address one as `<data>[<key>]`. */
   key?: string;
+  /** What `list` points at is an object keyed by names (`{ "press": { "kw": 40 }, … }`), read as a list: one item per member, its name in
+   *  the `key` field. Members that are values and not objects (`{ "p50": 0, "p90": 70 }`) need the field each goes in: `{ "value": "<field>" }`. */
+  members?: true | { value: string };
   /** Only the items whose fields are what these say: a value (equal to it), `{ "not": value }` or `{ "in": [values] }`. A board that reads a variable writes
    *  `{ "variable": "line" }` (`VariableRef`) in place of a value; `expandVariables` writes it out before the board is drawn, so what is drawn
    *  (`Expanded<Board>`) has values only. */

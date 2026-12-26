@@ -60,14 +60,14 @@ ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.propertie
 
 A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) or one item of it (\`"pumps[P1]"\`, by its \`key\`). Data stays raw —
 names, units, places and statuses live in \`fields\`. \`variables\` take values from outside: \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text. A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
-read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. With a \`list\`, \`time\` is a field of each item; the answer's own is \`answerTime\`. Set \`fresh\` only when you know how often the source changes: older is marked late.
+read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. Set \`fresh\` only when you know how often the source changes: older is marked late.
 
 ${keys('query')}
 
 A field is \`{ at?, label?, unit?, digits?, format?, names?, state? }\`; it reads \`/<its name>\` of the item unless \`at\`
 says where. \`format\` is a word — \`number:1\`, \`compact\`, \`percent\` (writes 73 as 73%), \`time\` …; a \`chart.bar\` · \`line\` · \`area\` takes its \`y\` fields' \`label\`, \`format\` and \`unit\`. \`state\` says how the value is doing, as a status: \`"raw"\` (the value is a status name), a map
 (\`{ "trip": "down", "*": "off" }\`, \`*\` for the rest) or bands (\`["ok", 1, "warn", 5, "alarm"]\` — the status below the
-first number, then from each number up); a time's \`state\` can follow the clock: \`{ "relative": ["past", -2700, "now", 1, "next", 2700, "later"] }\` — bands over the seconds from now to it (negative: gone by). \`names\` takes the same two forms for what a value is shown as. A field can be computed over the list: \`derive: { op: count | sum | min | max | avg, field?, where? }\` — shown by a part that reads the list, not an item. A field that holds a list of objects says what its items' fields mean with \`items\`.`,
+first number, then from each number up); a time's \`state\` can follow the clock: \`{ "relative": ["past", -2700, "now", 1, "next", 2700, "later"] }\` — bands over the seconds from now to it. \`names\` takes the same two forms for what a value is shown as. A field can be computed over the list: \`derive: { op: count | sum | min | max | avg, field?, where? }\` — shown by a part that reads the list, not an item. A field that holds a list of objects says what its items' fields mean with \`items\`.`,
 
     `## statuses — how each status looks
 

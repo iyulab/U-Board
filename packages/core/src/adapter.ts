@@ -229,7 +229,7 @@ export async function resolveBindings(
             quality[propPath] = 'disconnected';
             reasons[propPath] = 'format';
             messages[propPath] = typeof read === 'object'
-              ? `the reading is an object${Object.keys(read).length > 0 ? ` with the names ${Object.keys(read).slice(0, 3).map(k => JSON.stringify(k)).join(', ')}${Object.keys(read).length > 3 ? ', …' : ''}` : ''} where the part draws a list — point the read's "list" at an array`
+              ? `the reading is an object${Object.keys(read).length > 0 ? ` with the names ${Object.keys(read).slice(0, 3).map(k => JSON.stringify(k)).join(', ')}${Object.keys(read).length > 3 ? ', …' : ''}` : ''} where the part draws a list — point the read's "list" at an array, or read the object's members as one: "members": true, with "key" the field their names go in`
               : `the reading is a ${typeof read} where the part draws a list — point the read's "list" at an array`;
             return;
           }

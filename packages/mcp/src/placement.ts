@@ -13,7 +13,7 @@ export function placementProblems(unplaced: Record<string, number> | undefined, 
     // An answer keyed by names ({ "g1": {…} }) is no list: a part made per item of it makes none.
     ...(notLists ?? []).map(data => ({
       path: `/data/${data.replace(/~/g, '~0').replace(/\//g, '~1')}`,
-      message: `"${data}" is read as an object keyed by names, not a list, so a part made per item of it ("each") makes none — write the answer as a list whose items hold their name in a field ([{ "id": "g1", … }]) and name that field with "key"`,
+      message: `"${data}" is read as an object keyed by names, not a list, so a part made per item of it ("each") makes none — read its members as the items: "members": true (or { "value": "<field>" } when they are plain values), with "key" the field their names go in`,
     })),
   ];
 }

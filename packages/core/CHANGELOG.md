@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `members` on a data read: `list` points at an object keyed by names (`{ "press": { "kw": 40 }, … }`) and is read as a list, one item per member, its name in the `key` field. For members that are plain values (`{ "p50": 0, "p90": 70 }`), `{ "value": "<field>" }` names the field each goes in. Charts, tables, one item (`lines[press]`), `each`, `where` and `time` read it as any list. `HttpRef` carries it as `members`, and `readHttpRef` reads it. Without `members` an object where a list goes is no list, as before; the messages that say so now name `members`.
+
 ### Fixed
 
 - On a page whose content security policy refuses inline styles (`style-src 'self'`), a grid keeps its columns and a template element its drawing. `styles.css` now holds the grid's rules, so linking it is enough; an element's CSS and the `style` in its markup are set through the DOM. Parts stood in one column, and an element drew bare — a circle filled black, words out of place. The guide says what such a page needs.
