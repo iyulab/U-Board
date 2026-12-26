@@ -10,6 +10,10 @@ All notable changes to this package are documented here. The format follows
 
 - The `design` notes of a picture name a chart pressed flat: title and axis words keep their size in a low box, and what is left between them — a few px — shows nothing, with no problem reported.
 
+### Changed
+
+- Follows `@iyulab/u-widgets` `^0.56.0`, whose charts say where their values are drawn.
+
 ## [0.34.0] - 2026-12-26
 
 ### Added

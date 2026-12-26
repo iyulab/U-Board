@@ -18,6 +18,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Requires `@iyulab/u-widgets` `^0.56.0`: a status card without a title draws its state, readings and meter; it was left blank, values and all.
 - What a part only remembers is drawn as remembered: while its source does not answer, or the page has stopped updating, the drawing inside the frame is faded and without colour. The dashed frame said so already, but a status word or an "0 min ago" inside it still read as the source's word of now. A value that is late (`lagging`) is the source's latest and keeps its colours.
 
 ### Fixed
