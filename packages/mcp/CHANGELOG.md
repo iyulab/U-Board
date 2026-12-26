@@ -6,8 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-26
+
 ### Changed
 
+- Requires `@iyulab/u-board` `^0.51.0`, whose `members` the rulebook of `describe` teaches.
 - A data read as an object keyed by names, where a part is made per item of a list, is told how to read it as one: `members`, with `key`.
 
 ## [0.35.0] - 2026-12-26

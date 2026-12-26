@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-26
+
 ### Added
 
 - `members` on a data read: `list` points at an object keyed by names (`{ "press": { "kw": 40 }, … }`) and is read as a list, one item per member, its name in the `key` field. For members that are plain values (`{ "p50": 0, "p90": 70 }`), `{ "value": "<field>" }` names the field each goes in. Charts, tables, one item (`lines[press]`), `each`, `where` and `time` read it as any list. `HttpRef` carries it as `members`, and `readHttpRef` reads it. Without `members` an object where a list goes is no list, as before; the messages that say so now name `members`.
