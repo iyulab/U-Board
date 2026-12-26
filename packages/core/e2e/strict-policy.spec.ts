@@ -16,8 +16,9 @@ async function open(page: Page, view: string, strict: boolean) {
   await expect(page.locator('.ub-viewer [data-element], .ub-viewer u-widget').first()).toBeVisible();
 }
 
-/** Where each item stands and what each element inside one is drawn with. */
+/** Where each item stands and what each element inside one is drawn with — nothing moving: a part that turns has another box at each look. */
 const drawn = (page: Page) => page.locator('.ub-grid__item').evaluateAll(items => items.map(item => {
+  for (const host of item.querySelectorAll('[data-element]')) for (const animation of host.shadowRoot!.getAnimations()) animation.cancel();
   const box = item.getBoundingClientRect();
   const inside = [...item.querySelectorAll('[data-element]')].flatMap(host => [...host.shadowRoot!.querySelectorAll('*')].filter(part => part.localName !== 'style').map(part => {
     const style = getComputedStyle(part);
