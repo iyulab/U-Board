@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-12-26
+
 ### Changed
 
 - `validateBoard` refuses a `format`, `xFormat` or `yFormat` of a part that the widgets do not read (`"xFormat": "month"`), as it does a field's `format`. The chart wrote the plain value and nothing said why. To write a category in words, give the field `names`.
