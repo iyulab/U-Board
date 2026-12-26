@@ -576,15 +576,19 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     /** A field's value bound at `key`, in its words when it names them. It is a text or a number the widget shows (`scalar`), unless the prop
      *  takes a structure: a trend's series, the data of a template element. */
     const bindValue = (key: string, name: string, scalar = true) => bind(key, name, field(name).names ? mapOf(field(name).names!, w => w) : undefined, scalar);
+    /** `key` is a binding that reads the field `name` for its state — the first of them is where a trigger reads its status. */
+    const stateReadAt = (name: string, key: string) => {
+      const keys = stateKeys.get(at) ?? new Map<string, string>();
+      if (!keys.has(name)) keys.set(name, key);
+      stateKeys.set(at, keys);
+    };
     /** A field's state bound at `<prefix>tone`, and at its words, emphasis and mark where the widget takes them. */
     const bindState = (prefix: string, name: string, takes: { words?: boolean; emphasis?: boolean; glyph?: boolean } = {}) => {
       const rule = field(name).state;
       if (rule === undefined) return;
       const maps = stateMaps(rule);
       bind(`${prefix}tone`, name, maps.tone);
-      const keys = stateKeys.get(at) ?? new Map<string, string>();
-      if (!keys.has(name)) keys.set(name, `${prefix}tone`);
-      stateKeys.set(at, keys);
+      stateReadAt(name, `${prefix}tone`);
       if (takes.words) bind(`${prefix}status`, name, maps.status);
       if (takes.emphasis && maps.emphasis) bind(`${prefix}emphasis`, name, maps.emphasis);
       if (takes.glyph && maps.glyph) bind(`${prefix}glyph`, name, maps.glyph);
@@ -955,7 +959,10 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
             bindValue(prop, name, false);
             const items = field(name).items;
             if (items !== undefined && bindings[prop] !== undefined) bindings[prop] = { ...bindings[prop]!, itemFields: itemFieldsOf(items) };
-          } else bind(prop, name, what === 'tone' ? stateMaps(field(name).state!).tone : statusNames(field(name).state!));
+          } else {
+            bind(prop, name, what === 'tone' ? stateMaps(field(name).state!).tone : statusNames(field(name).state!));
+            stateReadAt(name, prop);
+          }
         }
         // A prop the part does not set stays unset — a template's `{{#prop}}` section is then left out, as its author
         // wrote it; a blank stand-in (`0`, `''`) would be a value and open it.

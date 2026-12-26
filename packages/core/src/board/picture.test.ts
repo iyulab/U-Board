@@ -1375,6 +1375,20 @@ describe('the picture model of a v2 board — triggers', () => {
     ]);
   });
 
+  it('reads the status an element binds, named by its field — as its status or its tone', () => {
+    for (const what of ['status', 'tone']) {
+      const b: Board = {
+        ...board({ card: { as: 'element', element: 'lamp', of: 'pumps[P1]', bind: { flow: 'flow', lit: `state.${what}` } } }, { kind: 'canvas', size: [100, 100], place: { card: [0, 0, 50, 50] } }),
+        elements: { lamp: { props: { flow: 'number', lit: 'string' }, template: '<i class="{{lit}}">{{flow}}</i>' } },
+        triggers: [{ on: { event: 'click', part: 'card' }, when: { part: 'card', field: 'state', status: 'tripped' }, do: [{ action: 'emit', name: 'x' }] }],
+      };
+      expect(validateBoard(b)).toEqual([]);
+      const doc = toViewDocument(b);
+      expect(doc.triggers![0]!.when).toEqual({ node: 'card', state: 'tripped' });
+      expect(nodeOf(doc, 'card').states).toEqual({ from: 'lit', map: { values: { run: 'running', trip: 'tripped' }, otherwise: 'off' } });
+    }
+  });
+
   it('refuses a trigger on a status a part does not show', () => {
     const b: Board = { ...board(parts, layout), triggers: [{ on: { event: 'enter', part: 'card', field: 'rpm', status: 'tripped' }, do: [{ action: 'emit', name: 'x' }] }] };
     expect(() => toViewDocument(b, { keysOf: () => ['P1'] })).toThrow(new PictureError('/triggers/0/on/field', '"card" does not show "rpm"\'s status — a trigger reads a status the part shows'));
