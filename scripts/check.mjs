@@ -17,6 +17,9 @@ import { pathToFileURL } from 'node:url';
 export const STEPS = [
   // Cheapest first — fail fast before the slower test and build steps.
   { name: 'tooling', command: 'npm run test:tooling' },
+  // `npm ci` — what CI installs with — refuses a lock file that does not match the package files, such as a workspace
+  // whose range no longer takes the version beside it. An installed tree says nothing of it.
+  { name: 'lock-file', command: 'npm ci --dry-run --ignore-scripts --no-audit --no-fund --loglevel=error' },
   // Dependencies behind already-published versions: `npm ci` does not re-resolve a lockfile entry that
   // still satisfies its range, so this drift is otherwise silent. A new major is adopted or deferred
   // with a review date in dependency-deferrals.json.
