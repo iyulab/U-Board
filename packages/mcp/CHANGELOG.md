@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-28
+
+### Changed
+
+- Requires `@iyulab/u-board` `^0.53.0`: the rulebook of `describe` teaches a click that opens an address the item holds, and the check refuses a variable that would choose the site of a link.
+
 ## [0.37.0] - 2026-12-27
 
 ### Changed

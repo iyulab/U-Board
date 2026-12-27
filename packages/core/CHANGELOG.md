@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-28
+
 ### Added
 
 - A click opens an address the item holds: `"url": "{{href}}"` in an `open-link`, the field alone, on a part made per item or on a row of a `table` or a `list`. The data chooses where such a link goes, so it opens only at an origin the host names in `linkOrigins` — none when it names none —, on a click only, and only a whole `https` address without a user name or password (`http` on the viewer's own machine). `dataLinkFor`, `triggersThatAct` and `isDataLink` are in `./picture` for a host that draws a picture its own way.
