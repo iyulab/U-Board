@@ -1201,7 +1201,7 @@ describe('validateBoard — triggers', () => {
       '/triggers/0/do: a trigger does something: "do": [{ "action": "open-link" | "focus" | "emit" | "go-to-board" | "set-variable", … }]',
       '/triggers/1/on/field: a stat has no state of its own — say whose state: "field": "<a field of what it reads, with a state>"',
       expect.stringMatching(/^\/triggers\/1\/on\/status: "busy" is not a status — /),
-      '/triggers/1/do/0/url: a link is an https:// address or a path here ("/…")',
+      '/triggers/1/do/0/url: a link is an https:// address, a path here ("/…"), or on a click one field of the item that holds an address ("{{<field>}}")',
       '/triggers/2/when/field: "count" has no "state" in /data/equipment/fields — a status is a field\'s state',
       '/triggers/2/do/0/url: "{{node}}" is not a field of "equipment" — declare it in /data/equipment/fields, or write {{key}} (fields: state)',
       '/triggers/2/do/1/action: "write" is not an action — open-link · focus · emit · go-to-board · set-variable',

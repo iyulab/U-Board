@@ -429,7 +429,7 @@ export function boardSchema(): Schema {
             minItems: 1,
             items: {
               oneOf: [
-                { type: 'object', additionalProperties: false, required: ['action', 'url'], properties: { action: { const: 'open-link' }, url: { type: 'string', description: 'https://… or a path here; {{part}}, {{status}} and {{board}} are filled in.' } } },
+                { type: 'object', additionalProperties: false, required: ['action', 'url'], properties: { action: { const: 'open-link' }, url: { type: 'string', description: 'https://… or a path here; {{part}}, {{status}} and {{board}} are filled in, and {{key}} · {{field}} of the item in the path, query or fragment. On a click, {{field}} alone: the address the item holds, opened at a site the host allows.' } } },
                 { type: 'object', additionalProperties: false, required: ['action', 'part'], properties: { action: { const: 'focus' }, part: { type: 'string' } } },
                 { type: 'object', additionalProperties: false, required: ['action', 'name'], properties: { action: { const: 'emit' }, name: { type: 'string' } } },
                 { type: 'object', additionalProperties: false, required: ['action', 'board'], properties: { action: { const: 'go-to-board' }, board: { type: 'string' }, variables: { type: 'object', additionalProperties: { type: 'string' }, description: 'Values for the variables of the board gone to, by name: written out, {{$name}} for one of this board’s, or {{key}} · {{field}} of the item the event is about.' } } },

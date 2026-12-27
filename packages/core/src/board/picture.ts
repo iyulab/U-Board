@@ -6,7 +6,7 @@
 // write it instead. What the picture model cannot draw yet is a `PictureError`.
 
 import { has, last, matchesOf, replaceEvery } from '../portable.js';
-import { placedAt, type Binding, type CellCanvas, type Connector, type ElementDefinition, type GridItem, type GridLayout, type ItemField, type Node, type Shape as ViewShape, type Trigger as ViewTrigger, type TriggerAction as ViewTriggerAction, type ValueMap, type ValueRange, type ViewDocument, type Widget } from '../view-document.js';
+import { isDataLink, placedAt, type Binding, type CellCanvas, type Connector, type ElementDefinition, type GridItem, type GridLayout, type ItemField, type Node, type Shape as ViewShape, type Trigger as ViewTrigger, type TriggerAction as ViewTriggerAction, type ValueMap, type ValueRange, type ViewDocument, type Widget } from '../view-document.js';
 import type { HttpRef } from '../http-ref.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH } from '../layout-defaults.js';
 import { isSkinColor } from '../css-color.js';
@@ -1734,6 +1734,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           : t.on.event === 'element' ? { event: 'element', node: nodeFor(t.on.part, `${at}/on/part`).id, name: t.on.name }
             : { event: t.on.event, node: stateOf(t.on, `${at}/on`), state: t.on.status };
       const actions = t.do.map((a, j): ViewTriggerAction => a.action === 'focus' ? { action: 'focus', node: nodeFor(a.part, `${at}/do/${j}/part`).id }
+        : a.action === 'open-link' && isDataLink(a.url) ? { action: 'open-link', url: itemText(a.url, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/url`, String), fromData: true }
         : a.action === 'open-link' ? { action: 'open-link', url: itemText(a.url, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/url`, encodeURIComponent).replace(/\{\{\s*part\s*\}\}/g, '{{node}}').replace(/\{\{\s*status\s*\}\}/g, '{{state}}') }
           : a.action === 'go-to-board' && a.variables !== undefined ? { ...a, variables: Object.fromEntries(Object.entries(a.variables).map(([name, value]) => [name, itemText(value, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/variables/${name}`, String)])) }
           : a.action === 'set-variable' ? { ...a, value: itemText(a.value, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/value`, String) }

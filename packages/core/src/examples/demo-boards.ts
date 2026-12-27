@@ -627,6 +627,22 @@ export const demoQuakes: Board = {
   triggers: [{ on: { event: 'click', part: 'quake' }, do: [{ action: 'open-link', url: '/events/{{key}}?mag={{mag}}' }] }],
 };
 
+/** Documents that each hold the address of their own page: a click on a row, or on a card made per document, opens it — where the page the
+ *  board is on allows that site. */
+export const demoSources: Board = {
+  board: { title: 'Sources' },
+  data: { docs: { from: 'fixture', path: '/docs', list: '/value', key: 'id', fields: { name: { label: 'Document' }, href: { at: '/source/href' } } } },
+  parts: {
+    docs: { as: 'table', of: 'docs', title: 'Documents', show: ['name'] },
+    card: { as: 'stat', each: 'docs', show: 'name', title: '{{key}}' },
+  },
+  layout: { kind: 'grid', items: [['docs', 12], ['card', 3]] },
+  triggers: [
+    { on: { event: 'click', part: 'docs' }, do: [{ action: 'open-link', url: '{{href}}' }] },
+    { on: { event: 'click', part: 'card' }, do: [{ action: 'open-link', url: '{{href}}' }] },
+  ],
+};
+
 /** A list and the detail of the row chosen in it: a click on a row of the table or of the list chooses the well, and the parts beside them
  *  read that well's own log — a list inside the item. */
 export const demoRows: Board = {

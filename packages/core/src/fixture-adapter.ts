@@ -34,6 +34,15 @@ export class FixtureAdapter implements Adapter {
         { id: 'offmap', properties: { mag: 4.0 }, geometry: { coordinates: [400, 0, 1] } },
       ],
     },
+    // Items that each hold an address: one the page allows, one on this machine, one elsewhere, one that is no page.
+    '/docs': {
+      value: [
+        { id: 'manual', name: 'Manual', source: { href: 'https://records.example.com/manual?rev=2#p4' } },
+        { id: 'draft', name: 'Draft', source: { href: 'http://localhost:4999/draft' } },
+        { id: 'other', name: 'Other', source: { href: 'https://records.example.com.elsewhere.example/x' } },
+        { id: 'script', name: 'Script', source: { href: 'javascript:alert(1)' } },
+      ],
+    },
     // Items that each hold a list of their own — the last one's is empty.
     '/wells': {
       value: [

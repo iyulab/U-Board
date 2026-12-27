@@ -134,9 +134,8 @@ A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "e
 raises (\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
 \`field\` whose state it is unless the part has its own) or the board opened
 (\`"open"\`); \`when\` keeps it to a part in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
-\`{{status}}\` · \`{{board}}\` filled in), shows a part (\`focus\`), tells the host (\`emit\`), opens
-another board (\`go-to-board\`, its \`variables\` by name) or, on a click, sets a variable (\`set-variable\`, \`variable\` and \`value\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
-item at once. What a click does may hold \`{{key}}\` and \`{{field}}\` of that item, or of the row clicked in a \`table\` or \`list\`: \`"/orders/{{key}}?line={{line}}"\`, in the path, query or fragment only.`,
+\`{{status}}\` · \`{{board}}\`), shows a part (\`focus\`), tells the host (\`emit\`), opens
+another board (\`go-to-board\`, its \`variables\` by name) or, on a click, sets a variable (\`set-variable\`, \`variable\` · \`value\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for all. What a click does may hold \`{{key}}\` and \`{{field}}\` of that item or the \`table\` or \`list\` row clicked: \`"/orders/{{key}}?line={{line}}"\`, after the host — or \`{{field}}\` alone, an address the host page allows.`,
 
     `## Rules
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { useTriggers, type TriggerHandlers } from './use-triggers';
-import type { GridView } from '../view-document';
+import type { GridView, Trigger } from '../view-document';
 import type { ResolvedGridView } from '../resolve-document';
 
 const doc: GridView = {
@@ -125,5 +125,48 @@ describe('useTriggers', () => {
     const { hook } = setup({ linkOrigins: ['https://other.example.com'] });
     act(() => hook.result.current.activate('pump'));
     expect(open).not.toHaveBeenCalled();
+  });
+
+  describe('a link whose address came from the data', () => {
+    const linked = (on: Trigger['on'], url: string): GridView => ({ ...doc, triggers: [{ on, do: [{ action: 'open-link', url, fromData: true }] }] });
+    const draw = (view: GridView, linkOrigins?: readonly string[]) => {
+      const open = vi.spyOn(window, 'open').mockReturnValue(null);
+      return { open, hook: renderHook(({ r }) => useTriggers(view, r, { linkOrigins }), { initialProps: { r: resolved('ok') as ResolvedGridView | null } }) };
+    };
+    const click = { event: 'click', node: 'pump' } as const;
+    const rowClick = { event: 'click', node: 'pump', row: { 'row.href': '/href' } } as const;
+
+    it('opens at an origin the host names, and offers the part', () => {
+      const { open, hook } = draw(linked(click, 'https://a.example/x'), ['https://a.example']);
+      expect([...hook.result.current.activatable]).toEqual(['pump']);
+      act(() => hook.result.current.activate('pump'));
+      expect(open.mock.calls).toEqual([['https://a.example/x', '_blank', 'noopener,noreferrer']]);
+    });
+
+    it('opens nothing and offers no button without a list, or for another origin', () => {
+      for (const origins of [undefined, [], ['https://b.example']]) {
+        const { open, hook } = draw(linked(click, 'https://a.example/x'), origins);
+        expect([...hook.result.current.activatable]).toEqual([]);
+        act(() => hook.result.current.activate('pump'));
+        expect(open).not.toHaveBeenCalled();
+      }
+    });
+
+    it('reads a row’s address at the click, and checks it then', () => {
+      const { open, hook } = draw(linked(rowClick, '{{row.href}}'), ['https://a.example']);
+      expect([...hook.result.current.rowActivatable]).toEqual(['pump']);
+      act(() => hook.result.current.activate('pump', { href: 'https://evil.example/' }));
+      expect(open).not.toHaveBeenCalled();
+      act(() => hook.result.current.activate('pump', { href: 'https://a.example/%7B%7Bboard%7D%7D' }));
+      expect(open.mock.calls.map(c => c[0])).toEqual(['https://a.example/%7B%7Bboard%7D%7D']);
+      expect([...draw(linked(rowClick, '{{row.href}}')).hook.result.current.rowActivatable]).toEqual([]);
+    });
+
+    it('opens on nothing but a click', () => {
+      const { open, hook } = draw({ ...doc, triggers: [{ event: 'open' } as const, { event: 'enter', node: 'pump', state: 'fault' } as const, { event: 'element', node: 'pump', name: 'go' } as const].map(on => ({ on, do: [{ action: 'open-link' as const, url: 'https://a.example/x', fromData: true as const }] })) }, ['https://a.example']);
+      hook.rerender({ r: resolved('fault') });
+      act(() => hook.result.current.elementEvent('pump', 'go'));
+      expect(open).not.toHaveBeenCalled();
+    });
   });
 });

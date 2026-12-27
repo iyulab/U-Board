@@ -543,8 +543,15 @@ tell: nothing a trigger does writes to the systems a board reads.
   (`click`, `element`, `enter` and `leave`; `when`, `focus` and `go-to-board` still name one part). Its `open-link` `url`
   may then hold `{{key}}`, the item's key, and `{{field}}`, a field the data declares (read where the field says it
   lives), each URL-encoded as one component. The address (scheme, host and port) is written out — the holes go in the path,
-  query or fragment, so no data value chooses where a link goes — and `linkOrigins` still applies to the result. An item
-  with no text, number or boolean for a field gets no link.
+  query or fragment, so no data value chooses where such a link goes — and `linkOrigins` still applies to the result. An item
+  with no text, number or boolean for a field gets no link. A variable whose value no list in the board names (`options` read
+  from a data, or a `kind`) is kept out of the address the same way.
+- An address an item holds is opened by writing its field alone: `"url": "{{href}}"`, on a click on a part made per item or on
+  a row. The data then chooses where the link goes, so it opens only at an origin the host names in `linkOrigins`, and nowhere when
+  the host names none. The value is a whole address with no user name or password in it: `https://`, or `http://` on the viewer's
+  own machine (`localhost`, `127.x.x.x`, `[::1]`). Nothing in it is filled in. A part made per item whose address may not open is not offered as a button;
+  a table or a list cannot tell before a row is clicked, so its rows are offered once the host names an origin, and a click on
+  a row whose address may not open does nothing.
 - A click on a `table` or a `list` is on one of its rows when what it does names a field of the row: `{ "on": { "event": "click",
   "part": "pumps" }, "do": [{ "action": "set-variable", "variable": "pump", "value": "{{key}}" }] }` chooses the pump of the row
   clicked, and `"of": "pumps[$pump].readings"` beside it draws that pump's own list. `{{key}}` and `{{field}}` are the row's, as for
@@ -584,7 +591,7 @@ The viewer runs them; `BoardAuthoring` runs them in View only. Both take the hos
 | `onInput(input: BoardInput)` | A person typed into an input widget of the picture or confirmed on it (a `form`, a `confirm`): `{ type: 'change', part, name, value }` for an edited field, `{ type: 'submit', part, values }` for a submit (a confirm or a pick: `{ value }`), `{ type: 'element', part, name, value }` for an event a script element raised with a value (`ub.emit(name, value)`). A picture a host draws itself (`ViewerPage`'s `document`) can hold an input widget; the board language offers no input kind of its own, so a board drawn by `BoardView` is heard only through its script elements. The board tells and writes nothing — it is not a binding, and nothing reaches a data source; whether to ask for a confirmation, where the values go and who may send them is the host's. Without it an input part shows, and its values go nowhere. |
 | `onNavigate({ board, variables? })` | A `go-to-board`, with the values it gives that board's variables — what its `BoardView` takes as `variables`. A value may come from the data: encode it as one component when it goes into an address. Without it, nothing happens: the viewer does not go anywhere on its own. |
 | `onVariable({ variable, value })` | A `set-variable`. `BoardView` has already drawn the board at the value, and holds it until the host's `variables` give that variable another; a host listens to keep the choice — in its address, say. `ViewerPage` draws a document made at given values, so there the host answers with the document for the new ones; without it nothing happens. |
-| `linkOrigins` | The origins an `open-link` may open besides this installation's paths. Left out: any `https` address. |
+| `linkOrigins` | The origins an `open-link` may open besides this installation's paths, each a scheme, a host and a port when it has one, with nothing after (`https://records.example.com`). Left out: any `https` address the board's author wrote, and none that came from the data (`"url": "{{field}}"`). One list holds for both. |
 
 The view of a canvas board has two more `ViewerPage` options:
 
@@ -999,7 +1006,9 @@ does something on now, those a `click` trigger names whose `when` holds; `rowsCl
 a row of does something on now, and `actionsForRow(actions, on.row, row)` — what it does there, the row’s fields written in, or `undefined`
 when the row lacks one; `stateChanges(before, now)` — the `leave` and
 `enter` events between two draws; `linkFor(url, { node, state, board }, { origins })` — the address an `open-link` opens,
-or `undefined` when it may not open; `elementListeners(triggers)` — by part, the element events triggers listen for;
+or `undefined` when it may not open; `dataLinkFor(value, origins)` — the same for an action marked `fromData`, whose `url` is a value the board read;
+`triggersThatAct(triggers, origins)` — the triggers without those that only open a link the host does not allow, to give `clickableNow` and
+`rowsClickableNow`; `elementListeners(triggers)` — by part, the element events triggers listen for;
 `FiringLimit` — once a second per trigger; the viewer applies it to state changes and element events, not to `click`. In the picture a trigger names a part as `node` and a status as `state`.
 
 ### `HttpRef`

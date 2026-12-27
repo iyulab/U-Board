@@ -386,7 +386,8 @@ export type TriggerEvent =
 /** What a trigger does: open a link (`{{part}}`, `{{status}}` and `{{board}}` filled in), bring a part into view, hand
  *  the host page an event, ask the host to show another board of the same workspace — with values for that board's
  *  variables, if given —, or give one of the board's own variables a value (`set-variable`, on a click only). A `value`, and
- *  each of `variables`, is written out, or for an event of a part made per item holds the item's `{{key}}` or `{{<field>}}`. */
+ *  each of `variables`, is written out, or for an event of a part made per item holds the item's `{{key}}` or `{{<field>}}`. A link on
+ *  a click may be one such hole and nothing else — an address the item holds —, opened only at an origin the host allows (`linkOrigins`). */
 export type TriggerAction =
   | { action: 'open-link'; url: string }
   | { action: 'focus'; part: string }

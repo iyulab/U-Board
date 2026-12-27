@@ -591,11 +591,13 @@ export type TriggerEvent =
   | { event: 'open' };
 
 /** What a trigger does. `open-link` opens `url` in a new tab — an `https://` address, or a path on the installation
- *  the board is served from; `{{node}}`, `{{state}}` and `{{board}}` in it are filled in. `focus` brings a part into
+ *  the board is served from; `{{node}}`, `{{state}}` and `{{board}}` in it are filled in. With `fromData` the whole `url` is a
+ *  value the board read, not one its author wrote: nothing in it is filled in, and a viewer opens it on a click only, and only
+ *  at an origin its host allows (`dataLinkFor`). `focus` brings a part into
  *  view. `emit` hands the host page an event of that name. `go-to-board` asks the host to show another board of the
  *  same workspace, its variables at `variables` where given. `set-variable` asks for the board drawn with one of its variables at `value` — on a click only. */
 export type TriggerAction =
-  | { action: 'open-link'; url: string }
+  | { action: 'open-link'; url: string; fromData?: true }
   | { action: 'focus'; node: string }
   | { action: 'emit'; name: string }
   | { action: 'go-to-board'; board: string; variables?: Record<string, string> }
@@ -618,4 +620,10 @@ export function isTriggerLink(url: unknown): url is string {
   if (typeof url !== 'string') return false;
   if (url.startsWith('/')) return url[1] !== '/' && url[1] !== '\\';
   return url.startsWith('https://') && httpsOrigin(url) !== undefined;
+}
+
+/** Whether a written link is one hole and nothing else (`{{href}}`): the address is a value of the item the event is about.
+ *  `{{part}}`, `{{status}}` and `{{board}}` are the board's own names, not addresses. */
+export function isDataLink(url: unknown): url is string {
+  return typeof url === 'string' && /^\{\{\s*(?!(?:part|status|board)\s*\}\})[\w.-]+\s*\}\}$/.test(url);
 }

@@ -8,7 +8,7 @@ import { matchesOf } from '../portable.js';
 import { unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
 import { PART_KINDS, boardWordFor, partKind, type PartKind } from './kinds.js';
-import { isTriggerLink, type ViewSkin } from '../view-document.js';
+import { isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
 import { ELEMENT_THEME, accentTokens, skinTokens } from '../renderer/element-template.js';
 import { EMPHASES, FRAMES, NUMERAL_FACES, NUMERAL_SCALES, TONES } from './types.js';
 import { isNumeralWeight } from '../numerals.js';
@@ -190,6 +190,19 @@ function checkVariables(raw: Obj, fail: (at: string, message: string) => void): 
             else walk(w, `${at}/${field}`, 'data');
           }
         } else walk(x, at, k === 'path' ? 'data-path' : 'data');
+      }
+    }
+  }
+
+  // A link goes where the board's author wrote: a value that comes from a data, or from outside (a kind takes any), fills its path,
+  // query or fragment — written into the address it would choose the site.
+  for (const [i, t] of (Array.isArray(raw.triggers) ? raw.triggers : []).entries()) {
+    for (const [j, a] of (isObj(t) && Array.isArray(t.do) ? t.do : []).entries()) {
+      if (!isObj(a) || a.action !== 'open-link' || typeof a.url !== 'string') continue;
+      const address = /^(?:\/|https:\/\/[^/?#]*(?=[/?#]))/.exec(a.url)?.[0] ?? a.url;
+      for (const m of matchesOf(address, VARIABLE_NAMES)) {
+        const variable = declared[(m[1] ?? m[2])!];
+        if (variable !== undefined && !isListed(variable)) fail(`/triggers/${i}/do/${j}/url`, `"${m[0]}" takes a value the board does not list, so it fills the path, query or fragment of a link — not the address it goes to`);
       }
     }
   }
@@ -1563,7 +1576,12 @@ export function validateBoard(input: unknown): BoardIssue[] {
         return holes;
       };
       if (a.action === 'open-link') {
-        if (!isTriggerLink(a.url)) fail(`${actionAt}/url`, 'a link is an https:// address or a path here ("/…")');
+        if (isDataLink(a.url)) {
+          const hole = a.url.slice(2, -2).trim();
+          if (on?.event !== 'click') fail(`${actionAt}/url`, 'an address from the data opens on a click only — "on": { "event": "click", "part": … }');
+          else if (!eachItem) fail(`${actionAt}/url`, `"${a.url}" is an address an item holds — put the click on a part made per item (each), a table or a list`);
+          else checkItemHole(hole, `${actionAt}/url`);
+        } else if (!isTriggerLink(a.url)) fail(`${actionAt}/url`, 'a link is an https:// address, a path here ("/…"), or on a click one field of the item that holds an address ("{{<field>}}")');
         else {
           const authority = /^https:\/\/[^/?#]*/.exec(a.url)?.[0] ?? '';
           for (const [, name] of matchesOf(a.url, HOLE)) {

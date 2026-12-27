@@ -4,11 +4,11 @@ import { ViewerPage } from './viewer/ViewerPage.js';
 import type { BoardInput } from './board-input.js';
 import type { CanvasView } from './view-document.js';
 import { FixtureAdapter } from './fixture-adapter.js';
-import { demoBoard, demoCrowd, demoGrid, demoMixed, demoQuakes, demoRows, elementsDemo } from './examples/demo-boards.js';
+import { demoBoard, demoCrowd, demoGrid, demoMixed, demoQuakes, demoRows, demoSources, elementsDemo } from './examples/demo-boards.js';
 
 // The package's development harness: the demo boards drawn the way a host that only views them draws them — no
 // editor, no designer, no server. The browser tests in e2e/ run against it.
-type Mode = 'view' | 'grid' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows';
+type Mode = 'view' | 'grid' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows' | 'sources' | 'sources-closed';
 const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['view', 'View'],
   ['grid', 'Grid'],
@@ -18,6 +18,8 @@ const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['crowd', 'Crowd'],
   ['input', 'Input'],
   ['rows', 'Rows'],
+  ['sources', 'Sources'],
+  ['sources-closed', 'Sources, no sites'],
 ];
 
 // An input part: a form the viewer draws as given (a board's own kinds take no form spec), whose values reach the host and nowhere else.
@@ -36,7 +38,7 @@ export function App() {
 
   return (
     <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
+      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
       <div style={{ marginBottom: 12 }}>
         {MODES.map(([value, label]) => (
           <span key={value}>
@@ -106,6 +108,16 @@ export function App() {
           </p>
           <div style={{ height: 560, maxWidth: 960 }}>
             <BoardView board={demoRows} adapters={adapters} boardId="rows" />
+          </div>
+        </>
+      ) : mode === 'sources' || mode === 'sources-closed' ? (
+        <>
+          <p style={{ color: '#64748b', maxWidth: 640 }}>
+            Documents that hold the address of their own page. A click opens it only at a site this page allows
+            {mode === 'sources' ? ' — two are' : ' — here, none is'}.
+          </p>
+          <div style={{ height: 560, maxWidth: 960 }}>
+            <BoardView key={mode} board={demoSources} adapters={adapters} boardId="sources" {...(mode === 'sources' && { linkOrigins: ['https://records.example.com', 'http://localhost:4999'] })} />
           </div>
         </>
       ) : mode === 'quakes' ? (

@@ -38,6 +38,15 @@ describe('a click on a row of a table or a list', () => {
     expect(linkFor((action as { url: string }).url, { node: 't', board: 'B' }, { base: 'https://host.test' })).toBe('https://host.test/p/P%201?s=a%2Fb%26%7B%7Bboard%7D%7D&at=t');
   });
 
+  it('reads a nested field from the row a table hands back, its objects spread into dotted keys', () => {
+    const at = { a: '/place/site', b: '/place/tags/1', c: '/x~1y/z' };
+    const act = (r: Record<string, unknown>) => actionsForRow([{ action: 'set-variable', variable: 'v', value: '{{a}} {{b}} {{c}}' }], at, r);
+    const done = [{ action: 'set-variable', variable: 'v', value: '7 q 1' }];
+    expect(act({ place: { site: 7, tags: ['p', 'q'] }, 'x/y': { z: 1 } })).toEqual(done);
+    expect(act({ 'place.site': 7, 'place.tags': ['p', 'q'], 'x/y.z': 1 })).toEqual(done);
+    expect(act({ 'place.site': 7, 'place.tags': ['p'], 'x/y.z': 1 })).toBeUndefined();
+  });
+
   it('does nothing for a row without the value', () => {
     const { triggers } = toViewDocument(board([go]), { keysOf: () => [] });
     expect(actionsForRow(triggers![0]!.do, (triggers![0]!.on as { row: Record<string, string> }).row, { id: 'P1' })).toBeUndefined();

@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A click opens an address the item holds: `"url": "{{href}}"` in an `open-link`, the field alone, on a part made per item or on a row of a `table` or a `list`. The data chooses where such a link goes, so it opens only at an origin the host names in `linkOrigins` — none when it names none —, on a click only, and only a whole `https` address without a user name or password (`http` on the viewer's own machine). `dataLinkFor`, `triggersThatAct` and `isDataLink` are in `./picture` for a host that draws a picture its own way.
+
+### Fixed
+
+- A click on a row of a `table` whose action reads a field inside an object of the row (`"at": "/source/id"`) does what it says. It did nothing.
+- `validateBoard` refuses a variable in the address of an `open-link` (`"{{$site}}"`, `"https://{{$host}}/"`) when the board does not list its values — its options are read from a data, or it is of a `kind`. Such a value chose the site the link went to. It fills the path, query or fragment, as an item's value does; a variable whose options the board lists may still be anywhere.
+
 ## [0.52.0] - 2026-12-27
 
 ### Added

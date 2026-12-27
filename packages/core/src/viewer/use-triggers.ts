@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { firedBy, actionsForRow, clickableNow, rowsClickableNow, stateChanges, linkFor, FiringLimit, type FiredEvent } from '../triggers.js';
+import { firedBy, actionsForRow, clickableNow, rowsClickableNow, stateChanges, linkFor, dataLinkFor, triggersThatAct, FiringLimit, type FiredEvent } from '../triggers.js';
 import { placedIn, type TriggerAction, type ViewDocument } from '../view-document.js';
 import type { ResolvedViewDocument } from '../resolve-document.js';
 import { sizedNodes } from '../node-size.js';
@@ -35,7 +35,8 @@ export interface TriggerHandlers {
   onNavigate?: (target: BoardTarget) => void;
   /** Called for a `set-variable` action. Without it, the action does nothing. */
   onVariable?: (choice: VariableChoice) => void;
-  /** The origins an `open-link` may open besides this installation's own paths — any `https` origin when left out. */
+  /** The origins an `open-link` may open besides this installation's own paths. Left out: any `https` origin for a link the board's
+   *  author wrote, and none for one that came from the data. */
   linkOrigins?: readonly string[];
   /** Brings a part into view — a `focus` action. */
   focus?: (node: string) => void;
@@ -79,7 +80,7 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
       const node = 'node' in event ? event.node : undefined;
       const state = event.event === 'enter' || event.event === 'leave' ? event.state : node !== undefined ? states.current?.[node] : undefined;
       const actions = event.event === 'click' && event.row !== undefined && trigger.on.event === 'click' ? actionsForRow(trigger.do, trigger.on.row ?? {}, event.row) : trigger.do;
-      for (const action of actions ?? []) carryOut(action, { node, state }, on);
+      for (const action of actions ?? []) carryOut(action, { node, state }, on, event.event === 'click');
     }
   }, []);
 
@@ -111,19 +112,23 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
   }, [resolved, run]);
 
   // The parts a click does something on now — a part whose click triggers are all guarded shut is not offered as a button.
+  const { linkOrigins } = handlers;
+  const origins = linkOrigins?.join(' ');
   const [activatable, rowActivatable] = useMemo(() => {
     const now = Object.fromEntries(resolved ? placedIn(resolved).map(part => [part.id, part.state]) : []);
-    return [clickableNow(doc.triggers, now), rowsClickableNow(doc.triggers, now)];
-  }, [doc.triggers, resolved]);
+    const acting = triggersThatAct(doc.triggers, origins?.split(' ').filter(Boolean));
+    return [clickableNow(acting, now), rowsClickableNow(acting, now)];
+  }, [doc.triggers, resolved, origins]);
   const activate = useCallback((node: string, row?: Readonly<Record<string, unknown>>) => run({ event: 'click', node, ...(row !== undefined && { row }) }), [run]);
   const elementEvent = useCallback((node: string, name: string) => run({ event: 'element', node, name }), [run]);
   return { activatable, rowActivatable, activate, elementEvent };
 }
 
-function carryOut(action: TriggerAction, from: { node?: string; state?: string }, on: TriggerHandlers): void {
+function carryOut(action: TriggerAction, from: { node?: string; state?: string }, on: TriggerHandlers, clicked: boolean): void {
   switch (action.action) {
     case 'open-link': {
-      const url = linkFor(action.url, { ...from, board: on.boardId }, { origins: on.linkOrigins });
+      const url = !action.fromData ? linkFor(action.url, { ...from, board: on.boardId }, { origins: on.linkOrigins })
+        : clicked ? dataLinkFor(action.url, on.linkOrigins) : undefined;
       if (url) window.open(url, '_blank', 'noopener,noreferrer');
       return;
     }

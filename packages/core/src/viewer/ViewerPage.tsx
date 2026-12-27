@@ -97,7 +97,7 @@ export interface ViewerPageProps {
    *  Without it, nothing happens. */
   onVariable?: (choice: VariableChoice) => void;
   /** The origins a trigger's link may open (`open-link`), besides paths on this installation. Left out: any `https`
-   *  address. */
+   *  address the board's author wrote, and none that came from the data. */
   linkOrigins?: readonly string[];
   /** Whether a right click over the board (the ContextMenu key, Shift+F10) opens «zoom in / zoom out / fit to view», and `0` fits.
    *  Default `true`. The browser's own menu stays on a link, an input and selected text, and with Shift held. Turn it off for a

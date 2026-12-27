@@ -72,20 +72,32 @@ export function rowsClickableNow(triggers: readonly Trigger[] | undefined, state
   return nodes;
 }
 
+/** A value of a row where the source says it lives. A widget hands back the row it drew, whose nested objects it has spread into dotted
+ *  keys (`{ "source.href": … }` for `/source/href`), so the first steps may be one key. */
+function valueInRow(row: Readonly<Record<string, unknown>>, pointer: string): ReturnType<typeof valueAtPath> {
+  const nested = valueAtPath(row, pointer);
+  const steps = pointer.split('/').slice(1);
+  for (let n = steps.length; !nested.found && n > 1; n -= 1) {
+    const key = steps.slice(0, n).map(step => step.replace(/~1/g, '/').replace(/~0/g, '~')).join('.');
+    if (Object.hasOwn(row, key)) return valueAtPath(row[key], steps.slice(n).map(step => `/${step}`).join(''));
+  }
+  return nested;
+}
+
 /**
  * What a trigger does for the row clicked: its actions with each `{{name}}` of `at` written out from `row` — in a link, encoded as
- * one component — or `undefined` when the row has no text, number or boolean for one of them.
+ * one component, unless the link is the row's own (`fromData`) — or `undefined` when the row has no text, number or boolean for one of them.
  */
 export function actionsForRow(actions: readonly TriggerAction[], at: Readonly<Record<string, string>>, row: Readonly<Record<string, unknown>>): TriggerAction[] | undefined {
   const values: Record<string, string> = {};
   for (const [name, pointer] of Object.entries(at)) {
-    const read = valueAtPath(row, pointer);
+    const read = valueInRow(row, pointer);
     if (!read.found || (typeof read.value !== 'string' && typeof read.value !== 'number' && typeof read.value !== 'boolean')) return undefined;
     values[name] = String(read.value);
   }
   const fill = (text: string, write: (value: string) => string) => text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? write(values[name]!) : whole));
   return actions.map(action =>
-    action.action === 'open-link' ? { ...action, url: fill(action.url, encodeURIComponent) }
+    action.action === 'open-link' ? { ...action, url: fill(action.url, action.fromData ? String : encodeURIComponent) }
       : action.action === 'set-variable' ? { ...action, value: fill(action.value, String) }
         : action.action === 'go-to-board' && action.variables !== undefined
           ? { ...action, variables: Object.fromEntries(Object.entries(action.variables).map(([name, value]) => [name, fill(value, String)])) }
@@ -138,6 +150,39 @@ export function linkFor(
   if (url.protocol !== 'https:' && !filled.startsWith('/')) return undefined;
   if (options.origins && !filled.startsWith('/') && !options.origins.includes(url.origin)) return undefined;
   return url.href;
+}
+
+/** Whether a host allows a board to open any address its data holds — which it does by naming the origins; none are by default. */
+const opensData = (origins: readonly string[] | undefined): origins is readonly string[] => origins !== undefined && origins.length > 0;
+
+/** This machine's own addresses — where a plain `http` address does not leave it. */
+const isLoopback = (hostname: string): boolean => hostname === 'localhost' || hostname.endsWith('.localhost') || hostname === '[::1]' || /^127(\.\d+){3}$/.test(hostname);
+
+/**
+ * The address an `open-link` whose `url` came from the data (`fromData`) opens, or `undefined` when it may not: a source's answer
+ * chose it, so it opens only at an origin the host names in `origins` — none when the host names none. It is a whole address with
+ * no user name or password in it, `https`, or `http` on this machine itself. What is compared and opened is the address as a
+ * browser reads it.
+ */
+export function dataLinkFor(value: string, origins: readonly string[] | undefined): string | undefined {
+  if (!opensData(origins)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && isLoopback(url.hostname))) return undefined;
+  if (url.username !== '' || url.password !== '' || !origins.includes(url.origin)) return undefined;
+  return url.href;
+}
+
+/** The triggers that can do something where a host allows links to `origins`: one whose every action is a link from the data that
+ *  may not open does nothing, and its part is not offered as a button. The address of a row is not known until it is clicked. */
+export function triggersThatAct(triggers: readonly Trigger[] | undefined, origins: readonly string[] | undefined): Trigger[] {
+  return (triggers ?? []).filter(trigger => trigger.do.some(action =>
+    action.action !== 'open-link' || !action.fromData || (trigger.on.event === 'click' && trigger.on.row !== undefined ? opensData(origins) : dataLinkFor(action.url, origins) !== undefined)
+  ));
 }
 
 /** At most one firing per trigger per `intervalMs` — so a part whose state flips on every poll, or an element raising
