@@ -647,7 +647,7 @@ export const demoRows: Board = {
     names: { as: 'list', of: 'wells', title: 'By name', primary: 'name' },
     chosen: { as: 'stat', of: 'wells[$well]', show: 'depth', title: '{{name}}' },
     log: { as: 'table', of: 'wells[$well].log', title: 'Log' },
-    levels: { as: 'chart.line', of: 'wells[$well].log', title: 'Level', x: 'at', y: 'level' },
+    levels: { as: 'chart.line', of: 'wells[$well].log', title: 'Level', x: 'at', y: 'level', empty: false },
   },
   layout: { kind: 'canvas', size: [900, 480], place: { wells: [20, 20, 420, 200], names: [20, 240, 420, 220], chosen: [460, 20, 420, 100], log: [460, 140, 420, 150], levels: [460, 310, 420, 150] } },
   triggers: [

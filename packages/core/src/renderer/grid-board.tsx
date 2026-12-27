@@ -166,6 +166,9 @@ export interface GridBoardProps {
   canvasControls?: boolean;
   /** Whether a canvas cell draws its zoom buttons whatever the screen. Default false. */
   canvasButtons?: boolean;
+  /** Whether an item left out because its list is empty is drawn all the same — an editor, where every item has to be there to
+   *  be worked on. Default false: the items after it move up. */
+  showHidden?: boolean;
   /** The items a click does something on (`Triggers.activatable`), and what it does. */
   activatable?: ReadonlySet<string>;
   /** The items a click on one of whose rows does something on (`Triggers.rowActivatable`). */
@@ -198,17 +201,19 @@ function drawsOwnGround(doc: ResolvedGridView, item: ResolvedGridItem): boolean 
   return doc.skin?.frame !== undefined || (!isCanvasItem(item) && elementNameOf(item.widget.type) !== undefined);
 }
 
-export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, activatable, rowActivatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
+export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, showHidden = false, activatable, rowActivatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
-  const spans = gridSpans(doc.items);
+  // An item's index stays its place in the document, whatever is left out before it.
+  const drawn = doc.items.flatMap((item, index) => (!showHidden && !isCanvasItem(item) && item.hidden ? [] : [{ item, index }]));
+  const spans = gridSpans(drawn.map(({ item }) => item));
   return (
     <div className="ub-grid" role="region" aria-label={ariaLabel} data-appearance={doc.appearance ?? 'light'}>
       <style href="u-board-grid" precedence="u-board">
         {GRID_CSS}
       </style>
       <div className="ub-grid__items">
-        {doc.items.map((item, index) => {
-          const { span, spanMedium } = spans[index];
+        {drawn.map(({ item, index }, place) => {
+          const { span, spanMedium } = spans[place];
           const style = { '--_ub-span': span, '--_ub-span-medium': spanMedium, ...(item.rowSpan !== undefined && { '--_ub-row-span': item.rowSpan }), height: item.height, minHeight: item.height === undefined ? elementHeight(doc, item) : undefined } as CSSProperties;
           return (
             <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>

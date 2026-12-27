@@ -70,7 +70,7 @@ function deadFallback(css: string, at: string, named: ReadonlySet<string>): Boar
 /** The keys every part may have, whatever its kind. */
 /** What a `where` value is, in words: the one message every place that checks one gives. */
 const WHERE_VALUE_SAYS = 'a "where" value is a string, a number or true/false — or { "not": value } (any other), { "in": [values] } (one of them)';
-const PART_FIELDS = ['as', 'use', 'of', 'each', 'title', 'show', 'highlight', 'dim'] as const;
+const PART_FIELDS = ['as', 'use', 'of', 'each', 'title', 'show', 'highlight', 'dim', 'empty'] as const;
 /** What a part drawn by a widget may also say: the frame it is drawn in and the style of its title, in place of the skin's. */
 const PART_LOOK = ['frame', 'titles'] as const;
 const TITLE_STYLES = ['plain', 'band', 'tab'] as const;
@@ -635,6 +635,14 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (typeof part[word] !== 'string') fail(`${at}/${word}`, `"${word}" names a boolean field of the item the part reads`);
       else if (kind.of === 'no' || kind.kind === 'group') fail(`${at}/${word}`, `a ${kind.kind} marks no item — "${word}" is for a part that reads one item`);
       else if (wholeList || reads === null) fail(`${at}/${word}`, `"${word}" marks one item — the part reads one: "of": "<data>[<key>]", or "each"`);
+    }
+    // `empty: false` leaves the part out while the list it reads has no items — it says nothing on a part that reads one item.
+    if (part.empty !== undefined) {
+      const read = typeof reads === 'string' ? readOf(reads) : undefined;
+      if (part.empty !== false) fail(`${at}/empty`, '"empty" is false — the part is left out while its list has no items; without it the part is always drawn');
+      else if (kind.kind === 'group') fail(`${at}/empty`, 'a group reads for the parts in it — give "empty": false to the part that shows the list');
+      else if (part.each !== undefined) fail(`${at}/empty`, 'a part made per item is not made where there is none — leave "empty" out');
+      else if (one !== undefined || !isObj(read) || read.list === undefined || read.pivot !== undefined) fail(`${at}/empty`, '"empty": false is about a list with no items — the part reads one: "of": "<data>"');
     }
     if (kind.kind === 'marker' && part.labelAt !== undefined && !MARKER_SIDES.includes(part.labelAt as string)) fail(`${at}/labelAt`, `"labelAt" is the side of the point its words go — ${MARKER_SIDES.join(' · ')} (auto: the side its links leave free)`);
     // A marker that draws a symbol puts its words under the symbol; the side a point's words go (`labelAt`) is for the others.

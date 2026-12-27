@@ -7,7 +7,7 @@ import { fillLabel, isLabelPattern } from './connector-label.js';
 
 /** A placed widget resolved against a set of adapters — everything a renderer needs to paint it without
  *  itself knowing how bindings are resolved — and, when it has states, the one it is in now (`stateOf`). */
-export type Resolved<T extends Placed> = Omit<T, 'widget'> & { widget: ResolvedWidget; state?: string; highlighted?: true; dimmed?: true };
+export type Resolved<T extends Placed> = Omit<T, 'widget'> & { widget: ResolvedWidget; state?: string; highlighted?: true; dimmed?: true; hidden?: true };
 
 /** A canvas view's node, resolved. */
 export type ResolvedNode = Resolved<Node>;
@@ -51,6 +51,13 @@ function isHighlighted(rule: Placed['highlight'] | Placed['dim'], readings: Read
   return read === true || read === 'true' || (typeof read === 'number' && Number.isFinite(read) && read !== 0);
 }
 
+/** Whether a placed widget's list is there and empty: the source answered just now, with a list of no items. */
+function isEmptyList(rule: Placed['hideEmpty'], readings: Readonly<Record<string, unknown>>, live: ReadonlySet<string>): boolean {
+  if (!rule || !live.has(rule.from)) return false;
+  const read = readings[rule.from];
+  return Array.isArray(read) && read.length === 0;
+}
+
 /** A ViewDocument with every widget resolved — of the same kind as the document it came from. */
 export type ResolvedViewDocument = ResolvedCanvasView | ResolvedGridView;
 
@@ -72,9 +79,9 @@ export async function resolveDocument(doc: ViewDocument, adapters: readonly Adap
   const resolve = <T extends Placed>(placed: readonly T[]) =>
     Promise.all(
       placed.map(async (p): Promise<Resolved<T>> => {
-        const { widget, readings } = await resolveWidgetReadings(p.widget, adapters, now);
+        const { widget, readings, live } = await resolveWidgetReadings(p.widget, adapters, now);
         const state = stateOf(p.states, readings, widget.quality, now);
-        return { ...p, widget, ...(state !== undefined && { state }), ...((p.chosen === true || isHighlighted(p.highlight, readings)) && { highlighted: true as const }), ...(isHighlighted(p.dim, readings) && { dimmed: true as const }) };
+        return { ...p, widget, ...(state !== undefined && { state }), ...((p.chosen === true || isHighlighted(p.highlight, readings)) && { highlighted: true as const }), ...(isHighlighted(p.dim, readings) && { dimmed: true as const }), ...(isEmptyList(p.hideEmpty, readings, live) && { hidden: true as const }) };
       })
     );
   const connectors = (list: readonly Connector[]) => Promise.all(list.map(c => resolveConnector(c, adapters)));

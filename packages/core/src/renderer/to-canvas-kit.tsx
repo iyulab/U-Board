@@ -38,6 +38,9 @@ export interface ToCanvasKitOptions {
   now?: number;
   /** The language the widgets speak (BCP 47) — the labels' `locale`. Left out, a widget follows the page's. */
   locale?: string;
+  /** Whether a node left out because its list is empty is drawn all the same — an editor, where every part has to be there to
+   *  be worked on. Default false. */
+  showHidden?: boolean;
   /** The nodes a click does something on (`Triggers.activatable`), and what it does. */
   activatable?: ReadonlySet<string>;
   /** The nodes a click on one of whose rows does something on (`Triggers.rowActivatable`). */
@@ -75,9 +78,12 @@ function holdsState(type: string, elements: ResolvedCanvasView['elements']): boo
  * (docs/principles.md) — it depends on canvas-kit and u-widgets so the document format itself
  * doesn't have to.
  */
-export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUALITY_TEXT, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }: ToCanvasKitOptions = {}): CanvasKitRenderOutput {
+export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUALITY_TEXT, now, locale, showHidden = false, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }: ToCanvasKitOptions = {}): CanvasKitRenderOutput {
   const scene = new Scene();
-  const nodes = sizedNodes(doc);
+  const nodes = sizedNodes(doc).filter(node => showHidden || !node.hidden);
+  // A link to a part that is not drawn would end in nothing.
+  const left = new Set(doc.nodes.filter(node => node.hidden && !showHidden).map(node => node.id));
+  const connectors = left.size === 0 ? doc.connectors : doc.connectors.filter(c => !left.has(c.fromNodeId) && !left.has(c.toNodeId));
 
   const backgroundBlocked = !!doc.background.image && !mayLoadBackground(doc.background.image.src);
   if (doc.background.image && !backgroundBlocked) {
@@ -95,7 +101,7 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
     for (const object of decorationObjects(shape, doc.appearance, doc.accent)) scene.add(object);
   }
 
-  for (const object of connectorObjects(nodes, doc.connectors, doc.appearance, {}, doc.accent)) scene.add(object);
+  for (const object of connectorObjects(nodes, connectors, doc.appearance, {}, doc.accent)) scene.add(object);
   for (const object of captionObjects(nodes, doc.appearance)) scene.add(object);
 
   const at = now ?? Date.now();
@@ -114,7 +120,7 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
     // A widget takes its node's box exactly — the box the author drew is the layout.
     content: <NodeFrame widget={node.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} now={at} locale={locale} elements={doc.elements} nodeId={node.id} state={node.state} looks={node.states?.looks} highlighted={node.highlighted} chosen={node.chosen} dimmed={node.dimmed} onActivate={onNodeActivate && activatable?.has(node.id) ? () => onNodeActivate(node.id) : undefined} onRowActivate={onNodeActivate && rowActivatable?.has(node.id) ? row => onNodeActivate(node.id, row) : undefined} onElementEvent={onElementEvent && (name => onElementEvent(node.id, name))} onInput={onInput && (input => onInput(node.id, input))} elementEvents={listened?.get(node.id)} name={node.caption} />,
   }));
-  for (const placed of placeOnCanvas(nodes, doc.connectors)) overlays.push(connectorMark(placed, qualityText, at));
+  for (const placed of placeOnCanvas(nodes, connectors)) overlays.push(connectorMark(placed, qualityText, at));
 
   return { scene, overlays, ...(backgroundBlocked && { backgroundBlocked }) };
 }

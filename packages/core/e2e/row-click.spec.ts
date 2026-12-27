@@ -46,3 +46,13 @@ test('a drag that starts on a row pans the board and chooses nothing', async ({ 
   await page.mouse.up();
   await expect(part(page, 'chosen')).toContainText('North');
 });
+
+test('a chart that says "empty": false is gone while its list has no items, and back when it has', async ({ page }) => {
+  await expect(part(page, 'levels')).toBeVisible();
+  await part(page, 'wells').getByText('East').click();
+  await expect(part(page, 'chosen')).toContainText('East');
+  await expect(part(page, 'levels')).toHaveCount(0);
+  await expect(part(page, 'log')).toBeVisible();
+  await part(page, 'wells').getByText('North').click();
+  await expect(part(page, 'levels')).toBeVisible();
+});

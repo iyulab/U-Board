@@ -84,7 +84,7 @@ canvas of their own (\`size\` [w, h], or the reach of their boxes); they read th
 The board's own options take fields of what the part reads: a \`status-card\`'s \`meter\` is \`"<field>"\` or
 \`{ "field", "min"?, "max"? (a number, or a field of the item), "form"?: "bar" | "segments" | "ring" }\`, its \`state\` (and a \`stat-list\`'s) the field whose status colours
 it, a \`stat\`'s \`trend\` a field holding its recent values and \`change\` how much it moved (coloured by \`polarity\`), a \`list\`'s \`primary\` · \`secondary\` · \`trailing\` ·
-\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), a header's \`scale\` · \`kickerInk\`, and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for the figures of a \`stat\`, \`status-card\`, \`list\`, \`stat-list\`.
+\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. A part that reads a list takes \`empty: false\`: left out while the list has no items. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), a header's \`scale\` · \`kickerInk\`, and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for the figures of a \`stat\`, \`status-card\`, \`list\`, \`stat-list\`.
 
 | kind | shows | reads data | options |
 |---|---|---|---|

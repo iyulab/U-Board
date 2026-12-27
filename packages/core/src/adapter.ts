@@ -136,15 +136,15 @@ export async function resolveWidgetReadings(
   widget: Widget,
   adapters: readonly Adapter[],
   now: number = Date.now()
-): Promise<{ widget: ResolvedWidget; readings: Record<string, unknown> }> {
-  const { values: props, quality, reasons, messages, observedAt, meta, readings } = await resolveBindings({ ...widget.props }, widget.bindings, adapters, undefined, now);
+): Promise<{ widget: ResolvedWidget; readings: Record<string, unknown>; live: ReadonlySet<string> }> {
+  const { values: props, quality, reasons, messages, observedAt, meta, readings, live } = await resolveBindings({ ...widget.props }, widget.bindings, adapters, undefined, now);
   const resolved: ResolvedWidget = { type: widget.type, props, quality };
   if (widget.tokens !== undefined) resolved.tokens = widget.tokens;
   if (Object.keys(reasons).length > 0) resolved.reasons = reasons;
   if (Object.keys(messages).length > 0) resolved.messages = messages;
   if (Object.keys(observedAt).length > 0) resolved.observedAt = observedAt;
   if (Object.keys(meta).length > 0) resolved.meta = meta;
-  return { widget: resolved, readings };
+  return { widget: resolved, readings, live };
 }
 
 /** What `resolveBindings` gives back: `values` with every readable binding written in, and per path how it read. */
@@ -158,6 +158,9 @@ export interface ResolvedBindings {
   /** Per path, the value read from the source — before the binding’s `map` and before `accept` — for the readings
    *  that had one (`live` or `stale`). What a state is named from (`StateRule.from`). */
   readings: Record<string, unknown>;
+  /** The reading-only bindings (a key that starts with `$`) that were `live`. Their quality is in none of the records above:
+   *  it says nothing about the values the widget shows. */
+  live: ReadonlySet<string>;
 }
 
 /**
@@ -252,15 +255,17 @@ export async function resolveBindings(
     })
   );
   // A reading-only key says nothing about how current the widget's own values are.
+  const live = new Set<string>();
   for (const [propPath] of bindingEntries) {
     if (!propPath.startsWith('$')) continue;
+    if (quality[propPath] === 'live') live.add(propPath);
     delete quality[propPath];
     delete reasons[propPath];
     delete messages[propPath];
     delete observedAt[propPath];
     delete meta[propPath];
   }
-  return { values: props, quality, reasons, messages, observedAt, meta, readings };
+  return { values: props, quality, reasons, messages, observedAt, meta, readings, live };
 }
 
 /**

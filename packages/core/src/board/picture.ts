@@ -564,7 +564,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
 
   const drawnWidget = (raw: Part, at: string, reads?: { query: string; item?: string }): Widget => {
     const part = resolve(raw);
-    const { as, use: _use, of: _of, each: _each, title, show, highlight, dim, ...options } = part;
+    const { as, use: _use, of: _of, each: _each, title, show, highlight, dim, empty, ...options } = part;
     const kind = partKind(as!)!;
     // What styles the part (`scale`, `ink`, …) is read here, not handed to the widget as an option of its own.
     const partStyle = takeStyle(options, kind.kind);
@@ -603,6 +603,11 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     if (dim !== undefined) {
       if (typeof dim !== 'string' || item === undefined) throw new PictureError(`${at}/dim`, '"dim" names a boolean field of one item — the part reads one: "of": "<data>[<key>]", or "each"');
       bind('$dim', dim);
+    }
+    // `empty: false` leaves the part out while the list it reads has no items: the list itself, read beside the widget's own.
+    if (empty !== undefined) {
+      if (empty !== false || query === undefined || item !== undefined || data[query]?.list === undefined) throw new PictureError(`${at}/empty`, '"empty": false leaves a part out while its list has no items — the part reads a list: "of": "<data>"');
+      bind('$rows', undefined);
     }
     /** A field's value bound at `key`, in its words when it names them. It is a text or a number the widget shows (`scalar`), unless the prop
      *  takes a structure: a trend's series, the data of a template element. */
@@ -1562,6 +1567,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     for (const [id, placed] of nodes) {
       if (placed.widget.bindings?.['$highlight'] !== undefined) placed.highlight = { from: '$highlight' };
       if (placed.widget.bindings?.['$dim'] !== undefined) placed.dim = { from: '$dim' };
+      if (placed.widget.bindings?.['$rows'] !== undefined) placed.hideEmpty = { from: '$rows' };
       const raw = board.parts[id.split('/')[0]!];
       if (raw === undefined) continue;
       const part = resolve(raw);

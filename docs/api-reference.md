@@ -318,6 +318,12 @@ order, a canvas places them item by item inside its entry. `highlight: "<field>"
 apart from its status: while that field of the item the part reads is true (`true`, the text `true`, or a number other than 0),
 a ring in the board's accent is drawn around the part. `dim: "<field>"` is its opposite, read the same way: while the field is true the part is drawn faded, so a set of items the field picks out stands out among the rest. (A marker that is drawn as a point because too many are in view is not faded.) Both need a part that reads one item — `"of": "<data>[<key>]"`, or `each`.
 
+`"empty": false` leaves a part out while the list it reads has no items — a table of alarms that is there only when there are any. In
+a grid the items after it move up, so give it a row of its own; on a canvas its place stays bare, and a link to it is not drawn. It is
+about a list the source answered with: one that could not be read, or is only the last one known, is not empty, and the part stays with
+its mark. (A read whose answer holds `null` where the list should be has no items either.) An `each` part needs no such word — it is made
+per item.
+
 The kinds come from three places, listed with their options as `PART_KINDS` (`partKind(as)` finds one):
 
 - **General built-ins**, each drawn by a widget of [`@iyulab/u-widgets`](https://github.com/iyulab/u-widgets):

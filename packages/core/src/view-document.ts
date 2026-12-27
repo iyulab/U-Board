@@ -34,6 +34,9 @@ export interface Placed {
   /** The reading (as `highlight`'s) that fades the part while it is true — the others among those like it, when one set is
    *  marked out by the ones left dim. Absent: nothing fades it. */
   dim?: { from: string };
+  /** The reading (as `highlight`'s) of a list: while its source answers and the list has nothing in it, the part is not drawn. A list
+   *  that could not be read, or is only the last one known, is no empty list — the part stays. Absent: it is always drawn. */
+  hideEmpty?: { from: string };
   /** The part is one a click chooses among (`set-variable`): whether it is the one chosen now — marked as `highlight` marks,
    *  and told to assistive technology as a pressed button. Absent: a click on it chooses nothing. */
   chosen?: boolean;
