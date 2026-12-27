@@ -85,7 +85,7 @@ export interface Field {
   /**
    * For a value that keeps moving while its source works — a level, a counter: how long it may stay the same (`limit`, seconds) before
    * it is shown as one that has stopped, `stale` for the reason `unchanged`. `since` names the field of the item holding when the value
-   * last changed, as the source says it. A read by `ref` leaves `since` out: its adapter says it (`ResolvedBinding.unchangedSince`).
+   * last changed, as the source says it. Left out — always, for a read by `ref` — the adapter says it, if it knows (`ResolvedBinding.unchangedSince`).
    * A value whose last change is not known is not judged.
    */
   unchanged?: { since?: string; limit: number };

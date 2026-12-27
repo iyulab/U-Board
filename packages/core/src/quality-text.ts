@@ -22,7 +22,7 @@ export const REASON_LABEL: Record<QualityReason, string> = {
   source: 'the source reported an error in its answer',
   throttled: 'rate limited',
   lagging: 'the source has not updated it as often as expected',
-  unchanged: 'the value has stayed the same for longer than expected',
+  unchanged: 'the value has stopped changing',
   pending: 'the source is slow to answer — still reading',
 };
 
@@ -101,7 +101,16 @@ function clip(message: string): string {
 }
 
 /** What `describeQuality` reads from a widget — a `ResolvedWidget` fits as is. */
-export type QualitySummary = Pick<ResolvedWidget, 'quality' | 'reasons' | 'messages' | 'observedAt'>;
+export type QualitySummary = Pick<ResolvedWidget, 'quality' | 'reasons' | 'messages' | 'observedAt' | 'unchangedSince'>;
+
+/** How long ago what is said of a `stale` value began (milliseconds): since when it has been the same when that is its reason
+ *  (`unchanged`), else since it was observed. `undefined` when it is not known, or the value is not `stale`. */
+export function staleFor(widget: QualitySummary, key: string, now: number): number | undefined {
+  if (widget.quality[key] !== 'stale') return undefined;
+  const at = widget.reasons?.[key] === 'unchanged' ? widget.unchangedSince?.[key] : widget.observedAt?.[key];
+  const since = at ? Date.parse(at) : NaN;
+  return Number.isNaN(since) ? undefined : now - since;
+}
 
 export interface DescribeQualityOptions {
   /** The words to use — English by default (`DEFAULT_QUALITY_TEXT`). */
@@ -115,7 +124,7 @@ export interface DescribeQualityOptions {
  * node's title/tooltip and screen-reader announcement, and what a host rendering its own UI can
  * show the same way. `undefined` when every binding is `live` (or there are none). When only one
  * binding is abnormal, this is that binding's label, plus its cause if the adapter reported one and,
- * for a `stale` value, how long ago it was obtained (`observedAt`). Once more than one binding is at
+ * for a `stale` value, how long ago it was obtained (`observedAt`) — or, when it has stopped changing, last changed (`unchangedSince`). Once more than one binding is at
  * fault, the worst-first frame collapses them to one indicator — so this breaks them back out per
  * property, grouped by quality (worst first), keyed by the binding's own prop path (e.g.
  * `data.threshold`). Otherwise a binding that never reaches the widget's displayed value (an unused
@@ -130,26 +139,26 @@ export function describeQuality(
   widget: QualitySummary,
   { text = DEFAULT_QUALITY_TEXT, now = Date.now() }: DescribeQualityOptions = {}
 ): string | undefined {
-  const { quality, reasons = {}, messages = {}, observedAt = {} } = widget;
+  const { quality, reasons = {}, messages = {} } = widget;
   const worst = worstQuality(quality);
   if (!worst) return undefined;
   const baseLabel = text.quality[worst];
   if (!baseLabel) return undefined;
 
   // The cause and, for a stale value, its age — empty when neither is known.
-  const details = (key: string, q: ConnectionQuality): string[] => {
+  const details = (key: string): string[] => {
     const parts: string[] = [];
     const cause = reasons[key] ? text.reason[reasons[key]] : undefined;
     const said = messages[key] ? clip(messages[key]) : undefined;
     if (cause || said) parts.push(cause && said ? `${cause}: ${said}` : (cause ?? said)!);
-    const at = q === 'stale' && observedAt[key] ? Date.parse(observedAt[key]) : NaN;
-    if (!Number.isNaN(at)) parts.push(text.age(now - at));
+    const age = staleFor(widget, key, now);
+    if (age !== undefined) parts.push(text.age(age));
     return parts;
   };
 
   const abnormal = Object.entries(quality).filter(([, q]) => q !== 'live') as [string, ConnectionQuality][];
   if (abnormal.length <= 1) {
-    const parts = abnormal[0] ? details(...abnormal[0]) : [];
+    const parts = abnormal[0] ? details(abnormal[0][0]) : [];
     return parts.length > 0 ? `${baseLabel} (${parts.join(', ')})` : baseLabel;
   }
 
@@ -158,7 +167,7 @@ export function describeQuality(
       const keys = abnormal
         .filter(([, eq]) => eq === q)
         .map(([key]) => {
-          const parts = details(key, q);
+          const parts = details(key);
           return parts.length > 0 ? `${key}: ${parts.join(', ')}` : key;
         });
       return keys.length > 0 ? `${text.quality[q]} (${keys.join('; ')})` : undefined;

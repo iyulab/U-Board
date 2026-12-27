@@ -103,6 +103,8 @@ export interface ResolvedWidget {
   /** When each bound prop's value was obtained from its source (ISO 8601), per prop path, for the
    * `live` and `stale` bindings whose adapter reported it. Absent when none did. */
   observedAt?: Record<string, string>;
+  /** Since when each bound prop marked `unchanged` has been what it is (ISO 8601), per prop path. Absent when none is. */
+  unchangedSince?: Record<string, string>;
   /** What each bound prop's reading said about its value (`ResolvedBinding.meta`), per prop path, for the readings whose adapter
    * gave some. Absent when none did. */
   meta?: Record<string, ValueMeta>;
@@ -142,12 +144,13 @@ export async function resolveWidgetReadings(
   adapters: readonly Adapter[],
   now: number = Date.now()
 ): Promise<{ widget: ResolvedWidget; readings: Record<string, unknown>; live: ReadonlySet<string> }> {
-  const { values: props, quality, reasons, messages, observedAt, meta, readings, live } = await resolveBindings({ ...widget.props }, widget.bindings, adapters, undefined, now);
+  const { values: props, quality, reasons, messages, observedAt, unchangedSince, meta, readings, live } = await resolveBindings({ ...widget.props }, widget.bindings, adapters, undefined, now);
   const resolved: ResolvedWidget = { type: widget.type, props, quality };
   if (widget.tokens !== undefined) resolved.tokens = widget.tokens;
   if (Object.keys(reasons).length > 0) resolved.reasons = reasons;
   if (Object.keys(messages).length > 0) resolved.messages = messages;
   if (Object.keys(observedAt).length > 0) resolved.observedAt = observedAt;
+  if (Object.keys(unchangedSince).length > 0) resolved.unchangedSince = unchangedSince;
   if (Object.keys(meta).length > 0) resolved.meta = meta;
   return { widget: resolved, readings, live };
 }
@@ -159,6 +162,7 @@ export interface ResolvedBindings {
   reasons: Record<string, QualityReason>;
   messages: Record<string, string>;
   observedAt: Record<string, string>;
+  unchangedSince: Record<string, string>;
   meta: Record<string, ValueMeta>;
   /** Per path, the value read from the source — before the binding’s `map` and before `accept` — for the readings
    *  that had one (`live` or `stale`). What a state is named from (`StateRule.from`). */
@@ -185,6 +189,7 @@ export async function resolveBindings(
   const reasons: Record<string, QualityReason> = {};
   const messages: Record<string, string> = {};
   const observedAt: Record<string, string> = {};
+  const unchangedSince: Record<string, string> = {};
   const meta: Record<string, ValueMeta> = {};
   const readings: Record<string, unknown> = {};
   const props = values;
@@ -251,8 +256,10 @@ export async function resolveBindings(
         // Late says more than unchanged: a source that has fallen behind has nothing newer to have changed.
         const stuck = resolved.quality === 'live' && isUnchanged(binding, resolved, now);
         quality[propPath] = stuck ? 'stale' : resolved.quality;
-        if (stuck) reasons[propPath] = 'unchanged';
-        else if (resolved.reason && resolved.quality !== 'live') reasons[propPath] = resolved.reason;
+        if (stuck) {
+          reasons[propPath] = 'unchanged';
+          unchangedSince[propPath] = resolved.unchangedSince!;
+        } else if (resolved.reason && resolved.quality !== 'live') reasons[propPath] = resolved.reason;
         if (resolved.message && resolved.quality !== 'live') messages[propPath] = resolved.message;
         if (resolved.observedAt && resolved.quality !== 'disconnected') observedAt[propPath] = resolved.observedAt;
         const noted = resolved.quality !== 'disconnected' ? metaOf(resolved.meta) : undefined;
@@ -271,9 +278,10 @@ export async function resolveBindings(
     delete reasons[propPath];
     delete messages[propPath];
     delete observedAt[propPath];
+    delete unchangedSince[propPath];
     delete meta[propPath];
   }
-  return { values: props, quality, reasons, messages, observedAt, meta, readings, live };
+  return { values: props, quality, reasons, messages, observedAt, unchangedSince, meta, readings, live };
 }
 
 /**

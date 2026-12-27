@@ -39,7 +39,7 @@ export const KO_LABELS: UBoardLabels = {
       source: '원천이 응답에 오류를 알림',
       throttled: '요청 한도 초과',
       lagging: '원천이 기대만큼 갱신하지 않음',
-      unchanged: '값이 기대보다 오래 그대로임',
+      unchanged: '값이 더 바뀌지 않음',
       pending: '원천 응답이 느려 아직 읽는 중',
     },
     age: ageText('ko'),

@@ -9,7 +9,7 @@ import { ElementView } from './element-view.js';
 import { accentTokens, skinTokens, titleTokens } from './element-template.js';
 import { drawingColor } from '../theme-colors.js';
 import { HELD_STYLE, QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qualityLook } from '../quality-presentation.js';
-import { describeQuality, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
+import { describeQuality, staleFor, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
 import { inputOf, rowOf, type PartInput } from '../board-input.js';
 import { metaLines } from '../value-meta.js';
 import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
@@ -42,15 +42,15 @@ const BADGE_STYLE: CSSProperties = {
 };
 
 /** The few words on a node's mark: the cause of its headline binding's state when the adapter gave
- *  one, else the state; for a stale value, how long ago it was obtained. */
+ *  one, else the state; for a stale value, how long ago it was obtained — or last changed. */
 function badgeText(widget: QualitySummary, key: string, text: QualityText, now: number): string | undefined {
   const quality = widget.quality[key];
   if (!quality || quality === 'live') return undefined;
   const reason = widget.reasons?.[key];
   const what = reason ? text.brief.reason[reason] : text.brief.quality[quality];
   if (!what) return undefined;
-  const observed = quality === 'stale' && widget.observedAt?.[key] ? Date.parse(widget.observedAt[key]) : NaN;
-  return Number.isNaN(observed) ? what : `${what} · ${text.age(now - observed)}`;
+  const age = staleFor(widget, key, now);
+  return age === undefined ? what : `${what} · ${text.age(age)}`;
 }
 
 /**

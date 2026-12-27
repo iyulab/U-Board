@@ -256,9 +256,10 @@ statuses live in `fields`, never in the data. Parts name a read whole (`"pumps"`
 - **`unchanged`** — on a field whose value keeps moving while its source works: how long it may stay the same. `"level":
   { "unchanged": { "since": "changedAt", "limit": 600 } }` marks a level the source still calls current but that last changed more than ten
   minutes ago — a sensor that is stuck — `stale` with reason `unchanged`. `since` names the field of the item holding when the value last
-  changed, as the source says it (a time as `time`'s; one left empty says nothing, and the value is not judged). A board keeps no memory
-  of what it read, so a source that does not say when a value changed cannot be judged by it. It is not the item's `time`, which moves on
-  with every observation. For a read by `ref` leave `since` out: the adapter says it (`ResolvedBinding.unchangedSince`). It is about one value
+  changed, as the source says it (a time as `time`'s; one left empty says nothing, and the value is not judged). A source that does not say
+  is read without `since` — `"unchanged": { "limit": 600 }` —, and the value is judged by what its adapter has seen (`ResolvedBinding.unchangedSince`):
+  the U-Board server remembers since when it has read the same value, an adapter that remembers nothing leaves it unjudged. It is not the item's
+  `time`, which moves on with every observation. A read by `ref` always leaves `since` out. It is about one value
   read from one item — a table or a list marks no value on its own, and the check says so.
 - **A source asked for a given time.** `path` may hold time places, `{{now:yyyyMMdd}}` and `{{now:HHmm}}` — a pattern
   of `yyyy` `MM` `dd` `HH` `mm` with `-` `.` `:` `_` `T` between — that each request fills in on `zone`'s clock, at the
@@ -783,7 +784,7 @@ Why a value is not `live`, reported by the adapter when it can tell. Each names 
 - `lagging` — the source answered, but its latest value is older than the read's `fresh`: the source has stopped or
   fallen behind updating — neither the network nor the board needs attention.
 - `unchanged` — the source answered with a value it calls current, and it has been the same for longer than the field's `unchanged` allows:
-  what measures it may be stuck. A value that is late as well is `lagging`.
+  what measures it may be stuck. Its age is told from when it last changed (`unchangedSince`), not from when it was observed. A value that is late as well is `lagging`.
 - `pending` — the source is being read and has not answered yet, with no earlier answer to show meanwhile. Nothing
   needs fixing; the next refresh shows the value.
 
@@ -950,6 +951,7 @@ interface ResolvedWidget {
   reasons?: Record<string, QualityReason>;
   messages?: Record<string, string>;
   observedAt?: Record<string, string>;
+  unchangedSince?: Record<string, string>; // of the bindings marked `unchanged`
 }
 ```
 

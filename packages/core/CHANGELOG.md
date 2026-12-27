@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `unchanged` without `since` on a field of an HTTP read: `"unchanged": { "limit": 600 }` judges the value by what the adapter reading it has seen (`ResolvedBinding.unchangedSince`), for a source that does not say when a value last changed. An adapter that remembers nothing leaves it unjudged.
+
+### Changed
+
+- A value marked `unchanged` says how long ago it last changed — «Not changing · 7 hours ago» —, on its mark and in its description. It said how long ago it was observed, which for such a value is a moment ago. A `ResolvedWidget` carries the time as `unchangedSince`.
+
 ## [0.53.0] - 2026-12-28
 
 ### Added

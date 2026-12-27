@@ -630,6 +630,17 @@ describe('toCanvasKit', () => {
       expect(badge?.props.children).toBe('Source behind · 1 minute ago');
     });
 
+    it('says of a value that is stuck when it last changed, not when it was last observed', () => {
+      const badge = badgeFor(
+        {
+          quality: { 'data.value': 'stale' }, reasons: { 'data.value': 'unchanged' },
+          observedAt: { 'data.value': minuteAgo }, unchangedSince: { 'data.value': '2026-10-12T15:33:00Z' },
+        },
+        { now }
+      );
+      expect(badge?.props.children).toBe('Not changing · 7 hours ago');
+    });
+
     it('names a source that does not answer in other words than one that is behind — they call for different people', () => {
       const behind = badgeFor({ quality: { 'data.value': 'stale' }, reasons: { 'data.value': 'lagging' } });
       const unreachable = badgeFor({ quality: { 'data.value': 'stale' }, reasons: { 'data.value': 'transport' } });

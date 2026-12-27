@@ -133,7 +133,7 @@ export function boardSchema(): Schema {
             required: ['limit'],
             additionalProperties: false,
             properties: {
-              since: { type: 'string', minLength: 1, description: 'The field of the item holding when the value last changed, as the source says it. Left out for a ref read, whose adapter says it.' },
+              since: { type: 'string', minLength: 1, description: 'The field of the item holding when the value last changed, as the source says it. Left out: as the server or the adapter that reads it has seen.' },
               limit: { type: 'number', exclusiveMinimum: 0, description: 'Seconds it may stay the same.' },
             },
             description: 'For a value that keeps moving while its source works: longer than limit without a change, it is marked as stopped.',

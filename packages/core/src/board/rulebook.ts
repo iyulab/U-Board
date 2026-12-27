@@ -60,7 +60,7 @@ ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.propertie
 
 A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) one item of it (\`"pumps[P1]"\`, by its \`key\`) or a list in that item (\`"pumps[P1].log"\`, a field with \`items\`). Data stays raw —
 names, units, places and statuses live in \`fields\`. \`variables\` take values from outside: \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text. A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
-read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. Set \`fresh\` only when you know how often the source changes: older is marked late. A field that must keep moving: \`unchanged: { "since": "<field: last change>", "limit": 600 }\` marks one stuck.
+read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. Set \`fresh\` only when you know how often the source changes: older is marked late. A field that must keep moving: \`unchanged: { "since"?: "<field: last change>", "limit": 600 }\` marks one stuck.
 
 ${keys('query')}
 

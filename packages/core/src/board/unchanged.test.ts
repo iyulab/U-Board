@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { Adapter, ResolvedBinding } from '../adapter.js';
+import type { Adapter, ResolvedBinding, ResolvedWidget } from '../adapter.js';
 import { isHttpRef, readHttpRef, resolvedReading, type HttpRef } from '../http-ref.js';
+import { describeQuality } from '../quality-text.js';
 import { qualityLook } from '../quality-presentation.js';
 import { resolveDocument, type ResolvedGridView } from '../resolve-document.js';
 import type { GridView } from '../view-document.js';
@@ -54,6 +55,18 @@ describe('a value that has stayed the same for too long', () => {
     expect((await read(parsed, own({}))).quality).toBe('live');
   });
 
+  it('is judged without "since" by what the adapter has seen, and says since when', async () => {
+    const b = board({}, { limit: 600 });
+    expect(issues(b)).toEqual([]);
+    const seen = (unchangedSince?: string): Adapter => ({ id: 'plant', resolve: async () => ({ value: 3.2, quality: 'live', observedAt: '2026-05-01T12:00:00Z', unchangedSince }) });
+    expect((await read(b, seen('2026-05-01T05:00:00Z'))).reason).toBe('unchanged');
+    expect((await read(b, seen())).quality).toBe('live');
+    const doc = await resolveDocument(toViewDocument(b, { keysOf: () => [] }) as GridView, [seen('2026-05-01T05:00:00Z')], NOW) as ResolvedGridView;
+    const { widget } = doc.items[0] as unknown as { widget: ResolvedWidget };
+    expect(widget.unchangedSince).toEqual({ 'data.value': '2026-05-01T05:00:00Z' });
+    expect(describeQuality(widget, { now: NOW })).toBe('stale — showing last known value (the value has stopped changing, 7 hours ago)');
+  });
+
   it('looks like a late value, not a remembered one', () => {
     expect(qualityLook('stale', 'unchanged')).toBe('lagging');
     expect(qualityLook('stale', 'transport')).toBe('stale');
@@ -62,7 +75,7 @@ describe('a value that has stayed the same for too long', () => {
   it('is refused half written, and advised where a row would not show it', () => {
     const at = '/data/tanks/fields/level/unchanged';
     expect(issues(board({}, 600))).toContain(at);
-    expect(issues(board({}, { limit: 600 }))).toContain(`${at}/since`);
+    expect(issues(board({}, { since: '/changedAt', limit: 600 }))).toContain(`${at}/since`);
     expect(issues(board({}, { since: 'changedAt', limit: 0 }))).toContain(`${at}/limit`);
     expect(issues(board({}, { since: 'at', limit: 600 }), true)).toContain(`${at}/since`);
     expect(issues(board({}, undefined, { as: 'table', of: 'tanks', show: ['level'] }), true)).toContain('/parts/s/show');
