@@ -6,8 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A part reads a list inside one item: `"of": "pumps[P1].readings"` (or `"pumps[$pump].readings"`), where the field `readings` says what its items' fields mean with `items`. A chart or a table then draws the rows that item holds — the detail of a chosen item, from one read. Before, the only parts that could read such a list were the ones a group makes per item of it.
+
 ### Fixed
 
+- An item named by its place, in a list with no `key`, is read with its own `time`. The time was looked for at the top of the answer, and the part read `disconnected`.
 - In a grid, an element with a `click` trigger and no words in its drawing is named by its part id, as on a canvas. It was a button without a name.
 
 ## [0.51.1] - 2026-12-26

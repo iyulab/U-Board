@@ -21,6 +21,7 @@ import { FONT_FAMILY, FONT_SRC, MAX_FONTS, MAX_INLINE_FONT } from './fonts.js';
 import { THEME_COLORS, isThemeColor } from '../theme-colors.js';
 import { parseTemplate } from '../elements/template.js';
 import { unknownKeys } from './schema-keys.js';
+import { readNamed } from './read-name.js';
 
 /**
  * A problem in a board: where (a JSON Pointer) and what to write instead. A `hint` is advice — the board is right as
@@ -85,9 +86,6 @@ const drawsRows = (kind: string) => kind.startsWith('chart.') || ['list', 'table
 
 /** The spans (twelfths) that take whole columns of a cell `cell` columns wide. */
 const spanSteps = (cell: number) => list(Array.from({ length: 12 }, (_, i) => i + 1).filter(s => (cell * s) % 12 === 0).map(String));
-
-/** `<data>` or `<data>[<key>]` — the one way a part names what it shows. */
-const OF = /^([\w-]+)(?:\[([^\]]+)\])?$/;
 
 /** What a board says at its top, in the order it is written. */
 /** The options of a part that name a field of each item it shows, by kind — where `"key"` is not one. */
@@ -460,9 +458,19 @@ export function validateBoard(input: unknown): BoardIssue[] {
     }
   }
 
+  /** The lists inside an item that parts read (`of: "pumps[P1].readings"`), each as a data of its own, by how it is written. */
+  const inner: Record<string, Obj> = {};
+  /** A data by name, or a list inside an item of one. */
+  const readOf = (name: string): unknown => data[name] ?? inner[name];
+  /** The name `readOf` knows what an `of` reads by. */
+  const readKey = (of: string): string | undefined => {
+    const named = readNamed(of);
+    return named?.field === undefined ? named?.data : of;
+  };
+
   /** The field a data read declares, by name. */
   const fieldOf = (query: string, name: string): Obj | undefined => {
-    const q = data[query];
+    const q = readOf(query);
     const fields = isObj(q) && isObj(q.fields) ? q.fields : {};
     return isObj(fields[name]) ? fields[name] : undefined;
   };
@@ -888,13 +896,13 @@ export function validateBoard(input: unknown): BoardIssue[] {
       const value = part[option];
       const hole = typeof value === 'string' ? /^\{\{\s*([\w.-]+)\s*\}\}$/.exec(value)?.[1] : undefined;
       if (hole !== undefined) {
-        const q0 = data[reads];
+        const q0 = readOf(reads);
         const keyName = isObj(q0) && typeof q0.key === 'string' && q0.key !== '' ? q0.key : undefined;
         const name = hole === 'key' && keyName !== undefined ? keyName : hole;
         fail(`${at}/${option}`, `"${String(value)}" is a template, not a field — "${option}" names a field of each item: write "${name}", without the braces${hole === 'key' ? ` (the items of "${reads}" are named by ${keyName !== undefined ? `their "${keyName}" field` : 'their key'})` : ''}`);
       }
     }
-    const q = data[reads];
+    const q = readOf(reads);
     const keyField = isObj(q) && typeof q.key === 'string' && q.key !== '' && q.key !== 'key' ? q.key : undefined;
     if (keyField === undefined || fieldOf(reads, 'key') !== undefined) return;
     for (const option of options) {
@@ -981,7 +989,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         continue;
       }
       // The whole list is no item: a field of its items has no value there, unless it is computed from them or says where it lives.
-      const query = data[reads];
+      const query = readOf(reads);
       const field = isObj(query) && isObj(query.fields) ? query.fields[m[1]!] : undefined;
       if (part.of === reads && isObj(query) && query.list !== undefined && query.pivot === undefined && !(isObj(field) && (field.derive !== undefined || field.at !== undefined))) {
         fail(bindAt, `"${reads}" is a list, and "${m[1]!}" a field of one item of it — one element per item: "each": "${reads}" in place of "of"; the whole list in one element: a read of the same path with no "list", and the field that holds the list bound to a "list" prop`);
@@ -993,19 +1001,32 @@ export function validateBoard(input: unknown): BoardIssue[] {
 
   /** The data an `of` reads, when it names one. */
   const checkOf = (of: unknown, at: string): string | undefined => {
-    const m = typeof of === 'string' ? OF.exec(of) : null;
-    if (!m) {
+    const named = typeof of === 'string' ? readNamed(of) : undefined;
+    if (!named) {
       const slash = typeof of === 'string' ? of.indexOf('/') : -1;
       fail(at, slash > 0
         ? `an item of data is written "${(of as string).slice(0, slash)}[${(of as string).slice(slash + 1)}]" — "/" is only in the ids of parts "each" makes`
-        : `"${String(of)}" is not "<data>" or "<data>[<key>]"`);
+        : typeof of === 'string' && /^[\w-]+\.[\w-]+$/.test(of)
+          ? `"${of}" names a list inside no item — pick the item first, "${of.replace('.', '[<key>].')}"; a list beside the items is a read of its own, with "list"`
+          : `"${String(of)}" is not "<data>", "<data>[<key>]" or "<data>[<key>].<field>"`);
       return undefined;
     }
-    const q = data[m[1]!];
-    if (!isObj(q)) { fail(at, `no data "${m[1]}" — data: ${list(Object.keys(data))}`); return undefined; }
-    if (m[2] !== undefined && q.list === undefined) fail(at, `"${m[1]}" has no "list", so it has no items to name — write "${m[1]}"`);
-    if (m[2] !== undefined && q.pivot !== undefined) fail(at, `"${m[1]}" is pivoted into one item — write "${m[1]}" and name its fields`);
-    return m[1];
+    const { data: name, item, field } = named;
+    const q = data[name];
+    if (!isObj(q)) { fail(at, `no data "${name}" — data: ${list(Object.keys(data))}`); return undefined; }
+    if (item !== undefined && q.list === undefined) { fail(at, `"${name}" has no "list", so it has no items to name — ${field === undefined ? `write "${name}"` : `the list its answer holds is a read of its own, with "list": "/${field}"`}`); return field === undefined ? name : undefined; }
+    if (item !== undefined && q.pivot !== undefined) { fail(at, `"${name}" is pivoted into one item — write "${name}" and name its fields`); return field === undefined ? name : undefined; }
+    if (field === undefined) return name;
+    // The list a field of the item holds: what its items' fields mean is what the field's "items" say.
+    const holder = fieldOf(name, field);
+    if (holder === undefined || !isObj(holder.items)) {
+      const holders = Object.entries(isObj(q.fields) ? q.fields : {}).filter(([, f]) => isObj(f) && isObj(f.items)).map(([n]) => n);
+      fail(at, `"${field}" is not declared as a list the items of "${name}" hold — say what its items' fields mean: "fields": { "${field}": { "items": { "<field>": {} } } }${holders.length > 0 ? ` (declared: ${list(holders)})` : ''}`);
+      return undefined;
+    }
+    if (holder.key !== undefined && q.key === undefined) fail(at, `"${field}" names its items by a "key", and "${name}" has none — give "${name}" a "key" too`);
+    inner[of as string] = { list: holder.at ?? `/${field}`, fields: holder.items, ...(holder.key !== undefined ? { key: holder.key } : {}) };
+    return of as string;
   };
 
   /** A read that is one item, said as a message says it — or `undefined` when it is rows, or cannot be told (a pointer into the list
@@ -1416,7 +1437,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
   const checkStatusOf = (holder: Obj, at: string, status: unknown, list = false) => {
     const part = targetOf(holder.part, `${at}/part`, !list);
     if (part) {
-      const reads = typeof part.of === 'string' ? OF.exec(part.of)?.[1] : typeof part.each === 'string' ? part.each : undefined;
+      const reads = typeof part.of === 'string' ? readKey(part.of) : typeof part.each === 'string' ? part.each : undefined;
       if (holder.field === undefined) {
         if (part.as !== 'status-card' && part.state === undefined) {
           fail(`${at}/field`, `a ${String(part.as)} has no state of its own — say whose state: "field": "<a field of what it reads, with a state>"`);

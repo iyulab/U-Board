@@ -85,6 +85,7 @@ import { chartMapping, partKind } from './kinds.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 import { TONES } from './types.js';
 import { groupReach } from './group-reach.js';
+import { readNamed } from './read-name.js';
 import { NUMERAL_SCALES, numeralTokens, type NumeralScale } from '../numerals.js';
 import type { Board, CanvasLayout, DataPlace, FlowPlace, RelativeRule, ElementDefinition as BoardElementDefinition, Expanded, Field as WrittenField, GridItem as BoardGridItem, Link, Meter, Part, Place, Query as WrittenQuery, Shape, StateRule, Status, Tone, Trigger, ValueMapping } from './types.js';
 
@@ -195,7 +196,8 @@ function valueAtPointer(item: unknown, pointer: string): unknown {
 
 /** A list inside an item, read as a data of its own: `base` is the data it is in, `outer` the item of it (its key, or its
  *  place when it has none) and `within` the pointer in that item where the list is. Its fields are what the list field's
- *  `items` say. It exists only for the parts a group draws per item of it (`each: '/assets'`). */
+ *  `items` say. It exists for the parts a group draws per item of it (`each: '/assets'`) and for a part that reads it whole
+ *  (`of: "pumps[P1].readings"`). */
 interface DerivedQuery extends Query {
   baseName: string;
   base: Query;
@@ -241,17 +243,28 @@ function readOf(data: Record<string, Query>, query: string, item: string | undef
   return { adapter: q.from, ref: refFor(q, query, item, field, valueAt, at) };
 }
 
+/** Where the time an item was observed is read from: inside the item — which, in a list that names its items by their place, is
+ *  not picked out, so the pointer starts at the answer. */
+function timePath(q: Query, item: string | undefined): string {
+  const within = q.fields?.[q.time!]?.at ?? `/${q.time}`;
+  return item !== undefined && q.key === undefined && q.pivot === undefined ? `${q.list}/${item}${within}` : within;
+}
+
 /** An HTTP connector's reference: the request, the item, the value in it, and how current it must be. */
 function refFor(q: Query, query: string, item: string | undefined, field: string | undefined, valueAt: string | undefined, at: string): HttpRef {
   const ref: HttpRef = { path: q.path! };
   const derived = (q as DerivedQuery).within !== undefined ? (q as DerivedQuery) : undefined;
   const { members, key } = derived?.base ?? q;
   if (members !== undefined && key !== undefined) ref.members = { key, ...(members !== true ? { value: members.value } : {}) };
-  if (derived !== undefined && item !== undefined) {
-    // An item of a list inside an item (`each: '/assets'` in a group): the outer item, then the list in it and the place
-    // of this one — the value is read from the one answer, never asked for again.
+  if (derived !== undefined) {
+    // A list inside an item, whole or one item of it (`each: '/assets'` in a group): the outer item, then the list in it and
+    // the place of this one — the value is read from the one answer, never asked for again.
     const base = derived.base;
-    if (base.key !== undefined) {
+    if (item === undefined) {
+      if (valueAt !== undefined) throw new PictureError(at, `"${field}" of every item of "${query}" is not one value — read the list`);
+      if (base.key !== undefined) ref.item = { list: base.list!, where: { ...base.where, [base.key]: derived.outer } };
+      ref.valuePath = `${base.key !== undefined ? '' : `${base.list}/${derived.outer}`}${derived.within}`;
+    } else if (base.key !== undefined) {
       ref.item = { list: base.list!, where: { ...base.where, [base.key]: derived.outer } };
       if (derived.key !== undefined) {
         // A list field with a `key` names its items by that field, so the one read is found by it, not by its place.
@@ -263,7 +276,7 @@ function refFor(q: Query, query: string, item: string | undefined, field: string
     } else {
       ref.valuePath = `${base.list}/${derived.outer}${derived.within}/${item}${valueAt ?? ''}`;
     }
-    if (base.time !== undefined) ref.observedAtPath = base.fields?.[base.time]?.at ?? `/${base.time}`;
+    if (base.time !== undefined) ref.observedAtPath = timePath(base, derived.outer);
     if (base.zone !== undefined) ref.timeZone = base.zone;
     if (base.fresh !== undefined) ref.maxAgeSeconds = base.fresh;
     return ref;
@@ -290,7 +303,7 @@ function refFor(q: Query, query: string, item: string | undefined, field: string
     }
   }
   // The time the source observed a value is the item's — a whole list has one per row, not one of its own.
-  if (q.time !== undefined && (item !== undefined || q.list === undefined || q.pivot !== undefined)) ref.observedAtPath = q.fields?.[q.time]?.at ?? `/${q.time}`;
+  if (q.time !== undefined && (item !== undefined || q.list === undefined || q.pivot !== undefined)) ref.observedAtPath = timePath(q, item);
   // The whole list is as old as the answer says it is.
   else if (q.answerTime !== undefined && item === undefined && q.where === undefined && field === undefined) ref.observedAtPath = q.answerTime;
   if (q.zone !== undefined) ref.timeZone = q.zone;
@@ -357,10 +370,26 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
 
   // ── what a part reads ──
 
-  /** The data an `of` names, and the item when it names one. */
+  /** The data an `of` names, and the item when it names one — or the list inside that item. */
   const target = (of: string): { query: string; item?: string } => {
-    const m = /^([\w-]+)(?:\[([^\]]+)\])?$/.exec(of)!;
-    return m[2] === undefined ? { query: m[1]! } : { query: m[1]!, item: m[2] };
+    const { data: query, item, field } = readNamed(of)!;
+    if (item === undefined) return { query };
+    if (field === undefined) return { query, item };
+    // A list the item holds is read whole, as a data of its own.
+    return { query: innerList({ query, item }, data[query]!.fields?.[field]?.at ?? `/${field}`) };
+  };
+
+  /** The field of a data's items that holds the list at `pointer`, when one is declared. */
+  const holderOf = (base: Query, pointer: string): Field | undefined => Object.entries(base.fields ?? {}).find(([name, f]) => (f.at ?? `/${name}`) === pointer)?.[1];
+
+  /** The name the list at `pointer` in an item is read by, as a data of its own. */
+  const innerList = (outer: { query: string; item: string }, pointer: string): string => {
+    const base = data[outer.query]!;
+    const holder = holderOf(base, pointer);
+    const name = `${outer.query}[${outer.item}]${pointer}`;
+    const derived: DerivedQuery = { from: base.from, ...(base.path !== undefined ? { path: base.path } : {}), list: pointer, fields: holder?.items ?? {}, ...(holder?.key !== undefined ? { key: holder.key } : {}), baseName: outer.query, base, outer: outer.item, within: pointer };
+    data[name] ??= derived;
+    return name;
   };
 
   /** Where a binding reads, for a part of this board. */
@@ -1016,16 +1045,11 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     if (base.list === undefined || base.path === undefined) {
       throw new PictureError(at, `"each": "${pointer}" reads a list inside an item of "${reads.query}" — a data read of a connector's "path" with a "list"`);
     }
-    const name = `${reads.query}[${reads.item}]${pointer}`;
-    if (data[name] === undefined) {
-      const holder = Object.entries(base.fields ?? {}).find(([n, f]) => (f.at ?? `/${n}`) === pointer)?.[1];
-      if (holder?.key !== undefined && base.key === undefined) {
+    const holder = holderOf(base, pointer);
+    if (holder?.key !== undefined && base.key === undefined) {
         throw new PictureError(at, `"each": "${pointer}" reads a list whose items are named by a "key" inside an item of "${reads.query}", which has none — an item named by its place cannot be found again when the list changes; give "${reads.query}" a "key" too`);
-      }
-      const derived: DerivedQuery = { from: base.from, path: base.path, fields: holder?.items ?? {}, ...(holder?.key !== undefined ? { key: holder.key } : {}), baseName: reads.query, base, outer: reads.item, within: pointer };
-      data[name] = derived;
     }
-    return name;
+    return innerList({ query: reads.query, item: reads.item }, pointer);
   };
 
   /** The items of a data the caller can tell: its rows — for a list inside an item, the ones in that item of its data. */

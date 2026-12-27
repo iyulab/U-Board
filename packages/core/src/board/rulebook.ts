@@ -58,7 +58,7 @@ ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.propertie
 
     `## data — read once, give meaning once
 
-A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) or one item of it (\`"pumps[P1]"\`, by its \`key\`). Data stays raw —
+A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) one item of it (\`"pumps[P1]"\`, by its \`key\`) or a list in that item (\`"pumps[P1].log"\`, a field with \`items\`). Data stays raw —
 names, units, places and statuses live in \`fields\`. \`variables\` take values from outside: \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text. A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
 read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. Set \`fresh\` only when you know how often the source changes: older is marked late.
 
@@ -108,7 +108,6 @@ ${keys('groupLink')}`,
 
     `## The look
 
-A board is judged by eye, as a designer's finished work.
 - Choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
 - Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a gauge, a short list, the legend (in the marks the tiles use). Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
 - One hero — what the viewer came for — in figures of 130–300 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.

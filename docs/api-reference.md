@@ -224,7 +224,8 @@ type ValueMapping = Record<string, string> | (string | number)[];
 
 A data read is read once, for every part that shows it. Data stays as the source sends it: names, units, digits and
 statuses live in `fields`, never in the data. Parts name a read whole (`"pumps"`) or one item of it
-(`"pumps[P1]"`, by its `key`; without a `key`, by its place in the list).
+(`"pumps[P1]"`, by its `key`; without a `key`, by its place in the list) — or a list that item holds
+(`"pumps[P1].readings"`).
 
 - **An HTTP connector** is asked a `path`, relative to the connector's address — a path starting with one `/`, with
   its query. `list` points at the items in the answer; `where` keeps the items whose fields equal those values
@@ -291,6 +292,10 @@ statuses live in `fields`, never in the data. Parts name a read whole (`"pumps"`
   an item named by its place in the list — and reads it from the answer the group's item came with. It is placed in the group's
   `place` by item (`{ "0": [x, y, w, h] }`) or by the fields of its items (`{ "at": ["x", "y"], … }`); its fields are the list
   field's `items`.
+- **A list inside an item, read whole.** `"of": "pumps[P1].readings"` gives a part the list the field `readings` of that one item
+  holds, as rows: a chart of the forecast, a table of the steps. The field says what its items' fields mean (`"readings": { "items":
+  { "day": {}, "flow": { "unit": "m³/h" } } }`), and the part names those. With a variable for the item (`"pumps[$pump].readings"`)
+  one board is the detail of whichever item is chosen. The list is as current as the item it is in.
 
 ### `parts` — what is shown, of which data
 
@@ -298,7 +303,7 @@ statuses live in `fields`, never in the data. Parts name a read whole (`"pumps"`
 interface Part {
   as?: string;                  // the kind
   use?: string;                 // a preset whose settings this part takes; its own win
-  of?: string;                  // '<data>' for the whole, '<data>[<key>]' for one item
+  of?: string;                  // '<data>' for the whole, '<data>[<key>]' for one item, '<data>[<key>].<field>' for a list in it
   each?: string;                // a data list: one part per item, ids '<part>/<key>'
   title?: string;
   show?: string | string[];     // the fields it shows

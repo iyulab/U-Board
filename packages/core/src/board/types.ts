@@ -148,7 +148,8 @@ export interface Query {
 export interface Part {
   as?: string;
   use?: string;
-  /** `<data>[<key>]` for one item, `<data>` for the whole list or object. */
+  /** `<data>[<key>]` for one item, `<data>` for the whole list or object, `<data>[<key>].<field>` for the list a field of
+   *  that item holds — one that says what its items mean (`items`). */
   of?: string;
   each?: string;
   title?: string;
