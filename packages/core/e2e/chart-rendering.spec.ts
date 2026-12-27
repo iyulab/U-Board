@@ -13,23 +13,6 @@ async function waitForWidgets(page: Page) {
   await page.waitForFunction(() => customElements.get('u-widget') !== undefined, { timeout: 10_000 });
 }
 
-/** Whether a selector exists anywhere in an overlay's u-widget shadow tree (u-widgets nests a
- * second shadow root per widget kind under the outer <u-widget> shadow root). */
-async function overlayShadowHas(page: Page, overlayTestId: string, selector: string): Promise<boolean> {
-  return page.evaluate(
-    ([testId, sel]) => {
-      const host = document.querySelector(`[data-testid="${testId}"] u-widget`);
-      if (!host?.shadowRoot) return false;
-      if (host.shadowRoot.querySelector(sel)) return true;
-      for (const child of host.shadowRoot.querySelectorAll('*')) {
-        if (child.shadowRoot?.querySelector(sel)) return true;
-      }
-      return false;
-    },
-    [overlayTestId, selector] as const
-  );
-}
-
 async function overlayShadowText(page: Page, overlayTestId: string): Promise<string> {
   return page.evaluate((testId) => {
     const host = document.querySelector(`[data-testid="${testId}"] u-widget`);
@@ -45,7 +28,10 @@ async function overlayShadowText(page: Page, overlayTestId: string): Promise<str
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await waitForWidgets(page);
-  await page.waitForTimeout(1000); // let the async chart render settle, matches u-widgets' own e2e convention
+  // Charts draw some time after the page answers — on a loaded machine, seconds: wait for the drawing, not for a time.
+  // (A locator looks through the widgets' shadow roots.)
+  for (const id of ['pump-a-load-trend', 'small-chart']) await page.locator(`[data-testid="overlay-${id}"] canvas`).first().waitFor({ state: 'attached', timeout: 20_000 });
+  await page.locator('[data-testid="overlay-small-gauge"] svg.gauge-svg').waitFor({ state: 'attached', timeout: 20_000 });
 });
 
 test('page loads without JS errors', async ({ page }) => {
@@ -61,8 +47,7 @@ test('the demo document\'s chart.line node renders a canvas, not the "Unknown wi
   // as a canvas-kit viewer overlay, data-testid="overlay-<node.id>", not a plain DOM id.
   const overlayTestId = 'overlay-pump-a-load-trend';
 
-  const hasCanvas = await overlayShadowHas(page, overlayTestId, 'canvas');
-  expect(hasCanvas).toBe(true);
+  await expect(page.locator(`[data-testid="${overlayTestId}"] canvas`).first()).toBeAttached();
 
   const text = await overlayShadowText(page, overlayTestId);
   expect(text).not.toContain('Unknown widget');
@@ -82,44 +67,48 @@ async function heights(page: Page, nodeId: string) {
 // A node's box is the author's: its widget fills it, rather than keeping its own default height and
 // leaving the box half empty.
 test('a widget fills a node taller than its own default — the chart is as tall as the node', async ({ page }) => {
-  const sizes = await heights(page, 'pump-a-load-trend');
-  expect(sizes.overlay).toBeGreaterThan(0);
-  expect(Math.abs(sizes.widget - sizes.overlay)).toBeLessThan(2);
+  await expect(async () => {
+    const sizes = await heights(page, 'pump-a-load-trend');
+    expect(sizes.overlay).toBeGreaterThan(0);
+    expect(Math.abs(sizes.widget - sizes.overlay)).toBeLessThan(2);
+  }).toPass({ timeout: 10_000 });
 });
 
 // …and stays inside a node smaller than it would draw itself: nothing spills over a neighbour. The widget
 // fits the box rather than being cut by it — a gauge's whole dial is in view with nothing scrolled away,
 // and a chart keeps a plot to read rather than one pressed flat.
 test('a widget stays whole inside a node smaller than its own size', async ({ page }) => {
-  for (const id of ['small-chart', 'small-gauge']) {
-    const sizes = await heights(page, id);
-    expect(Math.abs(sizes.widget - sizes.overlay), id).toBeLessThan(2);
-  }
+  await expect(async () => {
+    for (const id of ['small-chart', 'small-gauge']) {
+      const sizes = await heights(page, id);
+      expect(Math.abs(sizes.widget - sizes.overlay), id).toBeLessThan(2);
+    }
 
-  const fit = await page.evaluate(() => {
-    const overlay = (id: string) => document.querySelector(`[data-testid="overlay-${id}"]`) as HTMLElement;
-    const deep = (root: ParentNode, sel: string): Element | null => {
-      const hit = root.querySelector(sel);
-      if (hit) return hit;
-      for (const el of Array.from(root.querySelectorAll('*'))) {
-        if (el.shadowRoot) { const d = deep(el.shadowRoot, sel); if (d) return d; }
-      }
-      return null;
-    };
-    const gaugeBox = overlay('small-gauge').getBoundingClientRect();
-    const dial = deep(overlay('small-gauge'), 'svg.gauge-svg')!.getBoundingClientRect();
-    const scroller = deep(overlay('small-gauge'), '.gauge-container') as HTMLElement;
-    type Grid = { coordinateSystem: { getRect(): { height: number } } };
-    const chart = deep(overlay('small-chart'), 'uw-chart') as HTMLElement & {
-      _chart?: { getModel(): { getComponent(t: string): Grid } };
-    };
-    return {
-      dialInside: dial.bottom <= gaugeBox.bottom + 1 && dial.top >= gaugeBox.top - 1,
-      dialScrolls: scroller.scrollHeight > scroller.clientHeight + 1,
-      plot: chart._chart?.getModel().getComponent('grid').coordinateSystem.getRect().height ?? 0,
-    };
-  });
-  expect(fit.dialInside, JSON.stringify(fit)).toBe(true);
-  expect(fit.dialScrolls, JSON.stringify(fit)).toBe(false);
-  expect(fit.plot, JSON.stringify(fit)).toBeGreaterThan(40);
+    const fit = await page.evaluate(() => {
+      const overlay = (id: string) => document.querySelector(`[data-testid="overlay-${id}"]`) as HTMLElement;
+      const deep = (root: ParentNode, sel: string): Element | null => {
+        const hit = root.querySelector(sel);
+        if (hit) return hit;
+        for (const el of Array.from(root.querySelectorAll('*'))) {
+          if (el.shadowRoot) { const d = deep(el.shadowRoot, sel); if (d) return d; }
+        }
+        return null;
+      };
+      const gaugeBox = overlay('small-gauge').getBoundingClientRect();
+      const dial = deep(overlay('small-gauge'), 'svg.gauge-svg')!.getBoundingClientRect();
+      const scroller = deep(overlay('small-gauge'), '.gauge-container') as HTMLElement;
+      type Grid = { coordinateSystem: { getRect(): { height: number } } };
+      const chart = deep(overlay('small-chart'), 'uw-chart') as HTMLElement & {
+        _chart?: { getModel(): { getComponent(t: string): Grid } };
+      };
+      return {
+        dialInside: dial.bottom <= gaugeBox.bottom + 1 && dial.top >= gaugeBox.top - 1,
+        dialScrolls: scroller.scrollHeight > scroller.clientHeight + 1,
+        plot: chart._chart?.getModel().getComponent('grid').coordinateSystem.getRect().height ?? 0,
+      };
+    });
+    expect(fit.dialInside, JSON.stringify(fit)).toBe(true);
+    expect(fit.dialScrolls, JSON.stringify(fit)).toBe(false);
+    expect(fit.plot, JSON.stringify(fit)).toBeGreaterThan(40);
+  }).toPass({ timeout: 10_000 });
 });
