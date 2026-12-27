@@ -360,9 +360,13 @@ export function withItemFields(fields: Record<string, ItemField>, value: unknown
       return undefined;
     }
   };
-  const gain = (item: unknown) => (isObject(item) && !Array.isArray(item)
-    ? { ...item, ...Object.fromEntries(entries.map(([name, f]) => [name, f.map ? mapField(f.map, read(item, f.from), now) : read(item, f.from)])) }
-    : item);
+  const fieldsOf = entries.filter(([, f]) => typeof f.text !== 'string');
+  const texts = entries.filter(([, f]) => typeof f.text === 'string');
+  const gain = (item: unknown) => {
+    if (!isObject(item) || Array.isArray(item)) return item;
+    const gained = { ...item, ...Object.fromEntries(fieldsOf.map(([name, f]) => [name, f.map ? mapField(f.map, read(item, f.from), now) : read(item, f.from)])) };
+    return texts.length === 0 ? gained : { ...gained, ...Object.fromEntries(texts.map(([name, f]) => [name, writeText(f.text!, gained)])) };
+  };
   return Array.isArray(value) ? value.map(gain) : gain(value);
 }
 

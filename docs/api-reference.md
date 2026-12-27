@@ -342,7 +342,10 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
   `label`, `value`, `group` …) naming fields of the rows they read. A `chart.bar`, `chart.line` or `chart.area` takes what
   its `y` fields declare, unless the part says otherwise: each series its field's `label` (over it, `series[].label`), the
   value axis, value labels and tooltip the fields' `format` or `digits` (over it, `yFormat` — `xFormat` when `horizontal`)
-  and `unit`. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.
+  and `unit`. A line of its `referenceLines` has its value written in it, or reads it: `{ "of": "limits[A]", "value": { "field": "max" },
+  "label": "Upper {{max}}" }` is one line, `"of": "limits"` one per item of the list, and a field computed over a list (`derive`) one of the
+  whole list; `axis`, `color` and `style` are written as on any line. Until its value is read the line is not drawn, and the chart carries
+  the mark of a read that failed. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.
 - **The board's own**: `marker` — a point on a canvas in its status, with a label (`shape`, or `symbol` naming one of
   the board's symbols; `labelAt`: `right` · `left` · `above` · `below` — or `auto`, the first of below, right, above, left that none of its links leaves — puts the point at the middle of the part's box and
   its words on that side of it, so a link to the part meets the point — without it the point is at the box's left, the

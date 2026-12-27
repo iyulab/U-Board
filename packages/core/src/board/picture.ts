@@ -530,21 +530,67 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     if (reads.item === undefined && q.list !== undefined) {
       throw new PictureError(at, `a text of fields reads one item — "${reads.query}" is a list: write "${reads.query}[<key>]"`);
     }
-    const gained: Record<string, ItemField> = {};
-    const written = t.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_m, name: string) => {
-      if (name === 'key') return reads.item ?? '';
-      const f = fieldOf(reads.query, name);
-      Object.assign(gained, gainOf(reads.query, name));
-      if (f.names !== undefined) gained[`${name}$name`] = { from: sourceOf(reads.query, name), map: mapOf(f.names, w => w) };
-      const shown = f.names !== undefined ? `${name}$name` : columnOf(reads.query, name);
-      return `{{${shown}${pipeOf(f)}}}`;
-    });
+    const { gained, text: written } = textOf(t, reads, reads.item ?? '');
     return {
       ...readFor(reads.query, reads.item, undefined, at),
       ...(Object.keys(gained).length > 0 ? { itemFields: gained } : {}),
       text: written,
     };
   };
+
+  /** A text of fields in the view document's own grammar, and the fields an item gains for it; `key` is what `{{key}}` is written as. */
+  const textOf = (t: string, reads: Reads, key: string): { text: string; gained: Record<string, ItemField> } => {
+    const gained: Record<string, ItemField> = {};
+    const text = t.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_m, name: string) => {
+      if (name === 'key') return key;
+      const f = fieldOf(reads.query, name);
+      Object.assign(gained, gainOf(reads.query, name));
+      if (f.names !== undefined) gained[`${name}$name`] = { from: sourceOf(reads.query, name), map: mapOf(f.names, w => w) };
+      const shown = f.names !== undefined ? `${name}$name` : columnOf(reads.query, name);
+      return `{{${shown}${pipeOf(f)}}}`;
+    });
+    return { text, gained };
+  };
+
+  /**
+   * A chart's reference line as the widget is given it — and, for one whose value is a field of a data, the bindings that read it: of one
+   * item (or a field computed over the list) the line's own value, of a list a line per item, which the renderer lays among the others
+   * (`drawnLines`). The value is absent until it is read, and a line without one is not drawn.
+   */
+  const lineOf = (line: Record<string, unknown>, key: string, at: string, bindings: Record<string, Binding>): unknown => {
+    const { of, value, label, ...look } = line as { of?: string; value?: unknown; label?: string } & Record<string, unknown>;
+    if (of === undefined) return line;
+    const reads = target(of);
+    const name = (value as { field: string }).field;
+    const q = data[reads.query]!;
+    const derive = fieldOf(reads.query, name).derive;
+    if (derive === undefined && reads.item === undefined && q.list !== undefined && q.pivot === undefined) {
+      const written = label === undefined ? undefined : textOf(label, reads, q.key !== undefined ? `{{${q.key}}}` : '');
+      bindings[key] = {
+        ...readFor(reads.query, undefined, undefined, at),
+        list: true,
+        itemFields: {
+          ...written?.gained,
+          $value: { from: sourceOf(reads.query, name) },
+          ...(written !== undefined ? { $label: { from: '', text: written.text } } : {}),
+          ...Object.fromEntries(Object.entries(look).map(([k, v]) => [`$${k}`, { from: '', map: { otherwise: v } }])),
+        },
+      };
+      return [];
+    }
+    bindings[`${key}.value`] = derive === undefined
+      ? { ...readFor(reads.query, reads.item, name, at), scalar: true }
+      : { ...readFor(reads.query, undefined, undefined, at), derive: derivedOf(reads.query, derive) };
+    if (label !== undefined && derive === undefined && label.includes('{{')) bindings[`${key}.label`] = textBinding(label, reads, at);
+    return { ...look, ...(label !== undefined && !label.includes('{{') ? { label } : {}) };
+  };
+
+  /** What a derived field reduces its list to, as the binding writes it. */
+  const derivedOf = (query: string, derive: NonNullable<Field['derive']>): NonNullable<Binding['derive']> => ({
+    op: derive.op,
+    ...(derive.field !== undefined ? { field: sourceOf(query, derive.field) } : {}),
+    ...(derive.where !== undefined ? { where: Object.fromEntries(Object.entries(derive.where).map(([name, value]) => [sourceOf(query, name), value])) } : {}),
+  });
 
   // ── parts ──
 
@@ -581,11 +627,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         if (item !== undefined) throw new PictureError(at, `"${field}" is computed from the items of "${query}" — show it from the list ("of": "${query}"), not from an item`);
         bindings[key] = {
           ...readFor(query, undefined, undefined, at),
-          derive: {
-            op: derive.op,
-            ...(derive.field !== undefined ? { field: sourceOf(query, derive.field) } : {}),
-            ...(derive.where !== undefined ? { where: Object.fromEntries(Object.entries(derive.where).map(([name, value]) => [sourceOf(query, name), value])) } : {}),
-          },
+          derive: derivedOf(query, derive),
           ...(map ? { map } : {}),
         };
         return;
@@ -936,6 +978,9 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
               mapping[key] = `${named}$name`;
             }
             if (Object.keys(gained).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...gained } };
+          }
+          if (Array.isArray(rest['referenceLines'])) {
+            rest['referenceLines'] = rest['referenceLines'].map((line, n) => lineOf(line as Record<string, unknown>, `options.referenceLines.${n}`, `${at}/referenceLines/${n}`, bindings));
           }
           if (VALUE_AXIS_KINDS.has(kind.widget)) Object.assign(rest, valueAxisOptions([mapping['y']].flat().filter(y => typeof y === 'string').map(y => field(y)), rest));
           return {

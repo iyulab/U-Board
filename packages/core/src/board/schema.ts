@@ -159,7 +159,7 @@ export function boardSchema(): Schema {
             description: 'A list of one row per name, as one item: a row’s key field names a field, its value field holds it.',
             properties: { key: { type: 'string' }, value: { type: 'string' } },
           },
-          answerTime: { type: 'string', pattern: '^/', description: 'Where the answer says when it was observed as a whole, a JSON Pointer ("/updatedAt"). Only beside a list: without one, time names the field.' },
+          answerTime: { type: 'string', pattern: '^/', description: 'A JSON Pointer to when the whole answer was observed ("/updatedAt"), beside a list; without one, time names the field.' },
           fresh: { type: 'number', exclusiveMinimum: 0, description: 'Seconds a value stays current.' },
           now: {
             description: 'For a source asked for a given time: seconds until it has it, and between new data.',
@@ -168,7 +168,7 @@ export function boardSchema(): Schema {
             properties: { delay: { type: 'number', minimum: 0 }, step: { type: 'number', exclusiveMinimum: 0 } },
           },
           zone: { type: 'string', description: 'The IANA time zone the source writes times in.' },
-          fields: map(ref('field'), 'What each field of an item means: label, unit, digits, format, names, state.'),
+          fields: map(ref('field'), 'What each field means.'),
         },
       },
       part: {

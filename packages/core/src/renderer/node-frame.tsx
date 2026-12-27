@@ -60,10 +60,20 @@ function badgeText(widget: QualitySummary, key: string, text: QualityText, now: 
 function withSkinFrame(widget: ResolvedWidget, skin: ViewSkin | undefined) {
   const spec = { widget: widget.type, ...widget.props };
   const { titles: _titles, ...options } = ((spec as { options?: Record<string, unknown> }).options ?? {});
+  if (Array.isArray(options.referenceLines)) options.referenceLines = drawnLines(options.referenceLines);
   const hasOptions = (spec as { options?: unknown }).options !== undefined;
   const named = hasOptions ? { ...spec, options } : spec;
   if (skin?.frame === undefined) return named;
   return options.frame === undefined ? { ...named, options: { ...options, frame: skin.frame } } : named;
+}
+
+/** A chart's reference lines as it draws them: one read from a list is a line per item, in the names the picture gave (`$value`, `$label`
+ *  …) so a field of the source's own called `color` paints nothing, and a line whose value has not been read is left out. */
+function drawnLines(lines: readonly unknown[]): unknown[] {
+  const own = (row: unknown) => Object.fromEntries(Object.entries(row ?? {}).filter(([key]) => key.startsWith('$')).map(([key, value]) => [key.slice(1), value]));
+  return lines
+    .flatMap(line => (Array.isArray(line) ? line.map(own) : [line]))
+    .filter(line => { const value = (line as { value?: unknown } | null)?.value; return value !== undefined && value !== null && value !== ''; });
 }
 
 /** The title style a part names for itself, in place of the skin's: its tokens, set on the widget after the skin's. */

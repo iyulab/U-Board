@@ -514,6 +514,9 @@ export interface ItemField {
   from: string;
   /** Translates it, as `Binding.map` does a value. Omitted: the value as it is. */
   map?: ValueMap;
+  /** A text the item is written into, in the grammar of `Binding.text` — with the fields it gained beside it — in place of the field
+   *  `from` names. */
+  text?: string;
 }
 
 /** A lookup from source values to the values a prop takes, tried in order:

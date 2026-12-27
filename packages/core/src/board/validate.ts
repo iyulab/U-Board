@@ -815,7 +815,9 @@ export function validateBoard(input: unknown): BoardIssue[] {
       value.forEach((item, n) => {
         const itemAt = `${keyAt}/${n}`;
         if (!isObj(item)) { fail(itemAt, `an item of "${key}" is an object — { ${takes} }`); return; }
+        const own = key === 'referenceLines' ? checkLineRead(item, itemAt) : [];
         for (const [field, v] of Object.entries(item)) {
+          if (own.includes(field)) continue;
           const spec = fields[field];
           if (!spec) { fail(`${itemAt}/${field}`, `"${field}" is not a field of an item of "${key}" — it takes ${takes}`); continue; }
           const problem = settingProblem(v, spec);
@@ -851,6 +853,21 @@ export function validateBoard(input: unknown): BoardIssue[] {
         : undefined;
       fail(keyAt, sizeWord ?? whereWord ?? wordsOf ?? (word !== undefined ? `"${key}" is the widget's name for it — a ${kind.kind} writes "${word}"` : `"${key}" is not an option — ${axisEnd}${offered}`));
     }
+  };
+
+  /** A reference line that reads its value — `"of"` a data and `"value": { "field" }`. The fields of it checked here. */
+  const checkLineRead = (line: Obj, at: string): readonly string[] => {
+    const named = isObj(line.value) ? line.value : undefined;
+    if (line.of === undefined && named === undefined) return [];
+    if (line.of === undefined) fail(`${at}/of`, 'a line whose value is a field says of which data — "of": "<data>[<key>]" for one line, "<data>" for one per item');
+    else if (named === undefined) fail(`${at}/value`, 'a line that reads a data names the field its value is — "value": { "field": "<field>" }');
+    const reads = line.of === undefined ? undefined : checkOf(line.of, `${at}/of`);
+    if (named !== undefined && (typeof named.field !== 'string' || named.field === '' || Object.keys(named).length > 1)) fail(`${at}/value`, 'the value of a line is written as it is, or read: { "field": "<field>" }');
+    checkTexts(line, at, reads);
+    const field = typeof reads === 'string' && named !== undefined && typeof named.field === 'string' ? fieldOf(reads, named.field) : undefined;
+    if (field?.derive !== undefined && pickedItem(line.of) !== undefined) fail(`${at}/of`, `"${String(named!.field)}" is computed from the items of "${String(reads)}" — read it from the list: "of": "${String(reads)}"`);
+    if (field?.derive !== undefined && typeof line.label === 'string' && line.label.includes('{{')) fail(`${at}/label`, 'a line computed over a list has no item to take its label from — write the words');
+    return ['of', 'value'];
   };
 
   /** `{{field}}` in a part's title, kicker, subtitle or note, or a link's label names a field of what it reads, or `{{key}}` its item's key. */

@@ -90,12 +90,12 @@ it, a \`stat\`'s \`trend\` a field holding its recent values and \`change\` how 
 |---|---|---|---|
 ${PART_KINDS.map(kindRow).join('\n')}
 
-Every \`chart.*\` also takes ${code(sharedChartOptions())}. A \`chart.gantt\`'s \`texture\` names a field whose words say how its interval is drawn: \`hatch\`, \`dashed\`, or both.`,
+Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenceLines\` may read its value: \`{ "of": "limits", "value": { "field": "max" }, "label": "{{name}}" }\` — one per item, or one of \`limits[A]\`. A \`chart.gantt\`'s \`texture\` names a field whose words say how its interval is drawn: \`hatch\`, \`dashed\`, or both.`,
 
     `## layout — where, per view kind
 
 - canvas — a screen seen whole, the usual: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
-  \`background\` is an image (a plain colour is the skin's \`backdrop\`);
+  \`background\` is an image;
   an \`each\` part is placed item by item, by the read's \`key\` (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
   at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it, as in SVG. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` in labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
   a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` dots that travel, \`invert\` thicker), as a link does — a line or path takes a link's \`flow\` too; with \`fill\` (\`tone\` or \`hatch\`) a box or path is filled with it — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
@@ -125,7 +125,7 @@ https:// origins it loads from.
 What built-ins share is \`board.skin\` — a part sets no fonts or colours of its own:
 \`{ "palette"?: { "paper", "ink", "muted", "rule", "ground"? (text on the board), "backdrop"? (the board's own colour) }, "font"? · "display"? · "mono"? (font stacks), "frame"?, "radius"? (px), "shadow"?: "none" | "soft" | "hard", "titles"?: "plain" | "band" | "tab" }\`
 — a frame is ${code(FRAMES)}; paper is what the widgets sit on, rule their lines; CSS reads them as
-\`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`; a background picture follows the skin when it writes a colour as \`var(--u-widget-bg, #f6f4ef)\`. A built-in part may name its own \`frame\` and \`titles\`.
+\`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`. A built-in part may name its own \`frame\` and \`titles\`.
 A web font is \`board.fonts\`: \`[{ "family", "src": "https://…" | "data:font/woff2;base64,…", "weight"?, "style"? }]\`.`,
 
     `## triggers — what the board does
@@ -135,7 +135,7 @@ raises (\`"element"\` with \`name\`), a part entering or leaving a status (\`"en
 \`field\` whose state it is unless the part has its own) or the board opened
 (\`"open"\`); \`when\` keeps it to a part in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
 \`{{status}}\` · \`{{board}}\` filled in), shows a part (\`focus\`), hands the host an event (\`emit\`), asks for
-another board (\`go-to-board\`, its \`variables\` by name) or, on a click, sets a variable (\`set-variable\`, \`variable\` and \`value\`): what reads it redraws. A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
+another board (\`go-to-board\`, its \`variables\` by name) or, on a click, sets a variable (\`set-variable\`, \`variable\` and \`value\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
 item at once. What a click does may hold \`{{key}}\` and \`{{field}}\` of that item, or of the row clicked in a \`table\` or \`list\`: \`"/orders/{{key}}?line={{line}}"\`, in the path, query or fragment only.`,
 
     `## Rules

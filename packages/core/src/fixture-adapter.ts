@@ -37,9 +37,9 @@ export class FixtureAdapter implements Adapter {
     // Items that each hold a list of their own — the last one's is empty.
     '/wells': {
       value: [
-        { id: 'n', name: 'North', drill: { depth: 120 }, log: [{ at: '09:00', level: 1.5 }, { at: '10:00', level: 1.75 }] },
-        { id: 's', name: 'South', drill: { depth: 85 }, log: [{ at: '09:00', level: 7.25 }, { at: '10:00', level: 7 }, { at: '11:00', level: 6.5 }] },
-        { id: 'e', name: 'East', drill: { depth: 240 }, log: [] },
+        { id: 'n', name: 'North', drill: { depth: 120 }, alarm: 1.6, log: [{ at: '09:00', level: 1.5 }, { at: '10:00', level: 1.75 }] },
+        { id: 's', name: 'South', drill: { depth: 85 }, alarm: 6.75, log: [{ at: '09:00', level: 7.25 }, { at: '10:00', level: 7 }, { at: '11:00', level: 6.5 }] },
+        { id: 'e', name: 'East', drill: { depth: 240 }, alarm: 3, log: [] },
       ],
     },
   };
