@@ -467,6 +467,9 @@ export interface Binding {
    * gives for one reference. Applied first, before `map`; a value with nothing there is not shown and reads
    * `disconnected` with reason `address`. Omitted: the whole value. */
   at?: string;
+  /** How long the value may stay the same, in seconds, before it reads `stale` for the reason `unchanged` — judged by when the
+   * adapter says it last changed (`ResolvedBinding.unchangedSince`), and not at all where it does not say. */
+  maxUnchangedSeconds?: number;
   /** Translates the source's value into the one the prop takes — a data source speaks its own
    * vocabulary (`"Fault"`, `3`), a widget prop its own (a status tone). Applied to a value that is
    * shown (`live` or `stale`) before it reaches the prop. Omitted: the value is used as it comes. */

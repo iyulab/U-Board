@@ -51,10 +51,11 @@ export type ConnectionQuality = 'live' | 'stale' | 'disconnected';
  * request (a key it does not accept, a query it rejects, a quota): what it said is the fix, read it.
  * `throttled` — requests are being rate limited. `lagging` — the source answered, but its latest
  * value is older than the binding expects of it: the source has stopped or fallen behind updating, not the
- * network or the binding. It annotates `quality` and never changes it. `pending` — the source is being read and has
+ * network or the binding. `unchanged` — the source answered with a value it calls current, which has been the same for longer
+ * than the binding allows (`maxUnchangedSeconds`): what measures it may be stuck. It annotates `quality` and never changes it. `pending` — the source is being read and has
  * not answered yet, with no earlier answer to show meanwhile (a slow source, the first time a board reads it): wait,
  * nothing needs fixing. */
-export type QualityReason = 'transport' | 'auth' | 'address' | 'format' | 'source' | 'throttled' | 'lagging' | 'pending';
+export type QualityReason = 'transport' | 'auth' | 'address' | 'format' | 'source' | 'throttled' | 'lagging' | 'unchanged' | 'pending';
 
 export interface ResolvedBinding {
   value: unknown;
@@ -70,6 +71,10 @@ export interface ResolvedBinding {
    * made, else the time it was read; for `stale`, that of the last successful reading. It tells a last-known value of seconds
    * ago from one of days ago. Ignored on a `disconnected` reading. */
   observedAt?: string;
+  /** When `value` last became what it is (ISO 8601), if the adapter knows — as the source says it (an HTTP reference's
+   * `unchangedSincePath`), or as the adapter has seen. Not when it was observed: a source observes the same value again and again.
+   * A binding with `maxUnchangedSeconds` is judged by it. */
+  unchangedSince?: string;
   /** What the adapter knows about this value beyond how current it is — where it came from, whether it was read or worked
    *  out, what it went through — as a flat map of words, numbers and yes/no values under names of the host's own. A viewer
    *  shows it beside the value (a tooltip) and does nothing else with it: it is not a binding, a state rule does not read
@@ -243,8 +248,11 @@ export async function resolveBindings(
           // A key that starts with `$` is a reading only: what a part draws around itself, not a prop of its widget.
           if (value !== undefined && !propPath.startsWith('$')) setPath(props, propPath, value);
         }
-        quality[propPath] = resolved.quality;
-        if (resolved.reason && resolved.quality !== 'live') reasons[propPath] = resolved.reason;
+        // Late says more than unchanged: a source that has fallen behind has nothing newer to have changed.
+        const stuck = resolved.quality === 'live' && isUnchanged(binding, resolved, now);
+        quality[propPath] = stuck ? 'stale' : resolved.quality;
+        if (stuck) reasons[propPath] = 'unchanged';
+        else if (resolved.reason && resolved.quality !== 'live') reasons[propPath] = resolved.reason;
         if (resolved.message && resolved.quality !== 'live') messages[propPath] = resolved.message;
         if (resolved.observedAt && resolved.quality !== 'disconnected') observedAt[propPath] = resolved.observedAt;
         const noted = resolved.quality !== 'disconnected' ? metaOf(resolved.meta) : undefined;
@@ -341,6 +349,13 @@ function mapField(map: ValueMap, value: unknown, now: number): unknown {
   const isCode = (v: unknown) => v === null || ['string', 'number', 'boolean'].includes(typeof v);
   if (!Array.isArray(value) || !value.every(isCode)) return applyValueMap(map, value, now);
   return value.map(v => applyValueMap(map, v, now)).join(CODE_JOINER);
+}
+
+/** Whether a reading has been the same for longer than its binding allows. One whose last change the adapter does not say is not judged. */
+function isUnchanged(binding: Binding, resolved: ResolvedBinding, now: number): boolean {
+  if (typeof binding.maxUnchangedSeconds !== 'number' || typeof resolved.unchangedSince !== 'string') return false;
+  const since = Date.parse(resolved.unchangedSince);
+  return Number.isFinite(since) && now - since > binding.maxUnchangedSeconds * 1000;
 }
 
 /** A list `value` whose items have gained `fields` (`Binding.itemFields`): each the value of the item's `from` field — a

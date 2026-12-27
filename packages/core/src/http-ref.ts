@@ -51,6 +51,9 @@ export interface HttpRef {
    *  the value counts as observed when the response was made, which a reader that has the response's headers
    *  takes from them, and else when it was read. */
   observedAtPath?: string;
+  /** A JSON Pointer to the time the source says its value last changed, read where `observedAtPath` is. A time that is empty says
+   *  nothing. Absent: when it changed is not known. */
+  unchangedSincePath?: string;
   /** The IANA time zone (`Asia/Seoul`) the source writes times in when a time carries no offset of its own.
    *  Absent: such times are UTC. */
   timeZone?: string;
@@ -94,7 +97,7 @@ export interface HttpRefRequestTime {
  */
 export function isHttpRef(ref: unknown): ref is HttpRef {
   if (!ref || typeof ref !== 'object' || Array.isArray(ref)) return false;
-  const { path, item, items, members, valuePath, observedAtPath, timeZone, maxAgeSeconds, requestTime } = ref as Record<string, unknown>;
+  const { path, item, items, members, valuePath, observedAtPath, unchangedSincePath, timeZone, maxAgeSeconds, requestTime } = ref as Record<string, unknown>;
   return (
     typeof path === 'string' &&
     path.startsWith('/') &&
@@ -102,10 +105,11 @@ export function isHttpRef(ref: unknown): ref is HttpRef {
     requestTimeProblem(path) === undefined &&
     (requestTime === undefined || isRequestTime(requestTime)) &&
     (item === undefined || isHttpRefItem(item)) &&
-    (items === undefined || (isHttpRefItem(items) && (items as HttpRefItem).inside === undefined && item === undefined && valuePath === undefined && observedAtPath === undefined)) &&
+    (items === undefined || (isHttpRefItem(items) && (items as HttpRefItem).inside === undefined && item === undefined && valuePath === undefined && observedAtPath === undefined && unchangedSincePath === undefined)) &&
     (members === undefined || isMembers(members)) &&
     (valuePath === undefined || typeof valuePath === 'string') &&
     (observedAtPath === undefined || isPointer(observedAtPath)) &&
+    (unchangedSincePath === undefined || isPointer(unchangedSincePath)) &&
     (timeZone === undefined || (typeof timeZone === 'string' && isTimeZone(timeZone))) &&
     (maxAgeSeconds === undefined || (typeof maxAgeSeconds === 'number' && Number.isFinite(maxAgeSeconds) && maxAgeSeconds > 0))
   );
@@ -343,11 +347,11 @@ function matches(element: unknown, where: HttpRefItem['where']): boolean {
 
 /** What reading a response with a reference gave: the value, when the source observed it (epoch ms), and
  *  whether that was longer ago than the reference's `maxAgeSeconds` allows at the read (`lagging` — the
- *  value is the source's latest, but the source is behind) — or why it could not be read, in the words of
+ *  value is the source's latest, but the source is behind), and when the source says it last changed (`unchangedSince`, epoch ms) — or why it could not be read, in the words of
  *  `QualityReason`. `address`: the response does not contain what the reference points at. `format`: it
  *  does, in a form the reference cannot read. */
 export type HttpRefReading =
-  | { ok: true; value: unknown; observedAt: number; lagging: boolean }
+  | { ok: true; value: unknown; observedAt: number; lagging: boolean; unchangedSince?: number }
   | { ok: false; reason: 'address' | 'format'; message: string };
 
 /** How far ahead of the read a source's time may be and still count as the read's own — the two clocks
@@ -373,9 +377,10 @@ export function readHttpRef(body: unknown, ref: HttpRef, readAt: number, now = r
  *  the source observed it. One place for what every reader of a reference (a server, a recording) reports. */
 export function resolvedReading(reading: Extract<HttpRefReading, { ok: true }>): ResolvedBinding {
   const observedAt = new Date(reading.observedAt).toISOString();
+  const changed = reading.unchangedSince !== undefined ? { unchangedSince: new Date(reading.unchangedSince).toISOString() } : {};
   return reading.lagging
-    ? { value: reading.value, quality: 'stale', reason: 'lagging', observedAt }
-    : { value: reading.value, quality: 'live', observedAt };
+    ? { value: reading.value, quality: 'stale', reason: 'lagging', observedAt, ...changed }
+    : { value: reading.value, quality: 'live', observedAt, ...changed };
 }
 
 /** Where a pointer that found nothing would have found something — under a key one or two levels down, as with an answer wrapped in
@@ -400,7 +405,7 @@ function readValueAndTime(
   answer: unknown,
   asked: HttpRef,
   readAt: number
-): { ok: true; value: unknown; observedAt: number } | { ok: false; reason: 'address' | 'format'; message: string } {
+): { ok: true; value: unknown; observedAt: number; unchangedSince?: number } | { ok: false; reason: 'address' | 'format'; message: string } {
   let body = answer;
   let ref = asked;
   if ((ref.valuePath || ref.item || ref.items || ref.members || ref.observedAtPath) && typeof body === 'string') {
@@ -449,25 +454,34 @@ function readValueAndTime(
   return observed(value.value, timeScope, ref, readAt);
 }
 
-/** `value`, with the time `ref` says it was observed — read in `timeScope`. */
+/** `value`, with the times `ref` says it was observed and last changed — read in `timeScope`. */
 function observed(value: unknown, timeScope: unknown, ref: HttpRef, readAt: number): ReturnType<typeof readValueAndTime> {
-  if (ref.observedAtPath === undefined) return { ok: true, value, observedAt: readAt };
+  const seen = timeAt(timeScope, ref, 'observedAtPath', readAt);
+  if (!seen.ok) return seen;
+  const changed = timeAt(timeScope, ref, 'unchangedSincePath', readAt);
+  if (!changed.ok) return changed;
+  return { ok: true, value, observedAt: seen.time ?? readAt, ...(changed.time !== undefined ? { unchangedSince: changed.time } : {}) };
+}
 
-  const time = valueAtPath(timeScope, ref.observedAtPath);
-  if (!time.found) return { ok: false, reason: 'address', message: `the time field "${ref.observedAtPath}" (observedAtPath) is not in ${ref.item ? 'the item' : 'the response'}${ref.item ? ' — the "time" of a list read is a field of each item; when only the whole answer holds its time, write "answerTime": "<pointer>"' : ''}` };
-  if (time.value === null || time.value === '') return { ok: true, value, observedAt: readAt };
-  const observedAt = parseSourceTime(time.value, ref.timeZone);
-  if (observedAt === null) {
-    return { ok: false, reason: 'format', message: `the time field "${ref.observedAtPath}" holds ${JSON.stringify(time.value)}, which is not a time` };
+/** The time a reference's `which` points at in `timeScope` — none when it points at none, or the source left it empty. */
+function timeAt(timeScope: unknown, ref: HttpRef, which: 'observedAtPath' | 'unchangedSincePath', readAt: number): { ok: true; time?: number } | Extract<HttpRefReading, { ok: false }> {
+  const pointer = ref[which];
+  if (pointer === undefined) return { ok: true };
+  const time = valueAtPath(timeScope, pointer);
+  if (!time.found) return { ok: false, reason: 'address', message: `the time field "${pointer}" (${which}) is not in ${ref.item ? 'the item' : 'the response'}${ref.item && which === 'observedAtPath' ? ' — the "time" of a list read is a field of each item; when only the whole answer holds its time, write "answerTime": "<pointer>"' : ''}` };
+  if (time.value === null || time.value === '') return { ok: true };
+  const said = parseSourceTime(time.value, ref.timeZone);
+  if (said === null) {
+    return { ok: false, reason: 'format', message: `the time field "${pointer}" holds ${JSON.stringify(time.value)}, which is not a time` };
   }
-  if (observedAt > readAt + CLOCK_TOLERANCE_MS) {
+  if (said > readAt + CLOCK_TOLERANCE_MS) {
     return {
       ok: false,
       reason: 'format',
-      message: `the time field "${ref.observedAtPath}" says ${new Date(observedAt).toISOString()}, later than the read — check the reference's timeZone`,
+      message: `the time field "${pointer}" says ${new Date(said).toISOString()}, later than the read — check the reference's timeZone`,
     };
   }
-  return { ok: true, value, observedAt: Math.min(observedAt, readAt) };
+  return { ok: true, time: Math.min(said, readAt) };
 }
 
 /** `yyyy-MM-dd HH:mm:ss.SSS±hh:mm` and its parts left out: date only, no seconds, `T` or a space between,

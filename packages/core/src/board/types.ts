@@ -82,6 +82,13 @@ export interface Field {
    * the list (`of: "<data>"`), not an item. The smallest, largest and mean of nothing are no value.
    */
   derive?: FieldDerive;
+  /**
+   * For a value that keeps moving while its source works — a level, a counter: how long it may stay the same (`limit`, seconds) before
+   * it is shown as one that has stopped, `stale` for the reason `unchanged`. `since` names the field of the item holding when the value
+   * last changed, as the source says it. A read by `ref` leaves `since` out: its adapter says it (`ResolvedBinding.unchangedSince`).
+   * A value whose last change is not known is not judged.
+   */
+  unchanged?: { since?: string; limit: number };
 }
 
 /** What a derived field computes: see `Field.derive`. */

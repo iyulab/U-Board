@@ -60,11 +60,11 @@ ${['board', 'symbols', 'presets', 'triggers'].filter(k => k in (schema.propertie
 
 A read asks a connector (\`from\`) for a \`path\`. Parts name a read (\`"pumps"\`, the whole list) one item of it (\`"pumps[P1]"\`, by its \`key\`) or a list in that item (\`"pumps[P1].log"\`, a field with \`items\`). Data stays raw —
 names, units, places and statuses live in \`fields\`. \`variables\` take values from outside: \`{ "variable": "line" }\` in a \`where\`, \`[$line]\` in an \`of\`, \`{{$line}}\` in a text. A value no list names is a \`kind\` (\`date\`, \`datetime\`, \`number\`, \`text\`) with a \`default\`, read in a \`where\` or a text only. A field's \`at\` points into one item, so what sits beside a \`list\` (a count, a total) needs a
-read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. Set \`fresh\` only when you know how often the source changes: older is marked late.
+read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/total' } } }\`. Set \`fresh\` only when you know how often the source changes: older is marked late. A field that must keep moving: \`unchanged: { "since": "<field: last change>", "limit": 600 }\` marks one stuck.
 
 ${keys('query')}
 
-A field is \`{ at?, label?, unit?, digits?, format?, names?, state? }\`; it reads \`/<its name>\` of the item unless \`at\`
+A field (\`{ at?, label?, unit?, digits?, format?, names?, state? }\`) reads \`/<its name>\` of the item unless \`at\`
 says where. \`format\` is a word — \`number:1\`, \`compact\`, \`percent\` (writes 73 as 73%), \`time\` …; a \`chart.bar\` · \`line\` · \`area\` takes its \`y\` fields' \`label\`, \`format\` and \`unit\`. \`state\` says how the value is doing, as a status: \`"raw"\` (the value is a status name), a map
 (\`{ "trip": "down", "*": "off" }\`, \`*\` for the rest) or bands (\`["ok", 1, "warn", 5, "alarm"]\` — the status below the
 first number, then from each number up); a time's \`state\` can follow the clock: \`{ "relative": ["past", -2700, "now", 1, "next", 2700, "later"] }\` — bands over the seconds from now to it. \`names\` takes the same two forms for what a value is shown as. A field can be computed over the list: \`derive: { op: count | sum | min | max | avg, field?, where? }\` — shown by a part that reads the list, not an item. A field that holds a list of objects says what its items' fields mean with \`items\`.`,
@@ -98,7 +98,7 @@ Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenc
   \`background\` is an image;
   an \`each\` part is placed item by item, by the read's \`key\` (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
   at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it, as in SVG. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` in labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
-  a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` dots that travel, \`invert\` thicker), as a link does — a line or path takes a link's \`flow\` too; with \`fill\` (\`tone\` or \`hatch\`) a box or path is filled with it — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
+  a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` travelling dots, \`invert\` thicker), as a link does — a line or path takes a link's \`flow\` too; with \`fill\` (\`tone\` or \`hatch\`) a box or path is filled with it — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
 - grid — a page read and scrolled at a desk: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
   12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds.
 
@@ -134,7 +134,7 @@ A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "e
 raises (\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
 \`field\` whose state it is unless the part has its own) or the board opened
 (\`"open"\`); \`when\` keeps it to a part in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
-\`{{status}}\` · \`{{board}}\` filled in), shows a part (\`focus\`), hands the host an event (\`emit\`), asks for
+\`{{status}}\` · \`{{board}}\` filled in), shows a part (\`focus\`), tells the host (\`emit\`), opens
 another board (\`go-to-board\`, its \`variables\` by name) or, on a click, sets a variable (\`set-variable\`, \`variable\` and \`value\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for every
 item at once. What a click does may hold \`{{key}}\` and \`{{field}}\` of that item, or of the row clicked in a \`table\` or \`list\`: \`"/orders/{{key}}?line={{line}}"\`, in the path, query or fragment only.`,
 

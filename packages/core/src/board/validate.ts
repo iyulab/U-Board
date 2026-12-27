@@ -438,6 +438,19 @@ export function validateBoard(input: unknown): BoardIssue[] {
           if (f.at !== undefined) fail(`${fieldAt}/at`, 'a derived field is not in the source — leave "at" out');
         }
       }
+      if (f.unchanged !== undefined) {
+        const u = isObj(f.unchanged) ? f.unchanged : undefined;
+        const unchangedAt = `${fieldAt}/unchanged`;
+        if (!u) fail(unchangedAt, '"unchanged" is { "since": "<field>", "limit": seconds } — how long the value may stay the same');
+        else {
+          if (!(isNum(u.limit) && u.limit > 0)) fail(`${unchangedAt}/limit`, '"limit" is how long the value may stay the same, in seconds (more than 0)');
+          for (const k of Object.keys(u)) if (k !== 'since' && k !== 'limit') fail(`${unchangedAt}/${k}`, '"unchanged" is { "since", "limit" }');
+          if (byRef) { if (u.since !== undefined) fail(`${unchangedAt}/since`, 'an adapter read by "ref" says itself when a value last changed — leave "since" out'); }
+          else if (typeof u.since !== 'string' || u.since === '' || u.since.startsWith('/')) fail(`${unchangedAt}/since`, '"since" names the field of the item that holds when the value last changed — a board keeps no memory of what it read, so the source has to say');
+          else if (u.since === q.time) issues.push({ at: `${unchangedAt}/since`, message: `"${u.since}" is when the source observed the item (its "time"), which moves on while the value stays the same — "since" is when the value last changed`, hint: true });
+        }
+        if (f.derive !== undefined || f.items !== undefined) fail(unchangedAt, '"unchanged" is about one value the source sends — not a computed field, or a list');
+      }
       if (f.key !== undefined) {
         if (typeof f.key !== 'string' || f.key === '') fail(`${fieldAt}/key`, '"key" is the name of the field of the items that names each one');
         else if (f.items === undefined) fail(`${fieldAt}/key`, '"key" names the items of a list this field holds — give "items" too');
@@ -450,6 +463,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
           if (!isObj(g)) { fail(itemAt, 'a field is an object: { "at", "names", "state", … }'); continue; }
           if (g.at !== undefined && !(typeof g.at === 'string' && g.at.startsWith('/'))) fail(`${itemAt}/at`, '"at" is where the value lives in the item, starting with "/"');
           if (g.items !== undefined) fail(`${itemAt}/items`, 'items do not nest — a field of an item that holds a list is read by a part of its own');
+          if (g.unchanged !== undefined) fail(`${itemAt}/unchanged`, '"unchanged" is read with one value — a row is not marked on its own');
           if (g.key !== undefined) fail(`${itemAt}/key`, 'a "key" is for a field that holds a list — items do not nest'); 
           if (g.state !== undefined && g.state !== 'raw') checkMapping(g.state, `${itemAt}/state`, 'state');
           if (g.names !== undefined) checkMapping(g.names, `${itemAt}/names`, 'names');
@@ -621,6 +635,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
     }
     checkShown(part, kind.kind, at, reads);
     if ((COLOUR_ONLY_KINDS.includes(kind.kind) || kind.kind === 'table') && typeof reads === 'string') checkEmphasisDrawn(part, kind.kind, at, reads);
+    // A row is not marked on its own, so a limit on a field of it would look checked and is not.
+    if (drawsRows(kind.kind) && typeof reads === 'string') {
+      const limited = (Array.isArray(part.show) ? part.show : [part.show]).filter(name => typeof name === 'string' && fieldOf(reads, name)?.unchanged !== undefined);
+      if (limited.length > 0) issues.push({ at: `${at}/show`, message: `a ${kind.kind} marks the list as a whole, not a value in it — the "unchanged" of ${limited.map(n => `"${String(n)}"`).join(', ')} is judged where a part reads one item`, hint: true });
+    }
     checkTexts(part, at, reads);
     if (kind.kind === 'header') checkHeaderOptions(part, at, reads);
     checkOptions(raw, part, kind, at);

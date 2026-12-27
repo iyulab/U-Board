@@ -236,17 +236,21 @@ interface StateMaps {
 
 /** Where a binding reads: the adapter, and its reference — for an HTTP connector the request, the item, the value in it
  *  and how current it must be; for another adapter its own reference and where in its item the value is. */
-function readOf(data: Record<string, Query>, query: string, item: string | undefined, field: string | undefined, at: string): Pick<Binding, 'adapter' | 'ref' | 'at'> {
+function readOf(data: Record<string, Query>, query: string, item: string | undefined, field: string | undefined, at: string): Pick<Binding, 'adapter' | 'ref' | 'at' | 'maxUnchangedSeconds'> {
   const q = data[query]!;
+  const unchanged = field === undefined ? undefined : q.fields?.[field]?.unchanged;
+  const limit = unchanged !== undefined ? { maxUnchangedSeconds: unchanged.limit } : {};
   const valueAt = field === undefined ? undefined : q.fields?.[field]?.at ?? `/${field}`;
-  if (q.ref !== undefined) return { adapter: q.from, ref: q.ref, ...(valueAt ? { at: valueAt } : {}) };
-  return { adapter: q.from, ref: refFor(q, query, item, field, valueAt, at) };
+  if (q.ref !== undefined) return { adapter: q.from, ref: q.ref, ...(valueAt ? { at: valueAt } : {}), ...limit };
+  const ref = refFor(q, query, item, field, valueAt, at);
+  if (unchanged?.since !== undefined) ref.unchangedSincePath = timePath(q, item, unchanged.since);
+  return { adapter: q.from, ref, ...limit };
 }
 
 /** Where the time an item was observed is read from: inside the item — which, in a list that names its items by their place, is
  *  not picked out, so the pointer starts at the answer. */
-function timePath(q: Query, item: string | undefined): string {
-  const within = q.fields?.[q.time!]?.at ?? `/${q.time}`;
+function timePath(q: Query, item: string | undefined, field = q.time!): string {
+  const within = q.fields?.[field]?.at ?? `/${field}`;
   return item !== undefined && q.key === undefined && q.pivot === undefined ? `${q.list}/${item}${within}` : within;
 }
 

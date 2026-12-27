@@ -253,6 +253,13 @@ statuses live in `fields`, never in the data. Parts name a read whole (`"pumps"`
   response. Older than this by its observed time, a value reads `stale` with reason `lagging`: the source's latest, but
   behind. It also spaces the source's requests — a read answers later reads of the same request for an eighth of it —
   which spends a daily request quota that much more slowly.
+- **`unchanged`** — on a field whose value keeps moving while its source works: how long it may stay the same. `"level":
+  { "unchanged": { "since": "changedAt", "limit": 600 } }` marks a level the source still calls current but that last changed more than ten
+  minutes ago — a sensor that is stuck — `stale` with reason `unchanged`. `since` names the field of the item holding when the value last
+  changed, as the source says it (a time as `time`'s; one left empty says nothing, and the value is not judged). A board keeps no memory
+  of what it read, so a source that does not say when a value changed cannot be judged by it. It is not the item's `time`, which moves on
+  with every observation. For a read by `ref` leave `since` out: the adapter says it (`ResolvedBinding.unchangedSince`). It is about one value
+  read from one item — a table or a list marks no value on its own, and the check says so.
 - **A source asked for a given time.** `path` may hold time places, `{{now:yyyyMMdd}}` and `{{now:HHmm}}` — a pattern
   of `yyyy` `MM` `dd` `HH` `mm` with `-` `.` `:` `_` `T` between — that each request fills in on `zone`'s clock, at the
   time `now` names: the time the request is sent, `delay` seconds earlier — how long after a time the source has its
@@ -706,6 +713,7 @@ interface ResolvedBinding {
   reason?: QualityReason;
   message?: string;
   observedAt?: string; // ISO 8601
+  unchangedSince?: string; // ISO 8601
   meta?: Record<string, string | number | boolean>;
 }
 ```
@@ -717,6 +725,8 @@ value of seconds ago from one of days ago. It is ignored on a `disconnected` rea
 the time the source gives (the read's `time`), else the time it read the source. `message`, on a reading that is not
 `live`, says what went wrong in words for whoever can fix the read or its data source — for `source`, what the source
 itself said. The hosted server sends it to signed-in members and to API tokens, never through a share link.
+`unchangedSince`, when the adapter knows it, is when the value last became what it is — what a field's `unchanged` is judged by; not when it
+was observed, which is `observedAt`.
 `meta` is what the adapter knows about the value beyond how current it is — where it came from, whether it was read or worked out, what
 it went through — under names of the host's own (the board does not interpret them): a viewer shows it as lines in the part's tooltip,
 after how current the value is (`ResolvedWidget.meta`, per bound prop). It is not a binding, a state rule does not read it, and it is not
@@ -731,21 +741,21 @@ type ConnectionQuality = 'live' | 'stale' | 'disconnected';
 ```
 
 - `live` — the adapter reached the source system just now.
-- `stale` — the value shown is not current (unless its reason is `lagging`, the part's drawing is faded and without colour): the adapter could not reach the source and shows a previously-live value
+- `stale` — the value shown is not current (unless its reason is `lagging` or `unchanged`, the part's drawing is faded and without colour): the adapter could not reach the source and shows a previously-live value
   as last-known, or the source answered with its latest value and that is older than the read expects of it (reason
-  `lagging`).
+  `lagging`) or has stayed the same for longer than the field allows (reason `unchanged`).
 - `disconnected` — no value has been reached (no matching adapter, the adapter rejected, the source could not be
   reached, or it answered without the value the read points at).
 
 This is deliberately narrower than a full alarm model (priority, acknowledgement, shelving) — see
-[`concepts.md`](concepts.md) ("Data"). A `stale` reading only ever comes from the adapter itself: resolving has no memory
+[`concepts.md`](concepts.md) ("Data"). A `stale` reading comes from the adapter itself (one that is `unchanged`, from the time the adapter gave): resolving has no memory
 of past calls, so an adapter that wants to report `stale` tracks "have I seen this value before, and can I still reach
 the source" itself.
 
 ### `QualityReason`
 
 ```ts
-type QualityReason = 'transport' | 'auth' | 'address' | 'format' | 'source' | 'throttled' | 'lagging' | 'pending';
+type QualityReason = 'transport' | 'auth' | 'address' | 'format' | 'source' | 'throttled' | 'lagging' | 'unchanged' | 'pending';
 ```
 
 Why a value is not `live`, reported by the adapter when it can tell. Each names a different fix, so an operator reading
@@ -765,6 +775,8 @@ Why a value is not `live`, reported by the adapter when it can tell. Each names 
 - `throttled` — requests are being rate limited.
 - `lagging` — the source answered, but its latest value is older than the read's `fresh`: the source has stopped or
   fallen behind updating — neither the network nor the board needs attention.
+- `unchanged` — the source answered with a value it calls current, and it has been the same for longer than the field's `unchanged` allows:
+  what measures it may be stuck. A value that is late as well is `lagging`.
 - `pending` — the source is being read and has not answered yet, with no earlier answer to show meanwhile. Nothing
   needs fixing; the next refresh shows the value.
 
@@ -1000,6 +1012,7 @@ interface HttpRef {
   members?: { key: string; value?: string };
   valuePath?: string;
   observedAtPath?: string;
+  unchangedSincePath?: string;
   timeZone?: string;
   maxAgeSeconds?: number;
   requestTime?: { delaySeconds?: number; stepSeconds?: number };
@@ -1011,7 +1024,7 @@ that stands in for one. `path` is the read's request; `item` one element of the 
 `members` (`{ key, value? }`) the object's names and values as that list's elements, `items` the elements `where` keeps (a value, `{ "not": value }` or `{ "in": [values] }` for each field), `valuePath` a JSON Pointer to the value inside the item or the answer. `inside` goes one
 level further in: the element of the list at `inside.list` (a JSON Pointer read from the item) whose fields equal
 `inside.where` — an item of a list that sits inside an item, found by its fields rather than its place; `valuePath` then
-reads inside it, and `observedAtPath` still reads inside the outer item. `observedAtPath`, `timeZone`, `maxAgeSeconds` and `requestTime` the read's `time`, `zone`, `fresh` and `now`.
+reads inside it, and `observedAtPath` still reads inside the outer item. `observedAtPath`, `timeZone`, `maxAgeSeconds` and `requestTime` are the read's `time`, `zone`, `fresh` and `now`; `unchangedSincePath` is its field's `unchanged.since`.
 `readHttpRef(body, ref, readAt, now?)` reads a parsed response with it the way the hosted connector does — the value, its
 observed time and whether it is `lagging`, or why it failed (`address`, `format`); `resolvedReading(reading)` turns a
 reading that found its value into the binding's result; `requestPath(ref, now)` is the request a reference makes at a

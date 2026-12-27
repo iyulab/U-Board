@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { resolveDocument } from '../resolve-document.js';
 import type { ResolvedOf, ResolvedViewDocument } from '../resolve-document.js';
 import type { Adapter, ConnectionQuality, QualityReason } from '../adapter.js';
+import { isSourcesLatest } from '../quality-presentation.js';
 import { isCanvasItem, placedIn, type ViewDocument } from '../view-document.js';
 
 export interface UseResolvedDocumentOptions {
@@ -26,7 +27,7 @@ export interface UseResolvedDocumentResult<D extends ViewDocument = ViewDocument
   resolvedAt: number | null;
   /** `true` while a polling view has gone two intervals without a resolve in which a value arrived — a
    * poll that never answered, a page whose timers were suspended (a sleeping machine, a frozen tab), or
-   * polls that return only what an adapter remembers (`stale` for any reason but `lagging`, where the
+   * polls that return only what an adapter remembers (`stale` for any reason but `lagging` and `unchanged`, where the
    * source did answer) or nothing (`disconnected`). The values on screen are then the last ones received,
    * however their bindings read: show it. Always `false` without `pollIntervalMs`. */
   stalled: boolean;
@@ -36,10 +37,10 @@ export interface UseResolvedDocumentResult<D extends ViewDocument = ViewDocument
 const SHOWN_SPREAD_MS = 3000;
 
 /** Whether a binding's reading is a value the source gave just now: `live`, or `stale` because the source answered with
- * a value older than the binding expects (`lagging`). Any other `stale` is the adapter showing the last value it had
+ * a value older than the binding expects (`lagging`) or one that has stayed the same too long (`unchanged`). Any other `stale` is the adapter showing the last value it had
  * while the source did not answer — the value stays on screen, but nothing arrived — and `disconnected` is no value. */
 function arrived(quality: ConnectionQuality, reason: QualityReason | undefined): boolean {
-  return quality === 'live' || (quality === 'stale' && reason === 'lagging');
+  return quality === 'live' || (quality === 'stale' && isSourcesLatest(reason));
 }
 
 /** Whether any binding in `doc` came back with a value that arrived (see `arrived`), or there are no bindings

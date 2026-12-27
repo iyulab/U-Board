@@ -19,12 +19,18 @@ export const QUALITY_EDGE = {
   disconnected: { dash: 'dotted', token: '--ub-quality-disconnected', fallback: '#6b7280' },
 } as const;
 
-/** How a quality is looked at: `stale` is two looks, by the reason the adapter gave — `lagging`, or any other (or none). */
+/** Whether a `stale` value is all the same what the source says now — it is late (`lagging`), or has not moved for too long
+ *  (`unchanged`) — rather than one only remembered while the source does not answer. */
+export function isSourcesLatest(reason: QualityReason | undefined): boolean {
+  return reason === 'lagging' || reason === 'unchanged';
+}
+
+/** How a quality is looked at: `stale` is two looks, by the reason — the source's latest (`isSourcesLatest`), or a value remembered. */
 export type QualityLook = ConnectionQuality | 'lagging';
 
 /** The look of a value's quality, from the quality and the reason the adapter gave for it. */
 export function qualityLook(quality: ConnectionQuality, reason?: QualityReason): QualityLook {
-  return quality === 'stale' && reason === 'lagging' ? 'lagging' : quality;
+  return quality === 'stale' && isSourcesLatest(reason) ? 'lagging' : quality;
 }
 
 /** The edge a value that is not current draws on a point: none for a current one or one with no quality known. */
@@ -42,7 +48,7 @@ export const QUALITY_FRAME_STYLE: Partial<Record<QualityLook, CSSProperties>> = 
 /**
  * How a part draws values it only remembers — its source does not answer, or the page has stopped updating: drained of colour and
  * faded, so that a status word or an age inside the frame is not read as the source's word of now. A value that is late but is the
- * source's latest (`lagging`) keeps its colours: it is what the source says. A part without a value has nothing to drain.
+ * source's latest (`lagging`, `unchanged`) keeps its colours: it is what the source says. A part without a value has nothing to drain.
  */
 export const HELD_STYLE: CSSProperties = { filter: 'grayscale(1)', opacity: 0.6 };
 
