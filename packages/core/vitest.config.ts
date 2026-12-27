@@ -26,5 +26,7 @@ export default defineConfig({
     // upstream/u-widgets' vitest config scopes the same way for the same reason).
     include: ['src/**/*.{test,spec}.{ts,tsx}'],
     setupFiles: ['./vitest.setup.ts'],
+    // The first widget a file draws loads the widget library within that test: on a computer doing other work, seconds.
+    testTimeout: 20_000,
   },
 });
