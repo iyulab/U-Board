@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-27
+
 ### Added
 
 - A part reads a list inside one item: `"of": "pumps[P1].readings"` (or `"pumps[$pump].readings"`), where the field `readings` says what its items' fields mean with `items`. A chart or a table then draws the rows that item holds — the detail of a chosen item, from one read. Before, the only parts that could read such a list were the ones a group makes per item of it.
