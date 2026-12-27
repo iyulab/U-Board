@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-27
+
+### Changed
+
+- Requires `@iyulab/u-board` `^0.52.0`: the rulebook of `describe` teaches a list inside a picked item, a click on a row, `empty`, reference lines read from data and `unchanged`, and the check knows them.
+
 ## [0.36.0] - 2026-12-26
 
 ### Changed
