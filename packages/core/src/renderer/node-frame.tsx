@@ -10,7 +10,7 @@ import { accentTokens, skinTokens, titleTokens } from './element-template.js';
 import { drawingColor } from '../theme-colors.js';
 import { HELD_STYLE, QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qualityLook } from '../quality-presentation.js';
 import { describeQuality, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
-import { inputOf, type PartInput } from '../board-input.js';
+import { inputOf, rowOf, type PartInput } from '../board-input.js';
 import { metaLines } from '../value-meta.js';
 import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
 
@@ -110,6 +110,9 @@ export interface NodeFrameProps {
   dimmed?: boolean;
   /** What a click on the part does (a board’s `click` trigger) — the frame then is a button, Enter and Space included. */
   onActivate?: () => void;
+  /** What a click on a row of the part's table or list does, with the item the row shows. The rows are then what is pressed
+   *  — each takes the keyboard by itself — and not the frame. */
+  onRowActivate?: (row: Readonly<Record<string, unknown>>) => void;
   /** An event the part's element raised (`ElementView`'s `onEvent`). */
   onElementEvent?: (name: string) => void;
   /** What a person typed into the part, or confirmed on it (a `form`, a `confirm`) — told to the host, written nowhere. */
@@ -148,7 +151,7 @@ function isTemplate({ widget, elements }: NodeFrameProps): boolean {
   return element !== undefined && elements?.[element]?.render === 'template';
 }
 
-function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
+function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
@@ -203,7 +206,12 @@ function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DE
       ) : (
         // u-widgets takes one `spec` object with `widget` as the type discriminator alongside
         // `data`/`mapping`/`options` — `type` + `props` recombine into exactly that shape.
-        <UWidget spec={withSkinFrame(widget, skin)} {...(onInput && { onWidgetEvent: (event: CustomEvent) => { const input = inputOf(event.detail); if (input) onInput(input); } })} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens, ...held }} theme={appearance ?? 'light'} locale={locale} />
+        <UWidget spec={withSkinFrame(widget, skin)} {...((onInput || onRowActivate) && { onWidgetEvent: (event: CustomEvent) => {
+          const input = onInput && inputOf(event.detail);
+          if (input) onInput(input);
+          const row = onRowActivate && rowOf(event.detail);
+          if (row) onRowActivate(row);
+        } })} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens, ...held }} theme={appearance ?? 'light'} locale={locale} />
       )}
       {badge && quality && (
         <span aria-hidden="true" data-quality-badge="" style={{ ...BADGE_STYLE, ...QUALITY_BADGE_STYLE[quality] }}>

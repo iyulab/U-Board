@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { firedBy, clickableNow, stateChanges, linkFor, FiringLimit, type FiredEvent } from '../triggers.js';
+import { firedBy, actionsForRow, clickableNow, rowsClickableNow, stateChanges, linkFor, FiringLimit, type FiredEvent } from '../triggers.js';
 import { placedIn, type TriggerAction, type ViewDocument } from '../view-document.js';
 import type { ResolvedViewDocument } from '../resolve-document.js';
 import { sizedNodes } from '../node-size.js';
@@ -44,8 +44,10 @@ export interface TriggerHandlers {
 export interface Triggers {
   /** The parts a click (or the keyboard) does something on — drawn as buttons. */
   activatable: ReadonlySet<string>;
-  /** A part was clicked or activated from the keyboard. */
-  activate(node: string): void;
+  /** The parts whose rows a click (or the keyboard) does something on — a table, a list. */
+  rowActivatable: ReadonlySet<string>;
+  /** A part was clicked or activated from the keyboard — or, with `row`, one row of it: the item it shows. */
+  activate(node: string, row?: Readonly<Record<string, unknown>>): void;
   /** A part's element raised an event. */
   elementEvent(node: string, name: string): void;
 }
@@ -76,7 +78,8 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
       if (event.event !== 'click' && !limit.current.allow(triggers.indexOf(trigger), Date.now())) continue;
       const node = 'node' in event ? event.node : undefined;
       const state = event.event === 'enter' || event.event === 'leave' ? event.state : node !== undefined ? states.current?.[node] : undefined;
-      for (const action of trigger.do) carryOut(action, { node, state }, on);
+      const actions = event.event === 'click' && event.row !== undefined && trigger.on.event === 'click' ? actionsForRow(trigger.do, trigger.on.row ?? {}, event.row) : trigger.do;
+      for (const action of actions ?? []) carryOut(action, { node, state }, on);
     }
   }, []);
 
@@ -108,13 +111,13 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
   }, [resolved, run]);
 
   // The parts a click does something on now — a part whose click triggers are all guarded shut is not offered as a button.
-  const activatable = useMemo(
-    () => clickableNow(doc.triggers, Object.fromEntries(resolved ? placedIn(resolved).map(part => [part.id, part.state]) : [])),
-    [doc.triggers, resolved]
-  );
-  const activate = useCallback((node: string) => run({ event: 'click', node }), [run]);
+  const [activatable, rowActivatable] = useMemo(() => {
+    const now = Object.fromEntries(resolved ? placedIn(resolved).map(part => [part.id, part.state]) : []);
+    return [clickableNow(doc.triggers, now), rowsClickableNow(doc.triggers, now)];
+  }, [doc.triggers, resolved]);
+  const activate = useCallback((node: string, row?: Readonly<Record<string, unknown>>) => run({ event: 'click', node, ...(row !== undefined && { row }) }), [run]);
   const elementEvent = useCallback((node: string, name: string) => run({ event: 'element', node, name }), [run]);
-  return { activatable, activate, elementEvent };
+  return { activatable, rowActivatable, activate, elementEvent };
 }
 
 function carryOut(action: TriggerAction, from: { node?: string; state?: string }, on: TriggerHandlers): void {

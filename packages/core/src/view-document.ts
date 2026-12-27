@@ -572,9 +572,11 @@ export const TRIGGER_EVENTS = ['click', 'element', 'enter', 'leave', 'open'] as 
 export const TRIGGER_ACTIONS = ['open-link', 'focus', 'emit', 'go-to-board', 'set-variable'] as const;
 
 /** Something that happens on a board: a part clicked (or activated from the keyboard), an event an element raises, a
- *  part entering or leaving one of its states, the board opened in a viewer. `node` names a canvas node or a grid item. */
+ *  part entering or leaving one of its states, the board opened in a viewer. `node` names a canvas node or a grid item.
+ *  With `row` a click is on one row of the part's table or list: where, in the row's item, each `{{name}}` that the actions
+ *  hold is (a JSON Pointer) — filled in from the row clicked. A row without a value for one of them does nothing. */
 export type TriggerEvent =
-  | { event: 'click'; node: string }
+  | { event: 'click'; node: string; row?: Record<string, string> }
   | { event: 'element'; node: string; name: string }
   | { event: 'enter' | 'leave'; node: string; state: string }
   | { event: 'open' };

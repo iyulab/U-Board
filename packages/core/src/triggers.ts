@@ -1,8 +1,9 @@
-import { isTriggerLink, type Trigger } from './view-document.js';
+import { isTriggerLink, type Trigger, type TriggerAction } from './view-document.js';
+import { valueAtPath } from './http-ref.js';
 
 /** Something that happened on a board, as a viewer reports it to `firedBy` — the same shapes a trigger's `on` takes. */
 export type FiredEvent =
-  | { event: 'click'; node: string }
+  | { event: 'click'; node: string; row?: Readonly<Record<string, unknown>> }
   | { event: 'element'; node: string; name: string }
   | { event: 'enter' | 'leave'; node: string; state: string }
   | { event: 'open' };
@@ -35,6 +36,7 @@ export function firedBy(
     if (on.event !== event.event) return false;
     if ('node' in on && 'node' in event && on.node !== event.node) return false;
     if (on.event === 'element' && event.event === 'element' && on.name !== event.name) return false;
+    if (on.event === 'click' && event.event === 'click' && (on.row === undefined) !== (event.row === undefined)) return false;
     if ((on.event === 'enter' || on.event === 'leave') && (event.event === 'enter' || event.event === 'leave') && on.state !== event.state) return false;
     return guardHolds(trigger, states);
   });
@@ -56,9 +58,39 @@ function guardHolds(trigger: Trigger, states: Readonly<Record<string, string | u
 export function clickableNow(triggers: readonly Trigger[] | undefined, states: Readonly<Record<string, string | undefined>>): Set<string> {
   const nodes = new Set<string>();
   for (const trigger of triggers ?? []) {
-    if (trigger.on.event === 'click' && guardHolds(trigger, states)) nodes.add(trigger.on.node);
+    if (trigger.on.event === 'click' && trigger.on.row === undefined && guardHolds(trigger, states)) nodes.add(trigger.on.node);
   }
   return nodes;
+}
+
+/** The parts a click on one of whose rows does something now — as `clickableNow`, for the triggers about a row. */
+export function rowsClickableNow(triggers: readonly Trigger[] | undefined, states: Readonly<Record<string, string | undefined>>): Set<string> {
+  const nodes = new Set<string>();
+  for (const trigger of triggers ?? []) {
+    if (trigger.on.event === 'click' && trigger.on.row !== undefined && guardHolds(trigger, states)) nodes.add(trigger.on.node);
+  }
+  return nodes;
+}
+
+/**
+ * What a trigger does for the row clicked: its actions with each `{{name}}` of `at` written out from `row` — in a link, encoded as
+ * one component — or `undefined` when the row has no text, number or boolean for one of them.
+ */
+export function actionsForRow(actions: readonly TriggerAction[], at: Readonly<Record<string, string>>, row: Readonly<Record<string, unknown>>): TriggerAction[] | undefined {
+  const values: Record<string, string> = {};
+  for (const [name, pointer] of Object.entries(at)) {
+    const read = valueAtPath(row, pointer);
+    if (!read.found || (typeof read.value !== 'string' && typeof read.value !== 'number' && typeof read.value !== 'boolean')) return undefined;
+    values[name] = String(read.value);
+  }
+  const fill = (text: string, write: (value: string) => string) => text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? write(values[name]!) : whole));
+  return actions.map(action =>
+    action.action === 'open-link' ? { ...action, url: fill(action.url, encodeURIComponent) }
+      : action.action === 'set-variable' ? { ...action, value: fill(action.value, String) }
+        : action.action === 'go-to-board' && action.variables !== undefined
+          ? { ...action, variables: Object.fromEntries(Object.entries(action.variables).map(([name, value]) => [name, fill(value, String)])) }
+          : action
+  );
 }
 
 /**

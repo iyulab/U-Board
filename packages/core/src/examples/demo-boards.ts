@@ -626,3 +626,32 @@ export const demoQuakes: Board = {
   layout: { kind: 'canvas', size: [720, 360], place: { quake: { at: ['lon', 'lat'], frame: [-180, 90, 180, -90], size: [16, 16] } } },
   triggers: [{ on: { event: 'click', part: 'quake' }, do: [{ action: 'open-link', url: '/events/{{key}}?mag={{mag}}' }] }],
 };
+
+/** A list and the detail of the row chosen in it: a click on a row of the table or of the list chooses the well, and the parts beside them
+ *  read that well's own log — a list inside the item. */
+export const demoRows: Board = {
+  board: { title: 'Wells' },
+  variables: { well: { options: { from: 'wells', key: 'id' }, default: 'first' } },
+  data: {
+    wells: {
+      from: 'fixture', path: '/wells', list: '/value', key: 'id',
+      fields: {
+        name: { label: 'Well' },
+        depth: { at: '/drill/depth', label: 'Depth', unit: 'm' },
+        log: { items: { at: { label: 'Time' }, level: { label: 'Level', unit: 'm' } } },
+      },
+    },
+  },
+  parts: {
+    wells: { as: 'table', of: 'wells', title: 'Wells', show: ['name', 'depth'] },
+    names: { as: 'list', of: 'wells', title: 'By name', primary: 'name' },
+    chosen: { as: 'stat', of: 'wells[$well]', show: 'depth', title: '{{name}}' },
+    log: { as: 'table', of: 'wells[$well].log', title: 'Log' },
+    levels: { as: 'chart.line', of: 'wells[$well].log', title: 'Level', x: 'at', y: 'level' },
+  },
+  layout: { kind: 'canvas', size: [900, 480], place: { wells: [20, 20, 420, 200], names: [20, 240, 420, 220], chosen: [460, 20, 420, 100], log: [460, 140, 420, 150], levels: [460, 310, 420, 150] } },
+  triggers: [
+    { on: { event: 'click', part: 'wells' }, do: [{ action: 'set-variable', variable: 'well', value: '{{key}}' }] },
+    { on: { event: 'click', part: 'names' }, do: [{ action: 'set-variable', variable: 'well', value: '{{key}}' }, { action: 'emit', name: 'well' }] },
+  ],
+};

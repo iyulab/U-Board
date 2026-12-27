@@ -168,7 +168,9 @@ export interface GridBoardProps {
   canvasButtons?: boolean;
   /** The items a click does something on (`Triggers.activatable`), and what it does. */
   activatable?: ReadonlySet<string>;
-  onItemActivate?: (item: string) => void;
+  /** The items a click on one of whose rows does something on (`Triggers.rowActivatable`). */
+  rowActivatable?: ReadonlySet<string>;
+  onItemActivate?: (item: string, row?: Readonly<Record<string, unknown>>) => void;
   /** An event an item's element raised. */
   onElementEvent?: (item: string, name: string) => void;
   /** What a person typed into an item's part, or confirmed on it. */
@@ -196,7 +198,7 @@ function drawsOwnGround(doc: ResolvedGridView, item: ResolvedGridItem): boolean 
   return doc.skin?.frame !== undefined || (!isCanvasItem(item) && elementNameOf(item.widget.type) !== undefined);
 }
 
-export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, activatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
+export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, activatable, rowActivatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
   const spans = gridSpans(doc.items);
   return (
@@ -212,7 +214,7 @@ export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, re
             <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>
               {(renderCell ?? ((_item, frame) => frame))(
                 item,
-                isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} now={now} locale={locale} labels={labels} activatable={activatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <NodeFrame widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} now={now} locale={locale} elements={doc.elements} itemId={item.id} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} chosen={item.chosen} dimmed={item.dimmed} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onElementEvent={onElementEvent && (name => onElementEvent(item.id, name))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,
+                isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} now={now} locale={locale} labels={labels} activatable={activatable} rowActivatable={rowActivatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <NodeFrame widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} now={now} locale={locale} elements={doc.elements} itemId={item.id} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} chosen={item.chosen} dimmed={item.dimmed} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onRowActivate={onItemActivate && rowActivatable?.has(item.id) ? row => onItemActivate(item.id, row) : undefined} onElementEvent={onElementEvent && (name => onElementEvent(item.id, name))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,
                 index
               )}
             </div>

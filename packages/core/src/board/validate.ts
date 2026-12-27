@@ -1461,6 +1461,16 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (!isStatus(name)) fail(Array.isArray(status) ? `${at}/status/${i}` : `${at}/status`, `"${String(name)}" is not a status — ${statusHint()}`);
     }
   };
+  /** The data whose rows a part shows as ones a person can click — a table, a list — or `undefined` for any other part. */
+  const rowsOf = (part: Obj | undefined): string | undefined => {
+    if (part === undefined || (part.as !== 'table' && part.as !== 'list') || typeof part.of !== 'string') return undefined;
+    const named = readNamed(part.of);
+    if (named === undefined || (named.item !== undefined && named.field === undefined)) return undefined;
+    const read = readOf(readKey(part.of)!);
+    return isObj(read) && read.list !== undefined && read.pivot === undefined ? readKey(part.of) : undefined;
+  };
+  /** The parts clicks are on whole, and the ones they are on row by row — a click cannot be both. */
+  const clicked = { part: new Set<string>(), row: new Set<string>() };
   const triggers = board.triggers;
   if (triggers !== undefined && !Array.isArray(triggers)) fail('/triggers', 'triggers are a list: [{ "on": …, "do": [ … ] }]');
   for (const [i, t] of (Array.isArray(triggers) ? triggers : []).entries()) {
@@ -1485,18 +1495,24 @@ export function validateBoard(input: unknown): BoardIssue[] {
       // The item an event is about, when the part it names is made per item: {{key}} and {{<field>}} are its.
       const onPart = isObj(on) && typeof on.part === 'string' ? on.part : undefined;
       const eachQuery = onPart !== undefined ? ids.get(onPart.split('/')[0]!)?.part.each : undefined;
-      const eachItem = eachQuery !== undefined;
+      // A click on a table or a list that holds a field of a row is a click on that row.
+      const rows = isObj(on) && on.event === 'click' && onPart !== undefined ? rowsOf(ids.get(onPart)?.part) : undefined;
+      const itemQuery = eachQuery ?? rows;
+      const eachItem = itemQuery !== undefined;
       // A hole no field answers would leave every item without what it does, unseen: a field is one the data declares.
       const checkItemHole = (hole: string, where: string) => {
-        if (hole === 'key' || typeof eachQuery !== 'string' || fieldOf(eachQuery, hole) !== undefined) return;
-        const declared = isObj(data[eachQuery]) && isObj((data[eachQuery] as Obj).fields) ? Object.keys((data[eachQuery] as Obj).fields as Obj) : [];
-        fail(where, `"{{${hole}}}" is not a field of "${eachQuery}" — declare it in /data/${eachQuery}/fields, or write {{key}} (fields: ${declared.length > 0 ? declared.join(', ') : 'none'})`);
+        if (typeof itemQuery !== 'string') return;
+        const read = readOf(itemQuery);
+        if (hole === 'key' && rows !== undefined && isObj(read) && read.key === undefined) fail(where, `the rows of "${rows}" have no key — name one with "key" on the data, or write a field of the row`);
+        if (hole === 'key' || fieldOf(itemQuery, hole) !== undefined) return;
+        const declared = isObj(read) && isObj(read.fields) ? Object.keys(read.fields) : [];
+        fail(where, `"{{${hole}}}" is not a field of "${itemQuery}" — declare it in /data/${itemQuery}/fields, or write {{key}} (fields: ${declared.length > 0 ? declared.join(', ') : 'none'})`);
       };
       /** Checks the holes of a value given to a variable — the item's, when the event is about one — and answers them. */
       const checkValueHoles = (value: string, where: string): string[] => {
         const holes = matchesOf(value, HOLE).map(m => m[1]!.trim());
         for (const hole of holes) {
-          if (!eachItem) fail(where, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each)`);
+          if (!eachItem) fail(where, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each), a table or a list`);
           else if (!/^[\w.-]+$/.test(hole)) fail(where, `"{{${hole}}}" — write {{key}} for the item's key or {{field}} with a field name`);
           else checkItemHole(hole, where);
         }
@@ -1509,7 +1525,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
           for (const [, name] of matchesOf(a.url, HOLE)) {
             const hole = name!.trim();
             if (['part', 'status', 'board'].includes(hole)) continue;
-            if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for an event of a part made per item (each)`);
+            if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for an event of a part made per item (each) or a click on a table or a list`);
             else if (!/^[\w.-]+$/.test(hole)) fail(`${actionAt}/url`, `"{{${name}}}" — write {{key}} for the item's key or {{field}} with a field name`);
             else if (authority.includes('{{')) fail(`${actionAt}/url`, 'an item’s value fills the path, query or fragment of a link — not the address it goes to (the scheme, host and port stay written out)');
             else checkItemHole(hole, `${actionAt}/url`);
@@ -1544,6 +1560,17 @@ export function validateBoard(input: unknown): BoardIssue[] {
         }
       }
       else fail(`${actionAt}/action`, `"${String(a.action)}" is not an action — open-link · focus · emit · go-to-board · set-variable`);
+    }
+    // A click that names a field of a row is on the row; one that names none is on the part. A part is one button, or its rows are.
+    if (on !== undefined && on.event === 'click' && typeof on.part === 'string') {
+      const part = ids.get(on.part)?.part;
+      if (rowsOf(part) !== undefined) {
+        const texts = t.do.filter(isObj).flatMap(a => [a.url, a.value, ...(isObj(a.variables) ? Object.values(a.variables) : [])]).filter((x): x is string => typeof x === 'string');
+        const byRow = texts.some(text => matchesOf(text, HOLE).some(m => /^[\w.-]+$/.test(m[1]!.trim()) && !['part', 'status', 'board'].includes(m[1]!.trim())));
+        clicked[byRow ? 'row' : 'part'].add(on.part);
+        if (clicked.row.has(on.part) && clicked.part.has(on.part)) fail(at, `a click on "${on.part}" is on one of its rows ({{key}} or {{field}} in what it does) or on the part (neither) — the triggers of one part do one of the two`);
+        if (byRow && part!.interactive === false) fail(`${at}/on/part`, `the rows of "${on.part}" cannot be clicked — it says "interactive": false`);
+      }
     }
   }
 

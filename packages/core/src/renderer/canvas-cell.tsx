@@ -38,7 +38,8 @@ export interface CanvasCellProps {
   locale?: string;
   labels?: Pick<UBoardLabels, 'zoomIn' | 'zoomOut' | 'fitToView' | 'viewMenu' | 'canvasCell' | 'wheelZoomHint'>;
   activatable?: ReadonlySet<string>;
-  onNodeActivate?: (node: string) => void;
+  rowActivatable?: ReadonlySet<string>;
+  onNodeActivate?: (node: string, row?: Readonly<Record<string, unknown>>) => void;
   onElementEvent?: (node: string, name: string) => void;
   onInput?: (node: string, input: PartInput) => void;
   /** Whether it has its view controls — the right-click menu and the `0` key —
@@ -53,11 +54,11 @@ export interface CanvasCellProps {
  * size, until the viewer pans or zooms it. The grid around it scrolls, so the wheel here scrolls the page and zooms
  * only with Ctrl or ⌘ held; drag, the keys and the right-click menu work as on a canvas board.
  */
-export function CanvasCell({ doc, item, qualityText, now, locale, labels = DEFAULT_LABELS, activatable, onNodeActivate, onElementEvent, onInput, controls = true, buttons = false }: CanvasCellProps) {
+export function CanvasCell({ doc, item, qualityText, now, locale, labels = DEFAULT_LABELS, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput, controls = true, buttons = false }: CanvasCellProps) {
   const view = useMemo(() => cellCanvasView(doc, item), [doc, item]);
   const drawn = useMemo(
-    () => toCanvasKit(view, { qualityText, now, locale, activatable, onNodeActivate, onElementEvent, onInput }),
-    [view, qualityText, now, locale, activatable, onNodeActivate, onElementEvent, onInput]
+    () => toCanvasKit(view, { qualityText, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }),
+    [view, qualityText, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput]
   );
   const fitted = useFittedView({ magnify: true });
   const { fitTo } = fitted;

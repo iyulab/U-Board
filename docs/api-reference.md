@@ -529,9 +529,15 @@ tell: nothing a trigger does writes to the systems a board reads.
   lives), each URL-encoded as one component. The address (scheme, host and port) is written out — the holes go in the path,
   query or fragment, so no data value chooses where a link goes — and `linkOrigins` still applies to the result. An item
   with no text, number or boolean for a field gets no link.
+- A click on a `table` or a `list` is on one of its rows when what it does names a field of the row: `{ "on": { "event": "click",
+  "part": "pumps" }, "do": [{ "action": "set-variable", "variable": "pump", "value": "{{key}}" }] }` chooses the pump of the row
+  clicked, and `"of": "pumps[$pump].readings"` beside it draws that pump's own list. `{{key}}` and `{{field}}` are the row's, as for
+  an `each` part, in `open-link`, `set-variable` and `go-to-board`; the data needs a `key` for `{{key}}`. The rows are then what is
+  pressed — by a pointer, or with the arrow keys and Enter — and not the part: its search, sort and pages still work. A part's click
+  triggers are all about its rows or all about the part, not both. The row chosen is not marked in the table.
 - `set-variable` gives one of the board's `variables` a value, and what reads it is drawn again: tiles that choose what the
   chart beside them shows. Only a `click` does it, so a board never changes what it shows on its own. `value` is written out — one of
-  the variable's options, or a value of its `kind` — or, on a part made per item, holds `{{key}}` or `{{field}}` of the item
+  the variable's options, or a value of its `kind` — or, on a part made per item or on a row, holds `{{key}}` or `{{field}}` of the item
   clicked: `{ "on": { "event": "click", "part": "pumps" }, "do": [{ "action": "set-variable", "variable": "pump", "value": "{{key}}" }] }`.
   The part whose value the board is drawn at is marked as `highlight` marks, and is a pressed button to assistive technology. The choice is
   the viewer's own: it is not kept in the board, and another viewer of the same board does not see it.
@@ -968,7 +974,9 @@ reports its parts `stale`); a U-Board server answers it at `GET /api/share/board
 
 The decisions a viewer makes, as pure functions for a host that draws a picture its own way: `firedBy(triggers, event,
 states)` — the triggers an event fires, given the parts' states now; `clickableNow(triggers, states)` — the parts a click
-does something on now, those a `click` trigger names whose `when` holds; `stateChanges(before, now)` — the `leave` and
+does something on now, those a `click` trigger names whose `when` holds; `rowsClickableNow(triggers, states)` — the tables and lists a click on
+a row of does something on now, and `actionsForRow(actions, on.row, row)` — what it does there, the row’s fields written in, or `undefined`
+when the row lacks one; `stateChanges(before, now)` — the `leave` and
 `enter` events between two draws; `linkFor(url, { node, state, board }, { origins })` — the address an `open-link` opens,
 or `undefined` when it may not open; `elementListeners(triggers)` — by part, the element events triggers listen for;
 `FiringLimit` — once a second per trigger; the viewer applies it to state changes and element events, not to `click`. In the picture a trigger names a part as `node` and a status as `state`.

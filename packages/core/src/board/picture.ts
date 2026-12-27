@@ -1618,7 +1618,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     });
     // A part a click on chooses a value with: whether that value is the one the board is drawn at.
     for (const { on, do: actions } of drawnTriggers) {
-      if (on.event !== 'click') continue;
+      if (on.event !== 'click' || on.row !== undefined) continue;
       const sets = actions.filter(a => a.action === 'set-variable');
       const placed = [...nodes.values()].find(p => p.id === on.node);
       if (placed && sets.length > 0) placed.chosen = placed.chosen !== false && sets.every(a => values[a.variable] === a.value);
@@ -1651,10 +1651,31 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       });
     }
 
-    function drawnTrigger(t: Trigger, i: number): ViewTrigger {
+    /** Where in a row each field is that a click on a table or a list is about, by name — none when what the click does names no field,
+     *  and the click is on the part. */
+    function rowHoles(t: Trigger): Record<string, string> {
+      const part = t.on.event === 'click' ? board.parts[t.on.part] : undefined;
+      const drawn = part !== undefined ? resolve(part) : undefined;
+      if (drawn?.of === undefined || (drawn.as !== 'table' && drawn.as !== 'list')) return {};
+      const { query, item } = target(drawn.of);
+      if (item !== undefined) return {};
+      const texts = t.do.flatMap(a => (a.action === 'open-link' ? [a.url] : a.action === 'set-variable' ? [a.value] : a.action === 'go-to-board' ? Object.values(a.variables ?? {}) : []));
+      const names = texts.flatMap(text => matchesOf(text, /\{\{\s*([\w.-]+)\s*\}\}/g).map(m => m[1]!)).filter(name => !['part', 'status', 'board'].includes(name));
+      return Object.fromEntries(names.map(name => [name, name === 'key' ? `/${data[query]?.key}` : fieldOf(query, name).at ?? `/${name}`]));
+    }
+
+    function drawnTrigger(written: Trigger, i: number): ViewTrigger {
       const at = `/triggers/${i}`;
+      // A click on a row: its fields are not known until it is clicked, so what the click does keeps their places (`{{row.<field>}}`).
+      const row = rowHoles(written);
+      const inRow = (text: string) => text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (whole, name: string) => (has(row, name) ? `{{row.${name}}}` : whole));
+      const t: Trigger = Object.keys(row).length === 0 ? written : { ...written, do: written.do.map(a =>
+        a.action === 'open-link' ? { ...a, url: inRow(a.url) }
+          : a.action === 'set-variable' ? { ...a, value: inRow(a.value) }
+            : a.action === 'go-to-board' && a.variables !== undefined ? { ...a, variables: Object.fromEntries(Object.entries(a.variables).map(([name, value]) => [name, inRow(value)])) }
+              : a) };
       const on: ViewTrigger['on'] = t.on.event === 'open' ? { event: 'open' }
-        : t.on.event === 'click' ? { event: 'click', node: nodeFor(t.on.part, `${at}/on/part`).id }
+        : t.on.event === 'click' ? { event: 'click', node: nodeFor(t.on.part, `${at}/on/part`).id, ...(Object.keys(row).length > 0 ? { row: Object.fromEntries(Object.entries(row).map(([name, pointer]) => [`row.${name}`, pointer])) } : {}) }
           : t.on.event === 'element' ? { event: 'element', node: nodeFor(t.on.part, `${at}/on/part`).id, name: t.on.name }
             : { event: t.on.event, node: stateOf(t.on, `${at}/on`), state: t.on.status };
       const actions = t.do.map((a, j): ViewTriggerAction => a.action === 'focus' ? { action: 'focus', node: nodeFor(a.part, `${at}/do/${j}/part`).id }

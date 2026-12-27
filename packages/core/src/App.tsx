@@ -4,11 +4,11 @@ import { ViewerPage } from './viewer/ViewerPage.js';
 import type { BoardInput } from './board-input.js';
 import type { CanvasView } from './view-document.js';
 import { FixtureAdapter } from './fixture-adapter.js';
-import { demoBoard, demoCrowd, demoGrid, demoMixed, demoQuakes, elementsDemo } from './examples/demo-boards.js';
+import { demoBoard, demoCrowd, demoGrid, demoMixed, demoQuakes, demoRows, elementsDemo } from './examples/demo-boards.js';
 
 // The package's development harness: the demo boards drawn the way a host that only views them draws them — no
 // editor, no designer, no server. The browser tests in e2e/ run against it.
-type Mode = 'view' | 'grid' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input';
+type Mode = 'view' | 'grid' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows';
 const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['view', 'View'],
   ['grid', 'Grid'],
@@ -17,6 +17,7 @@ const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['quakes', 'Quakes'],
   ['crowd', 'Crowd'],
   ['input', 'Input'],
+  ['rows', 'Rows'],
 ];
 
 // An input part: a form the viewer draws as given (a board's own kinds take no form spec), whose values reach the host and nowhere else.
@@ -35,7 +36,7 @@ export function App() {
 
   return (
     <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : 'placed by fields'}</h1>
+      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
       <div style={{ marginBottom: 12 }}>
         {MODES.map(([value, label]) => (
           <span key={value}>
@@ -95,6 +96,16 @@ export function App() {
           </p>
           <div style={{ height: 520, maxWidth: 900 }}>
             <BoardView board={demoCrowd} adapters={adapters} boardId="crowd" />
+          </div>
+        </>
+      ) : mode === 'rows' ? (
+        <>
+          <p style={{ color: '#64748b', maxWidth: 640 }}>
+            A list and the detail of the row chosen in it: click a row of the table or of the list, or move to it with the
+            keyboard and press Enter.
+          </p>
+          <div style={{ height: 560, maxWidth: 960 }}>
+            <BoardView board={demoRows} adapters={adapters} boardId="rows" />
           </div>
         </>
       ) : mode === 'quakes' ? (

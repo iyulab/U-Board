@@ -194,7 +194,7 @@ export function ViewerPage({
     else focusPart(resolved, node, focusOn, surface.current);
   }, [resolved, focusOn]);
   const triggers = useTriggers(document, resolved, { boardId, onTrigger, onNavigate, onVariable, linkOrigins, focus });
-  const { activatable, activate, elementEvent } = triggers;
+  const { activatable, rowActivatable, activate, elementEvent } = triggers;
   // Fit whenever a document covering a new area is shown — not on a preview refresh, which is only
   // new values for the same document, nor on a document replaced within the same area.
   useEffect(() => {
@@ -209,11 +209,11 @@ export function ViewerPage({
     const now = readClock();
     setDrawn(
       resolved.kind === 'canvas'
-        ? { kind: 'canvas', preview: toCanvasKit(resolved, { qualityText: labels.qualityText, now, locale: labels.locale, activatable, onNodeActivate: activate, onElementEvent: elementEvent, onInput: tellInput }), now }
+        ? { kind: 'canvas', preview: toCanvasKit(resolved, { qualityText: labels.qualityText, now, locale: labels.locale, activatable, rowActivatable, onNodeActivate: activate, onElementEvent: elementEvent, onInput: tellInput }), now }
         : { kind: 'grid', doc: resolved, now }
     );
     reportState(boardStateOf(resolved, { now }));
-  }, [resolved, labels, activatable, activate, elementEvent, tellInput]);
+  }, [resolved, labels, activatable, rowActivatable, activate, elementEvent, tellInput]);
 
   useEffect(() => {
     const node = pendingFocus.current;
@@ -257,6 +257,7 @@ export function ViewerPage({
                 locale={labels.locale}
                 labels={labels}
                 activatable={activatable}
+                rowActivatable={rowActivatable}
                 onItemActivate={activate}
                 onElementEvent={elementEvent}
                 onInput={tellInput}

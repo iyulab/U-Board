@@ -30,6 +30,11 @@ export type BoardInput =
 /** An input without the part it came from — what one part's frame reports. */
 export type PartInput = BoardInput extends infer I ? (I extends BoardInput ? Omit<I, 'part'> : never) : never;
 
+/** The row a table or a list tells was chosen — by a click, or Enter or Space on it — as the item it shows. */
+export function rowOf(event: { type?: unknown; data?: unknown } | undefined): Record<string, unknown> | undefined {
+  return event?.type === 'select' && isRecord(event.data) ? event.data : undefined;
+}
+
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /**
