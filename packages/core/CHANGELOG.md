@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.54.0] - 2026-12-28
+
 ### Added
 
 - `unchanged` without `since` on a field of an HTTP read: `"unchanged": { "limit": 600 }` judges the value by what the adapter reading it has seen (`ResolvedBinding.unchangedSince`), for a source that does not say when a value last changed. An adapter that remembers nothing leaves it unjudged.

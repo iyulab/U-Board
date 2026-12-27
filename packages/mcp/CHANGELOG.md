@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-28
+
+### Changed
+
+- Requires `@iyulab/u-board` `^0.54.0`: the rulebook of `describe` teaches `unchanged` without `since`, and the check takes it.
+
 ## [0.38.0] - 2026-12-28
 
 ### Changed
