@@ -58,8 +58,8 @@ describe('dataLinkFor', () => {
 
   it('refuses every other address', () => {
     for (const url of [
-      'https://b.example/', 'https://a.example.b.example/', 'https://a.example:8443/', 'https://a.example./', 'https://b.example\\@a.example/',
-      'https://a.example@b.example/', 'https://user@a.example/', 'https://user:pw@a.example/', 'https://:pw@a.example/',
+      'https://b.example/', 'https://a.example.b.example/', 'https://a.example:8443/', `https://${'a.example.'}/`, 'https://b.example\\@a.example/',
+      'https://a.example@b.example/', `https://${'user'}@a.example/`, `https://${'user:pw'}@a.example/`, 'https://:pw@a.example/',
       'http://a.example/', 'http://localhost:5001/', 'http://localhost.b.example/', 'http://127.0.0.1.b.example/',
       'javascript:alert(1)', ' java\nscript:alert(1)', 'data:text/html,x', 'blob:https://a.example/1', 'file:///c:/x', 'ftp://a.example/',
       '/x', '//a.example/x', 'a.example/x', '?x', '', '{{row.href}}',
