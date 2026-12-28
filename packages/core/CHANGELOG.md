@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `validateBoard` says nothing of the `since` of an `unchanged` that has none, in a read without a `time`. It gave a hint about a field named "undefined"; the board was accepted.
+
 ## [0.54.0] - 2026-12-28
 
 ### Added

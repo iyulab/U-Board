@@ -454,13 +454,13 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (f.unchanged !== undefined) {
         const u = isObj(f.unchanged) ? f.unchanged : undefined;
         const unchangedAt = `${fieldAt}/unchanged`;
-        if (!u) fail(unchangedAt, '"unchanged" is { "since": "<field>", "limit": seconds } — how long the value may stay the same');
+        if (!u) fail(unchangedAt, '"unchanged" is { "limit": seconds } — how long the value may stay the same —, with "since": "<field>" where a field holds when it last changed');
         else {
           if (!(isNum(u.limit) && u.limit > 0)) fail(`${unchangedAt}/limit`, '"limit" is how long the value may stay the same, in seconds (more than 0)');
           for (const k of Object.keys(u)) if (k !== 'since' && k !== 'limit') fail(`${unchangedAt}/${k}`, '"unchanged" is { "since", "limit" }');
           if (byRef) { if (u.since !== undefined) fail(`${unchangedAt}/since`, 'an adapter read by "ref" says itself when a value last changed — leave "since" out'); }
           else if (u.since !== undefined && (typeof u.since !== 'string' || u.since === '' || u.since.startsWith('/'))) fail(`${unchangedAt}/since`, '"since" names the field of the item that holds when the value last changed — left out, the value is judged by what the server reading it has seen');
-          else if (u.since === q.time) issues.push({ at: `${unchangedAt}/since`, message: `"${u.since}" is when the source observed the item (its "time"), which moves on while the value stays the same — "since" is when the value last changed`, hint: true });
+          else if (u.since !== undefined && u.since === q.time) issues.push({ at: `${unchangedAt}/since`, message: `"${u.since}" is when the source observed the item (its "time"), which moves on while the value stays the same — "since" is when the value last changed`, hint: true });
         }
         if (f.derive !== undefined || f.items !== undefined) fail(unchangedAt, '"unchanged" is about one value the source sends — not a computed field, or a list');
       }

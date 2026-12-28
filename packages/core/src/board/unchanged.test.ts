@@ -58,6 +58,8 @@ describe('a value that has stayed the same for too long', () => {
   it('is judged without "since" by what the adapter has seen, and says since when', async () => {
     const b = board({}, { limit: 600 });
     expect(issues(b)).toEqual([]);
+    // …with nothing to say of a "since" that is not there, whether the read has a "time" or not.
+    for (const read of [b, board({ time: undefined, fresh: undefined }, { limit: 600 })]) expect(issues(read, true)).toEqual([]);
     const seen = (unchangedSince?: string): Adapter => ({ id: 'plant', resolve: async () => ({ value: 3.2, quality: 'live', observedAt: '2026-05-01T12:00:00Z', unchangedSince }) });
     expect((await read(b, seen('2026-05-01T05:00:00Z'))).reason).toBe('unchanged');
     expect((await read(b, seen())).quality).toBe('live');
