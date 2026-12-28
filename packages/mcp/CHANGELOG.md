@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `@iyulab/u-board` `^0.57.0`: `describe` and the check know `subtitle` on every part a widget draws, `grow` on a grid item and the widget library's new options.
+
 ### Fixed
 
 - `renderBoard`'s `now` and `u-board-render --now` reach a clock on the board. A header's `clock` was drawn at the machine's time of day, whatever moment was given; it and a script's `Date` now start at that moment.

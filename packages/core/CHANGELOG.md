@@ -14,6 +14,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Requires `@iyulab/u-widgets` `^0.58.0`. An app that names the widget library itself raises it with this one, so that a page has one copy. Names beside a pie and the label of a lone reference line stay on the canvas, and a chart's values can be read by a screen reader.
 - A `gauge` part's `subtitle` was the widget's option of that name and replaced the title in the dial. It is now the line under the title.
 
 ### Fixed
