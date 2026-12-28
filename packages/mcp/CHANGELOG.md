@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-28
+
 ### Changed
 
 - Requires `@iyulab/u-board` `^0.57.0`: `describe` and the check know `subtitle` on every part a widget draws, `grow` on a grid item and the widget library's new options.

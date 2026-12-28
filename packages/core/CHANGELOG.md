@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-28
+
 ### Added
 
 - `subtitle` on every part a widget draws: a second line under its title, with `{{field}}` as in the title. A `stat` writes it under its figure; a `gauge` with one draws its title over the dial. It was read on a `status-card` and a `header` only.
