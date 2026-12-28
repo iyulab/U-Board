@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.56.1] - 2026-12-28
+
+### Fixed
+
+- A value whose source is still being read (`pending`) is asked for again within three seconds, and so is a list. It stood as «Reading» until the next poll, and for good on a board that does not poll.
+
 ## [0.56.0] - 2026-12-28
 
 ### Added
