@@ -115,6 +115,13 @@ describe('findDesignNotes', () => {
     expect(await notes(...wall(lead(1)))).toEqual([]);
   });
 
+  it('does not take a row scrolled out of sight for one drawn over the words under its list', async () => {
+    const list = (overflow: string) => card(`<div style="height:300px;overflow:${overflow}">${words(40, 'Row of the list').repeat(12)}</div>${words(40, 'Pick one of the rows')}`);
+    const over = async (overflow: string) => (await notes(...wall(list(overflow)))).filter(n => n.includes('drawn over another'));
+    expect(await over('auto')).toEqual([]);
+    expect(await over('visible')).toHaveLength(1);
+  });
+
   it('names a built-in part stuck to the one above it, and not two that meet as one card or rows drawn close', async () => {
     const under = (y: number) => [...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))).slice(0, 2), part('c', [48, y, 740, 852 - y], fill()), part('d', [812, 462, 740, 390], fill())];
     const stuck = async (y: number, element?: string) => (await notesOf(id => (id === 'c' && !element ? {} : { element: 'tile' }), ...under(y))).filter(n => n.includes(' px under '));

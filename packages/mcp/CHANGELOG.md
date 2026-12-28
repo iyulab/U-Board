@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `look` no longer says one text is drawn over another when one of them is a row scrolled out of sight in a list of the element's own.
+
 ## [0.42.1] - 2026-12-28
 
 ### Fixed

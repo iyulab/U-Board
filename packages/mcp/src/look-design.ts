@@ -53,6 +53,14 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
       const m = pen.measureText(text);
       const base = r.top + (r.height * m.fontBoundingBoxAscent) / (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent);
       const ink = { left: r.left, right: r.right, top: base - m.actualBoundingBoxAscent * scale, bottom: base + m.actualBoundingBoxDescent * scale };
+      // Letters scrolled or cut out of sight stand over nothing.
+      for (let up: Element | null = owner; up; up = up.parentElement ?? (up.getRootNode() instanceof ShadowRoot ? (up.getRootNode() as ShadowRoot).host : null)) {
+        const cut = getComputedStyle(up);
+        if (up instanceof SVGElement || cut.display === 'inline' || (cut.overflowX === 'visible' && cut.overflowY === 'visible')) continue;
+        const edge = up.getBoundingClientRect();
+        if (cut.overflowY !== 'visible') { ink.top = Math.max(ink.top, edge.top); ink.bottom = Math.min(ink.bottom, edge.bottom); }
+        if (cut.overflowX !== 'visible') { ink.left = Math.max(ink.left, edge.left); ink.right = Math.min(ink.right, edge.right); }
+      }
       texts.push({ text, ink, size: parseFloat(style.fontSize) * scale, box: { left: r.left, right: r.right, top: r.top + pad, bottom: r.bottom - pad }, owner, part, element });
     }
   };
