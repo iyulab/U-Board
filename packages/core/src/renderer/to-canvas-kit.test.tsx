@@ -608,7 +608,7 @@ describe('toCanvasKit', () => {
       });
 
       it('keeps the pre-existing worst-first behavior for a widget type with no known primary field', () => {
-        const frame = overlayFor({ x: 'live', y: 'disconnected' }, 'chart.line');
+        const frame = overlayFor({ x: 'live', y: 'disconnected' }, 'kv');
         expect(frame.props.style?.border).toContain('dotted');
       });
     });

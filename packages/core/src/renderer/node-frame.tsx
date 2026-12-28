@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { UWidget } from '@iyulab/u-widgets/react';
 import '@iyulab/u-widgets';
-import { needChartEntry } from './chart-entry.js';
+import { isChartType, needChartEntry, useChartEntryComing } from './chart-entry.js';
 import type { ResolvedWidget } from '../adapter.js';
 import type { BoardAppearance, ElementDefinition, StateLook, SymbolDefinition, ViewSkin } from '../view-document.js';
 import { elementNameOf } from '../elements/element-type.js';
@@ -150,7 +150,15 @@ export interface NodeFrameProps {
  */
 export function NodeFrame(props: NodeFrameProps) {
   if (props.widget.waiting) return <WaitingFrame {...props} />;
+  if (isChartType(props.widget.type)) return <ChartFrame {...props} />;
   return isTemplate(props) ? <TemplateFrame {...props} /> : drawFrame(props);
+}
+
+/** A chart waits in its place while the entry that draws it is on its way. Whatever way a board reaches the screen, a chart
+ *  drawn here has its entry loading (a viewer with the document starts it earlier, before the first reading is back). */
+function ChartFrame(props: NodeFrameProps) {
+  needChartEntry([props.widget.type]);
+  return useChartEntryComing() ? <WaitingFrame {...props} /> : drawFrame(props);
 }
 
 /** A template element is markup in this page: as a button without a caption, it is named by what it says, once it is drawn. */
@@ -167,7 +175,7 @@ function isTemplate({ widget, elements }: NodeFrameProps): boolean {
 /** The lines of a part that waits: a quiet grey, the same on light and dark. */
 const WAITING_INK = 'rgb(127 127 127 / 16%)';
 
-/** A part whose sources have not answered: its own frame and title, over lines where its content will stand. A drawing of the board's own has
+/** A part whose sources have not answered, or whose chart's code is on its way: its own frame and title, over lines where its content will stand. A drawing of the board's own has
  *  neither, so its box is only tinted. */
 function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: NodeFrameProps) {
   // A single value's widget keeps its title beside the value.
@@ -187,7 +195,8 @@ function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: Node
   );
 }
 
-function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
+/** The frame of a part that is drawn, not waiting. */
+export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
@@ -201,9 +210,6 @@ function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DE
   const note = metaLines(widget.meta?.[key ?? ''] ?? Object.values(widget.meta ?? {})[0]);
   const noted = note.length > 0 ? note.join('\n') : undefined;
   const element = elementNameOf(widget.type);
-  // Whatever way a board reaches the screen, a chart drawn here has its entry loading (a viewer with the document
-  // starts it earlier, before the first reading is back).
-  needChartEntry([widget.type]);
   const named = name?.trim() || undefined;
 
   return (

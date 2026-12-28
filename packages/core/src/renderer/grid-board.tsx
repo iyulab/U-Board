@@ -2,6 +2,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import type { ResolvedGridItem, ResolvedGridView } from '../resolve-document.js';
 import { GRID_COLUMNS, GRID_COLUMNS_MEDIUM, GRID_DEFAULT_SPAN, isCanvasItem } from '../view-document.js';
 import type { QualityText } from '../quality-text.js';
+import { isChartType, useChartEntryComing } from './chart-entry.js';
 import { NodeFrame } from './node-frame.js';
 import { CanvasCell } from './canvas-cell.js';
 import type { UBoardLabels } from '../labels.js';
@@ -189,10 +190,11 @@ export interface GridBoardProps {
 /** The least height an item placing an element takes when it gives none: the element's own. A prepared widget has its
  *  own height already; an element's isolated root has none to offer the row, so its definition says it. It is a floor,
  *  not a fixed height, so the item still stretches to its row — and to the rows it spans — as every other item does. */
-function elementHeight(doc: ResolvedGridView, item: ResolvedGridItem): number | undefined {
+function elementHeight(doc: ResolvedGridView, item: ResolvedGridItem, chartsComing: boolean): number | undefined {
   if (isCanvasItem(item)) return undefined;
   // A part that waits has no content to take a height from: a chart's own is known, another's is a few lines.
-  if (item.widget.waiting && elementNameOf(item.widget.type) === undefined) return item.widget.type.startsWith('chart.') ? 316 : 128;
+  if (isChartType(item.widget.type) && (item.widget.waiting || chartsComing)) return 316;
+  if (item.widget.waiting && elementNameOf(item.widget.type) === undefined) return 128;
   const name = elementNameOf(item.widget.type);
   return name === undefined ? undefined : doc.elements?.[name]?.size?.height;
 }
@@ -204,6 +206,7 @@ function drawsOwnGround(doc: ResolvedGridView, item: ResolvedGridItem): boolean 
 }
 
 export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, showHidden = false, activatable, rowActivatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
+  const chartsComing = useChartEntryComing();
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
   // An item's index stays its place in the document, whatever is left out before it.
   const drawn = doc.items.flatMap((item, index) => (!showHidden && !isCanvasItem(item) && item.hidden ? [] : [{ item, index }]));
@@ -216,7 +219,7 @@ export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, re
       <div className="ub-grid__items">
         {drawn.map(({ item, index }, place) => {
           const { span, spanMedium } = spans[place];
-          const style = { '--_ub-span': span, '--_ub-span-medium': spanMedium, ...(item.rowSpan !== undefined && { '--_ub-row-span': item.rowSpan }), height: item.height, minHeight: item.height === undefined ? elementHeight(doc, item) : undefined } as CSSProperties;
+          const style = { '--_ub-span': span, '--_ub-span-medium': spanMedium, ...(item.rowSpan !== undefined && { '--_ub-row-span': item.rowSpan }), height: item.height, minHeight: item.height === undefined ? elementHeight(doc, item, chartsComing) : undefined } as CSSProperties;
           return (
             <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>
               {(renderCell ?? ((_item, frame) => frame))(

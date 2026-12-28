@@ -1,7 +1,7 @@
 import React, { type ReactElement } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { UWidget } from '@iyulab/u-widgets/react';
-import { NodeFrame, type NodeFrameProps } from './node-frame';
+import { NodeFrame, drawFrame, type NodeFrameProps } from './node-frame';
 import { ElementView } from './element-view';
 import type { ResolvedWidget } from '../adapter';
 
@@ -44,7 +44,7 @@ describe('NodeFrame dim', () => {
 describe('NodeFrame on a dense board', () => {
   it('closes the frame of every part, a chart as a table, so that their titles line up — unless the part says otherwise', () => {
     const optionsOf = (type: string, options: object, skin: object) => {
-      const el = frame({ widget: { type, props: { options }, quality: {} }, skin });
+      const el = drawFrame({ widget: { type, props: { options }, quality: {} }, now: 0, skin } as NodeFrameProps) as ReactElement<Record<string, any>>;
       return ([el.props.children].flat(3).find((child: any) => child?.props?.spec) as any).props.spec.options;
     };
     for (const type of ['chart.gantt', 'table']) expect(optionsOf(type, {}, { frame: 'card', density: 'compact' })).toEqual({ frame: 'card', compact: true });
