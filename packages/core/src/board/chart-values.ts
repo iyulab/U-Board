@@ -1,7 +1,27 @@
-import type { Field } from './types.js';
+import { has } from '../portable.js';
+import type { Field, ValueMapping } from './types.js';
 
 /** The chart kinds that write their values on an axis, in one format and one unit. */
 export const VALUE_AXIS_KINDS: ReadonlySet<string> = new Set(['chart.bar', 'chart.line', 'chart.area']);
+
+/** The mapping keys whose field a chart writes as a word — a category, a slice, a row, a group of its legend — and not as a number. */
+export function wordKeys(kind: string, options: Readonly<Record<string, unknown>>): readonly string[] {
+  if (kind === 'chart.scatter') return ['color'];
+  if (kind === 'chart.gantt') return ['y', 'label', 'color'];
+  if (kind === 'chart.heatmap') return ['x', 'y'];
+  if (kind === 'chart.radar') return ['axis'];
+  return options.xAxisType === 'value' ? [] : ['x', 'name', 'label'];
+}
+
+/** The word `names` gives a raw value — the value itself when it gives none. */
+export function wordOf(names: ValueMapping, raw: unknown): unknown {
+  if (!Array.isArray(names)) return has(names, String(raw)) ? names[String(raw)] : names['*'] ?? raw;
+  const value = Number(raw);
+  if (raw === '' || !Number.isFinite(value)) return raw;
+  let word = names[0];
+  for (let i = 1; i + 1 < names.length; i += 2) if (value >= Number(names[i])) word = names[i + 1];
+  return word;
+}
 
 type ValueField = Pick<Field, 'label' | 'unit' | 'digits' | 'format'>;
 

@@ -266,6 +266,19 @@ describe('the picture model of a v2 board', () => {
     expect(nodeOf(view(board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', y: 'count' } }, { kind: 'grid', items: ['bar'] })), 'bar').widget.props).toMatchObject({ mapping: { x: 'hour', y: 'count' } });
   });
 
+  it("writes every word of a chart in its field's `names`: a gantt's rows, labels and groups, a slice, a scatter's groups — and leaves its numbers", () => {
+    const names = { plan: 'Planned', done: 'Finished' };
+    const drawnAs = (part: object, fields: object) => {
+      const own = board({ c: { of: 'hourly', ...part } as never }, { kind: 'grid', items: ['c'] });
+      own.data!.hourly = { ...own.data!.hourly, fields } as never;
+      return nodeOf(view(own), 'c').widget.props as Record<string, unknown>;
+    };
+    expect(drawnAs({ as: 'chart.gantt', y: 'lane', start: 'count', end: 'count', color: 'kind', categories: ['plan', 'other'] }, { lane: { names }, kind: { names } }))
+      .toMatchObject({ mapping: { y: 'lane$name', start: 'count', end: 'count', color: 'kind$name' }, options: { categories: ['Planned', 'other'] } });
+    expect(drawnAs({ as: 'chart.pie', label: 'kind', value: 'count' }, { kind: { names } })).toMatchObject({ mapping: { label: 'kind$name', value: 'count' } });
+    expect(drawnAs({ as: 'chart.scatter', x: 'hour', y: 'count', color: 'kind' }, { hour: { names }, kind: { names } })).toMatchObject({ mapping: { x: 'hour', y: 'count', color: 'kind$name' } });
+  });
+
   it("draws a chart's values as its y fields declare them, and as the part says where it does", () => {
     const bar = (part: object, fields: object) => {
       const own = board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', ...part } as never }, { kind: 'grid', items: ['bar'] });

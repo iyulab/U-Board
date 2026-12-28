@@ -80,7 +80,7 @@ function sideFreeOfLinks(nodes: Node[], connectors: Connector[], auto: ReadonlyS
     node.widget = { ...node.widget, props: { ...widget.props, labelAt: side } } as Node['widget'];
   }
 }
-import { formatOf, VALUE_AXIS_KINDS, valueAxisOptions } from './chart-values.js';
+import { formatOf, VALUE_AXIS_KINDS, valueAxisOptions, wordKeys, wordOf } from './chart-values.js';
 import { chartMapping, partKind } from './kinds.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 import { TONES } from './types.js';
@@ -971,15 +971,17 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
               delete mapping['value'];
             }
           }
-          // A category named by a field whose `names` give its words is drawn in them, as a table's column and a list's rows are:
-          // the rows gain the field's `$name` column and the mapping reads that.
+          // What a chart writes as a word — a category, a row, a group of its legend — is drawn in the words the field's `names` give,
+          // as a table's column and a list's rows are: the rows gain the field's `$name` column and the mapping reads that.
           if (bindings['data'] !== undefined) {
             const gained: Record<string, ItemField> = {};
-            for (const key of ['x', 'name'] as const) {
+            for (const key of wordKeys(kind.widget, rest)) {
               const named = mapping[key];
               if (typeof named !== 'string' || field(named).names === undefined) continue;
               gained[`${named}$name`] = { from: source(named), map: mapOf(field(named).names!, w => w) };
               mapping[key] = `${named}$name`;
+              // A gantt's `categories` are its rows as the source writes them.
+              if (kind.widget === 'chart.gantt' && key === 'y' && Array.isArray(rest['categories'])) rest['categories'] = rest['categories'].map(raw => wordOf(field(named).names!, raw));
             }
             if (Object.keys(gained).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...gained } };
           }
