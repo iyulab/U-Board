@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Requires `@iyulab/u-widgets` `^0.57.0`. An app that names the widget library itself raises it with this one, so that a page has one copy. Five colours of a chart's light palette are darker, each 3:1 against a white page; a board that names its colours, and one with a dark skin, is unchanged.
+
+### Fixed
+
+- On a page with `style-src 'self'` the bars of a `bar-list`, a `progress` and a status card's meter have their length. Every bar was drawn full.
+- A stacked bar with `showLabel` writes a value only where its segment has the room; a segment of zero wrote `0` over its neighbour's edge. The tooltip still has every value.
+- The figures `lastValue` writes on lines that end close together stand apart. They were written over each other.
+- The time axis of a `chart.gantt` names its months in the board's language. They were English on every page.
+- A printed chart is whole and in the light colours. It kept its width on the screen, and its right part fell off the paper.
+
 ## [0.54.1] - 2026-12-28
 
 ### Fixed

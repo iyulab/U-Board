@@ -163,8 +163,8 @@ also brings them in a `<style>` element, which such a page refuses — the brows
 element's own CSS, and the `style` its markup carries, are set through the DOM, which the policy lets through.
 
 Three things of a board load what a policy may name: a background or picture written as `data:` needs `img-src data:`, a script element needs its
-frames' address in `frame-src`, and your adapters need the addresses they read in `connect-src`. Still refused: the length of the bars the
-widget library draws (a `bar-list`, a `progress`, a status card's meter), and the look of a chart's tooltip.
+frames' address in `frame-src`, and your adapters need the addresses they read in `connect-src`. Still refused: the look of a chart's
+tooltip.
 
 ## Large boards
 

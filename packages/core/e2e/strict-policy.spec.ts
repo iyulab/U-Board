@@ -42,3 +42,20 @@ for (const view of ['Grid', 'Elements']) {
     expect(refused.length).toBeGreaterThan(0); // the policy is in force
   });
 }
+
+test('the bars a widget draws have their length under that policy', async ({ page }) => {
+  await open(page, 'Grid', true);
+  const shares = await page.evaluate(async () => {
+    const add = async (spec: object) => {
+      const widget = document.createElement('u-widget') as HTMLElement & { spec: object };
+      widget.style.cssText = 'display:block;width:400px';
+      widget.spec = spec;
+      document.body.append(widget);
+      await new Promise(done => setTimeout(done, 300));
+      const deep = (root: ParentNode): Element[] => [...root.querySelectorAll('*')].flatMap(el => [el, ...(el.shadowRoot ? deep(el.shadowRoot) : [])]);
+      return deep(widget.shadowRoot!).filter(el => el.matches('.fill')).map(el => el.getBoundingClientRect().width / el.parentElement!.getBoundingClientRect().width);
+    };
+    return add({ widget: 'bar-list', data: [{ label: 'A', value: 100 }, { label: 'B', value: 25 }], mapping: { label: 'label', value: 'value' } });
+  });
+  expect(shares.map(share => Math.round(share * 100))).toEqual([100, 25]);
+});
