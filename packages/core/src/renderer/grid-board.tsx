@@ -23,7 +23,8 @@ export const GRID_WIDE_MIN_WIDTH = 1024;
 // Each item sits on a cell — a faint surface, translucent so it reads on light and dark paper alike — so an item
 // in its normal state, which has no frame (ISA-101: normal is unmarked), still reads as one; and a cell keeps a
 // height of its own, so a widget with nothing to show yet does not fold away with its quality mark. What draws a ground of its own
-// stands on none (`data-bare`). The row gap
+// stands on none (`data-bare`). A grid with rows that grow (`data-grows`) is at least as tall as its container from medium
+// width up, and gives its rows (`growingRows`): the free height goes to the tracks that are `auto`. The row gap
 // leaves room above each cell for that mark, which sits over the frame's top edge.
 export const GRID_CSS = `
 .ub-grid { container-type: inline-size; height: 100%; overflow-y: auto; box-sizing: border-box; }
@@ -38,10 +39,12 @@ export const GRID_CSS = `
 @container (min-width: ${GRID_MEDIUM_MIN_WIDTH}px) {
   .ub-grid__items { grid-template-columns: repeat(${GRID_COLUMNS_MEDIUM}, minmax(0, 1fr)); }
   .ub-grid__item { grid-column: span var(--_ub-span-medium); grid-row: span var(--_ub-row-span, 1); }
+  .ub-grid__items[data-grows] { min-height: 100%; box-sizing: border-box; grid-template-rows: var(--_ub-rows-medium); }
 }
 @container (min-width: ${GRID_WIDE_MIN_WIDTH}px) {
   .ub-grid__items { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .ub-grid__item { grid-column: span var(--_ub-span); }
+  .ub-grid__items[data-grows] { grid-template-rows: var(--_ub-rows); }
 }
 `;
 
@@ -87,9 +90,22 @@ export function gridSpans(items: readonly SpanItem[]): { span: number; spanMediu
   }
 }
 
-/** The items' indexes by the row each starts on at full width — CSS grid's auto-placement, an item spanning `rowSpan`
- *  rows keeping its columns taken on the rows below it. A row no item starts on is empty. */
-function wideRows(items: readonly SpanItem[], spans: readonly number[]): number[][] {
+/**
+ * The rows of a grid with items that grow, as `grid-template-rows` for a width of `columns`, or `undefined` when none does. A row
+ * a growing item covers is `auto` — CSS grid shares the free height evenly among those — and any other keeps to its content.
+ */
+export function growingRows(items: readonly Pick<ResolvedGridItem, 'rowSpan' | 'grow'>[], spans: readonly number[], columns: number): string | undefined {
+  if (!items.some(item => item.grow)) return undefined;
+  const grows: boolean[] = [];
+  wideRows(items, spans, columns).forEach((row, r) => {
+    for (const i of row) for (let at = r; at < r + Math.max(1, items[i].rowSpan ?? 1); at++) grows[at] = (grows[at] ?? false) || items[i].grow === true;
+  });
+  return Array.from(grows, grow => (grow ? 'auto' : 'minmax(auto, max-content)')).join(' ');
+}
+
+/** The items' indexes by the row each starts on at full width (or at a width of `columns`) — CSS grid's auto-placement, an
+ *  item spanning `rowSpan` rows keeping its columns taken on the rows below it. A row no item starts on is empty. */
+function wideRows(items: readonly Pick<SpanItem, 'rowSpan'>[], spans: readonly number[], columns: number = GRID_COLUMNS): number[][] {
   const taken: boolean[][] = [];
   const free = (row: number, column: number, span: number, rows: number) => {
     for (let r = row; r < row + rows; r++) for (let c = column; c < column + span; c++) if (taken[r]?.[c]) return false;
@@ -102,7 +118,7 @@ function wideRows(items: readonly SpanItem[], spans: readonly number[]): number[
     const span = spans[i];
     const height = Math.max(1, item.rowSpan ?? 1);
     for (;;) {
-      if (column + span > GRID_COLUMNS) {
+      if (column + span > columns) {
         row++;
         column = 0;
       } else if (free(row, column, span, height)) break;
@@ -210,16 +226,20 @@ export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, re
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
   // An item's index stays its place in the document, whatever is left out before it.
   const drawn = doc.items.flatMap((item, index) => (!showHidden && !isCanvasItem(item) && item.hidden ? [] : [{ item, index }]));
-  const spans = gridSpans(drawn.map(({ item }) => item));
+  const items = drawn.map(({ item }) => item);
+  const spans = gridSpans(items);
+  const rows = growingRows(items, spans.map(s => s.span), GRID_COLUMNS);
+  const fills = rows === undefined ? undefined : ({ '--_ub-rows': rows, '--_ub-rows-medium': growingRows(items, spans.map(s => s.spanMedium), GRID_COLUMNS_MEDIUM) } as CSSProperties);
   return (
     <div className="ub-grid" role="region" aria-label={ariaLabel} data-appearance={doc.appearance ?? 'light'}>
       <style href="u-board-grid" precedence="u-board">
         {GRID_CSS}
       </style>
-      <div className="ub-grid__items">
+      <div className="ub-grid__items" data-grows={fills && true} style={fills}>
         {drawn.map(({ item, index }, place) => {
           const { span, spanMedium } = spans[place];
-          const style = { '--_ub-span': span, '--_ub-span-medium': spanMedium, ...(item.rowSpan !== undefined && { '--_ub-row-span': item.rowSpan }), height: item.height, minHeight: item.height === undefined ? elementHeight(doc, item, chartsComing) : undefined } as CSSProperties;
+          const least = item.height ?? elementHeight(doc, item, chartsComing);
+          const style = { '--_ub-span': span, '--_ub-span-medium': spanMedium, ...(item.rowSpan !== undefined && { '--_ub-row-span': item.rowSpan }), height: item.grow ? undefined : item.height, minHeight: item.grow || item.height === undefined ? least : undefined } as CSSProperties;
           return (
             <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>
               {(renderCell ?? ((_item, frame) => frame))(

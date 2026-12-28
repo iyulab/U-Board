@@ -192,10 +192,12 @@
 @container (min-width: 600px) {
   .ub-grid__items { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .ub-grid__item { grid-column: span var(--_ub-span-medium); grid-row: span var(--_ub-row-span, 1); }
+  .ub-grid__items[data-grows] { min-height: 100%; box-sizing: border-box; grid-template-rows: var(--_ub-rows-medium); }
 }
 @container (min-width: 1024px) {
   .ub-grid__items { grid-template-columns: repeat(12, minmax(0, 1fr)); }
   .ub-grid__item { grid-column: span var(--_ub-span); }
+  .ub-grid__items[data-grows] { grid-template-rows: var(--_ub-rows); }
 }
 
 /* The host's identity reaches the widgets of a board: its brand colour, typeface and corner radius. A board keeps its

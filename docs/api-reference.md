@@ -212,7 +212,7 @@ interface Field {
   label?: string;
   unit?: string;
   digits?: number;
-  format?: string;              // the widget library's value format: 'number:1', 'percent' (73 is written 73%), 'time' …
+  format?: string;              // the widget library's value format: 'number:1', 'percent' (73 is written 73%), 'time', 'date:short', 'date:weekday' …
   names?: ValueMapping;         // the words a raw value is shown as
   state?: 'raw' | ValueMapping; // how the value is doing, as a status
   items?: Record<string, Field>; // a field that holds a list of objects: what each field of its items means
@@ -314,12 +314,13 @@ interface Part {
   of?: string;                  // '<data>' for the whole, '<data>[<key>]' for one item, '<data>[<key>].<field>' for a list in it
   each?: string;                // a data list: one part per item, ids '<part>/<key>'
   title?: string;
+  subtitle?: string;            // a line under the title, on a part a widget draws
   show?: string | string[];     // the fields it shows
   [option: string]: unknown;    // the kind's options
 }
 ```
 
-A part never says where it is — the layout does. `{{field}}` in a title or a label reads a field of what the part
+A part never says where it is — the layout does. `{{field}}` in a title, a subtitle or a label reads a field of what the part
 reads, `{{key}}` its item's key. `presets` hold settings parts share (`use`). `each: "<data>"` makes one part per item
 of a list, with the ids `<part>/<key>`; it takes no `of`, and the layout places it once — a grid lays out its items in
 order, a canvas places them item by item inside its entry. `highlight: "<field>"` marks one item out from the others like it,
@@ -331,6 +332,10 @@ a grid the items after it move up, so give it a row of its own; on a canvas its 
 about a list the source answered with: one that could not be read, or is only the last one known, is not empty, and the part stays with
 its mark. (A read whose answer holds `null` where the list should be has no items either.) An `each` part needs no such word — it is made
 per item.
+
+`subtitle` is a second line, smaller and quieter, under the title of any part a widget draws: what the figures are of, their span, their
+source. A `stat` writes it under its figure, and a `gauge` that has one draws its title over the dial instead of in it. The board's own
+kinds (`marker`, `label`, `legend`, `group`, `element`) take none.
 
 The kinds come from three places, listed with their options as `PART_KINDS` (`partKind(as)` finds one):
 
@@ -353,7 +358,10 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
   and `unit`. A line of its `referenceLines` has its value written in it, or reads it: `{ "of": "limits[A]", "value": { "field": "max" },
   "label": "Upper {{max}}" }` is one line, `"of": "limits"` one per item of the list, and a field computed over a list (`derive`) one of the
   whole list; `axis`, `color` and `style` are written as on any line. Until its value is read the line is not drawn, and the chart carries
-  the mark of a read that failed. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.
+  the mark of a read that failed. `colors` is a list, one colour per series or slice in turn, or an object that pairs each with its own —
+  `{ "run": "#0b6e99", "stop": "#c2410c" }`, by the value the source gives (or the word drawn for it), or by a series's field — so a colour
+  stays with its value whatever the order. `showLabel: "total"` writes a stacked `chart.bar`'s sum at the end of each bar. A chart always
+  carries a table of its values for a screen reader; `viewAsTable: true` adds a button that shows it in place of the drawing. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.
 - **The board's own**: `marker` — a point on a canvas in its status, with a label (`shape`, or `symbol` naming one of
   the board's symbols; `labelAt`: `right` · `left` · `above` · `below` — or `auto`, the first of below, right, above, left that none of its links leaves — puts the point at the middle of the part's box and
   its words on that side of it, so a link to the part meets the point — without it the point is at the box's left, the
@@ -381,7 +389,7 @@ interface GridLayout { kind: 'grid'; items: GridItem[] }
 type GridItem =
   | string                                                  // a part
   | [string, number]                                        // [part, span]
-  | { id?: string; span?: number; height?: number; canvas?: Omit<CanvasLayout, 'kind'>; grid?: GridItem[] };
+  | { id?: string; span?: number; height?: number; grow?: boolean; canvas?: Omit<CanvasLayout, 'kind'>; grid?: GridItem[] };
 ```
 
 - **Canvas** — parts placed by coordinates over a drawing. A part placed without a size takes its kind's. `shapes` are
@@ -410,7 +418,9 @@ type GridItem =
   value of the group. An item with no key, or no value in the `by` field, is not drawn and is counted like an unplaced one.
 - **Grid** — parts in order on a row of twelve columns, laid out to the width of the board's own container: one item
   per row below 600 pixels, six columns below 1024, twelve above. An item takes a `span` of the twelve, and optionally
-  a fixed `height`; otherwise the widget's own. An item may hold a `canvas` of its own — the spatial panel of a mixed
+  a fixed `height`; otherwise the widget's own. `"grow": true` gives its row the height the board's container leaves free under the last
+  row, shared evenly among the rows that grow; `height`, or the widget's own, is then the least it takes, and a board too tall for its
+  container scrolls as before. A board one item wide, and one whose container has no height of its own, does not grow. An item may hold a `canvas` of its own — the spatial panel of a mixed
   board, drawn fitted to its cell — or a `grid`, whose items span the cell's twelve columns and stack. An `each` part in it
   is as many items as its list has; a row they leave short is filled by the last of them.
 - **Links** join two parts:

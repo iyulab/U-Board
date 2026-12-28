@@ -275,6 +275,8 @@ describe('the picture model of a v2 board', () => {
     };
     expect(drawnAs({ as: 'chart.gantt', y: 'lane', start: 'count', end: 'count', color: 'kind', categories: ['plan', 'other'] }, { lane: { names }, kind: { names } }))
       .toMatchObject({ mapping: { y: 'lane$name', start: 'count', end: 'count', color: 'kind$name' }, options: { categories: ['Planned', 'other'] } });
+    // A colour paired with a value is written by the value the source gives, and reaches the chart by the word it draws.
+    expect(drawnAs({ as: 'chart.pie', label: 'kind', value: 'count', colors: { plan: '#0b6e99', other: '#999999' } }, { kind: { names } }).options).toEqual({ colors: { Planned: '#0b6e99', other: '#999999' } });
     expect(drawnAs({ as: 'chart.pie', label: 'kind', value: 'count' }, { kind: { names } })).toMatchObject({ mapping: { label: 'kind$name', value: 'count' } });
     expect(drawnAs({ as: 'chart.scatter', x: 'hour', y: 'count', color: 'kind' }, { hour: { names }, kind: { names } })).toMatchObject({ mapping: { x: 'hour', y: 'count', color: 'kind$name' } });
   });
@@ -331,6 +333,41 @@ describe('the picture model of a v2 board', () => {
   it('gives a gauge no value of its own — before the source answers there is none to draw, not a zero', () => {
     const doc = view(board({ temp: { as: 'gauge', of: 'totals', show: 'temp' } }, { kind: 'grid', items: ['temp'] }));
     expect(nodeOf(doc, 'temp').widget!.props).toMatchObject({ data: { value: null } });
+  });
+
+  it('draws a second line under the title of every kind a widget draws', () => {
+    const under = (part: Record<string, unknown>) => {
+      const b = board({ p: { title: 'Output', subtitle: 'Made: {{output}}', of: 'totals', ...part } as Board['parts'][string] }, { kind: 'grid', items: ['p'] });
+      expect(validateBoard(b).filter(i => !i.hint)).toEqual([]);
+      const { widget } = nodeOf(toViewDocument(b, { keysOf: () => [] }), 'p');
+      return { props: widget.props as Record<string, unknown>, bound: Object.keys(widget.bindings ?? {}) };
+    };
+    for (const kind of PART_KINDS.filter(k => k.widget !== undefined && !['stat', 'status-card', 'header'].includes(k.kind))) {
+      const { props, bound } = under({ as: kind.kind, ...(['stat-list', 'gauge', 'table', 'bar-list', 'status-grid'].includes(kind.kind) ? { show: kind.kind === 'gauge' || kind.kind === 'bar-list' ? 'output' : ['output'] } : {}) });
+      expect(props.title, kind.kind).toBe('Output');
+      expect(bound, kind.kind).toContain('description');
+      expect((props.options as Record<string, unknown> | undefined)?.subtitle, kind.kind).toBeUndefined();
+    }
+    // A stat writes it under its figure, a status card and a header where their own second line is.
+    expect(under({ as: 'stat', show: 'output' }).bound).toContain('data.note');
+    expect(under({ as: 'status-card', show: ['output'] }).bound).toContain('data.subtitle');
+    expect(under({ as: 'header' }).bound).toContain('data.subtitle');
+    // A gauge with none keeps its title in its dial.
+    expect(under({ as: 'gauge', show: 'output', subtitle: undefined }).props).toMatchObject({ options: { subtitle: 'Output' } });
+  });
+
+  it('gives a grid item whose row grows, and every row of a cell that grows', () => {
+    const b = board(
+      { a: { as: 'stat', of: 'totals', show: 'output' }, b: { as: 'stat', of: 'totals', show: 'output' }, c: { as: 'stat', of: 'totals', show: 'output' } },
+      { kind: 'grid', items: [{ id: 'a', span: 12, height: 200, grow: true }, { span: 6, grow: true, grid: ['b', 'c'] }] },
+    );
+    expect(validateBoard(b).filter(i => !i.hint)).toEqual([]);
+    const doc = toViewDocument(b, { keysOf: () => [] });
+    expect(doc.kind === 'grid' && doc.items.map(({ id, grow, height }) => ({ id, grow, height }))).toEqual([
+      { id: 'a', grow: true, height: 200 }, { id: 'b', grow: true, height: undefined }, { id: 'c', grow: true, height: undefined },
+    ]);
+    b.layout = { kind: 'grid', items: ['b', 'c', { id: 'a', grow: 2 as never }] };
+    expect(validateBoard(b).filter(i => !i.hint).map(i => i.at)).toEqual(['/layout/items/2/grow']);
   });
 
   it("fills a header's kicker and subtitle from the fields they name, as it does its title", () => {
@@ -1899,12 +1936,12 @@ describe('a word a kind reads itself changes its picture', () => {
   const OWN: Record<string, Record<string, unknown>> = {
     'status-card': { meter: 'flow', subtitle: 'Line 1', note: 'checked', state: 'state', numerals: { scale: 'large' } },
     header: { kicker: 'Plant', subtitle: 'Shift A', clock: true, time: 'updatedAt', date: 'updatedAt', since: 'updatedAt', scale: 'large', kickerInk: 'accent' },
-    stat: { trend: 'oee', change: 'oee', polarity: 'lower-better', numerals: { scale: 'large' } },
-    'stat-list': { state: 'temp', numerals: { scale: 'large' } },
-    list: { primary: 'flow', secondary: 'state', trailing: 'rpm', badge: 'state', time: 'updatedAt', state: 'state', max: 1, variant: 'tiles', numerals: { scale: 'large' } },
-    table: { state: 'state' },
-    'bar-list': { label: 'state', value: 'rpm', state: 'state' },
-    'status-grid': { label: 'state', value: 'rpm', state: 'state' },
+    stat: { subtitle: 'Shift A', trend: 'oee', change: 'oee', polarity: 'lower-better', numerals: { scale: 'large' } },
+    'stat-list': { subtitle: 'Shift A', state: 'temp', numerals: { scale: 'large' } },
+    list: { subtitle: 'Shift A', primary: 'flow', secondary: 'state', trailing: 'rpm', badge: 'state', time: 'updatedAt', state: 'state', max: 1, variant: 'tiles', numerals: { scale: 'large' } },
+    table: { subtitle: 'Shift A', state: 'state' },
+    'bar-list': { subtitle: 'Shift A', label: 'state', value: 'rpm', state: 'state' },
+    'status-grid': { subtitle: 'Shift A', label: 'state', value: 'rpm', state: 'state' },
     marker: { shape: 'ring', symbol: 'pump-a', note: 'flow', labelAt: 'left' },
     label: { scale: 'small', ink: 'muted', face: 'pill' },
   };

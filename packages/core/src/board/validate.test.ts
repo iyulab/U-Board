@@ -358,7 +358,7 @@ describe('validateBoard', () => {
       m: { as: 'marker', of: 'equipment[PR-01]', shape: 'ring' },
     }))).toEqual([]);
     expect(issues(canvas({ s: { as: 'stat', of: 'totals', show: 'load', colour: 'red' }, l: { as: 'label', title: 'Line 1', weight: 700 } }))).toEqual([
-      '/parts/s/colour: "colour" is not an option — options of a stat: trend, change, polarity, numerals, format',
+      '/parts/s/colour: "colour" is not an option — options of a stat: subtitle, trend, change, polarity, numerals, format',
       '/parts/l/weight: "weight" is not an option — options of a label: scale, ink, face',
     ]);
     // A part has no `where` — the data it reads is what a `where` narrows.
@@ -389,7 +389,7 @@ describe('validateBoard', () => {
     ]);
     // A preset's key is the preset's mistake, said once however many parts use it.
     const board = { ...canvas({ a: { use: 'card', of: 'equipment[PR-01]' }, b: { use: 'card', of: 'equipment[PR-02]' } }), presets: { card: { as: 'status-card', show: 'v', glow: true } } };
-    expect(issues(board)).toEqual(['/presets/card/glow: "glow" is not an option — options of a status-card: meter, subtitle, note, state, numerals, overflow, compact, frame']);
+    expect(issues(board)).toEqual(['/presets/card/glow: "glow" is not an option — options of a status-card: subtitle, meter, note, state, numerals, overflow, compact, frame']);
   });
 
   it('reports a wrong "of" once, not again in what reads through it', () => {
@@ -582,7 +582,7 @@ describe('validateBoard', () => {
 
   it('takes `header` on a table — the rows alone, the headers kept for a screen reader — and says what a table takes', () => {
     expect(issues(canvas({ t: { as: 'table', of: 'totals', header: false } }))).toEqual([]);
-    expect(issues(canvas({ t: { as: 'table', of: 'totals', heading: false } }))[0]).toContain('is not an option — options of a table: state, pageSize, compact, searchable, sortable, interactive, maxItems, header');
+    expect(issues(canvas({ t: { as: 'table', of: 'totals', heading: false } }))[0]).toContain('is not an option — options of a table: subtitle, state, pageSize, compact, searchable, sortable, interactive, maxItems, header');
   });
 
   it('checks the numerals of a stat list as it does those of a list', () => {
@@ -689,9 +689,9 @@ describe('validateBoard', () => {
     }
     expect(issues(canvas({ c: { as: 'chart.bar', of: 'equipment', x: 'name', y: 'load', min: 0 } }))[0]).toContain('"yAxis": { "min": … }');
     // a chart kind without a value axis of that kind, and a kind that does take `max`, are not told
-    expect(issues(canvas({ c: { as: 'chart.pie', of: 'equipment', label: 'name', value: 'load', max: 100 } }))[0]).toBe('/parts/c/max: "max" is not an option — options of a chart.pie: label, value, donut, colors, legend, animate, showLabel, echarts');
+    expect(issues(canvas({ c: { as: 'chart.pie', of: 'equipment', label: 'name', value: 'load', max: 100 } }))[0]).toBe('/parts/c/max: "max" is not an option — options of a chart.pie: label, value, subtitle, donut, colors, legend, animate, showLabel, viewAsTable, echarts');
     // a field word the chart does not read is said, with what it does read — a pie names its slices by `label`, not `name`
-    expect(issues(canvas({ c: { as: 'chart.pie', of: 'equipment', name: 'name', value: 'load' } }))[0]).toBe('/parts/c/name: "name" is not an option — options of a chart.pie: label, value, donut, colors, legend, animate, showLabel, echarts');
+    expect(issues(canvas({ c: { as: 'chart.pie', of: 'equipment', name: 'name', value: 'load' } }))[0]).toBe('/parts/c/name: "name" is not an option — options of a chart.pie: label, value, subtitle, donut, colors, legend, animate, showLabel, viewAsTable, echarts');
     expect(issues(canvas({ g: { as: 'gauge', of: 'totals', show: 'load', max: 120 } }))).toEqual([]);
   });
 

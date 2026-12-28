@@ -645,6 +645,30 @@ export const demoSources: Board = {
 
 /** A list and the detail of the row chosen in it: a click on a row of the table or of the list chooses the well, and the parts beside them
  *  read that well's own log — a list inside the item. */
+/** Rows that grow: the charts and the table share the height the view leaves free; the figures and the names keep their own. */
+export const demoFill: Board = {
+  board: { title: 'Wells' },
+  data: {
+    wells: {
+      from: 'fixture', path: '/wells', list: '/value', key: 'id',
+      fields: { name: { label: 'Well' }, depth: { at: '/drill/depth', label: 'Depth', unit: 'm' }, deepest: { label: 'Deepest', unit: 'm', derive: { op: 'max', field: 'depth' } }, count: { label: 'Wells', derive: { op: 'count' } } },
+    },
+  },
+  parts: {
+    count: { as: 'stat', of: 'wells', show: 'count', subtitle: 'In the field today' },
+    deepest: { as: 'stat', of: 'wells', show: 'deepest', subtitle: 'Of every well' },
+    dial: { as: 'gauge', of: 'wells', show: 'deepest', max: 200, title: 'Deepest', subtitle: 'Against the 200 m the rig reaches' },
+    depths: { as: 'chart.bar', of: 'wells', title: 'Depth', subtitle: 'Metres below ground, by well', x: 'name', y: 'depth' },
+    table: { as: 'table', of: 'wells', title: 'Wells', subtitle: 'As drilled', show: ['name', 'depth'] },
+    names: { as: 'list', of: 'wells', title: 'By name', primary: 'name' },
+    bars: { as: 'bar-list', of: 'wells', title: 'Side by side', subtitle: 'The same depths as bars', show: 'depth', label: 'name', layout: 'inline' },
+  },
+  layout: {
+    kind: 'grid',
+    items: [['count', 4], ['deepest', 4], ['dial', 4], { id: 'depths', span: 8, grow: true }, ['table', 4], { id: 'bars', span: 12, grow: true }, ['names', 12]],
+  },
+};
+
 export const demoRows: Board = {
   board: { title: 'Wells' },
   variables: { well: { options: { from: 'wells', key: 'id' }, default: 'first' } },

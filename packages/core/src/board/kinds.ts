@@ -46,15 +46,16 @@ export function chartMapping(widget: string): readonly string[] {
  * board's `stat` is the library's `metric`, its `stat-list` the library's `kv`.
  */
 const GENERAL: readonly (readonly [kind: string, widget: string, of: PartKind['of'], own?: readonly string[], stands?: Readonly<Record<string, string>>])[] = [
-  ['status-card', 'status-card', 'needs', ['meter', 'subtitle', 'note', 'state', 'numerals']],
+  ['status-card', 'status-card', 'needs', ['subtitle', 'meter', 'note', 'state', 'numerals']],
   ['header', 'header', 'may', ['kicker', 'subtitle', 'clock', 'time', 'date', 'since', 'scale', 'kickerInk']],
-  ['stat', 'metric', 'needs', ['trend', 'change', 'polarity', 'numerals']],
-  ['stat-list', 'kv', 'needs', ['state', 'numerals']],
-  ['list', 'list', 'needs', ['primary', 'secondary', 'trailing', 'badge', 'time', 'state', 'max', 'variant', 'numerals'], { max: 'maxItems', variant: 'layout' }],
-  ['table', 'table', 'needs', ['state']],
-  ['bar-list', 'bar-list', 'needs', ['label', 'value', 'state']],
-  ['status-grid', 'status-grid', 'needs', ['label', 'value', 'state']],
-  ['gauge', 'gauge', 'needs'],
+  ['stat', 'metric', 'needs', ['subtitle', 'trend', 'change', 'polarity', 'numerals']],
+  ['stat-list', 'kv', 'needs', ['subtitle', 'state', 'numerals']],
+  ['list', 'list', 'needs', ['subtitle', 'primary', 'secondary', 'trailing', 'badge', 'time', 'state', 'max', 'variant', 'numerals'], { max: 'maxItems', variant: 'layout' }],
+  ['table', 'table', 'needs', ['subtitle', 'state']],
+  ['bar-list', 'bar-list', 'needs', ['subtitle', 'label', 'value', 'state']],
+  ['status-grid', 'status-grid', 'needs', ['subtitle', 'label', 'value', 'state']],
+  // the widget's `subtitle` is the words in its dial: a part's `title`
+  ['gauge', 'gauge', 'needs', ['subtitle'], { title: 'subtitle' }],
 ];
 
 /** The kinds only a spatial board has, and the two that structure a board: a group of parts, and an own drawing. */
@@ -98,7 +99,7 @@ function generate(): PartKind[] {
   };
   return [
     ...GENERAL.map(([kind, widget, of, own, stands]) => fromWidget(kind, widget, of, own, stands)),
-    ...catalog.filter(c => c.category === 'chart').map(c => fromWidget(c.widget, c.widget, 'needs', chartMapping(c.widget))),
+    ...catalog.filter(c => c.category === 'chart').map(c => fromWidget(c.widget, c.widget, 'needs', [...chartMapping(c.widget), 'subtitle'])),
     ...BOARD_KINDS,
   ];
 }

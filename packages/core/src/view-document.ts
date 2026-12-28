@@ -142,6 +142,9 @@ export interface GridLayout {
   rowSpan?: number;
   /** Its height in pixels. Absent means the widget's own height — for a canvas, the height that keeps its proportions. */
   height?: number;
+  /** Whether the rows it covers grow into the height the board leaves free under its last row, at medium and full width —
+   *  shared evenly among the rows that grow. Its own height (`height`, or the widget's) is then the least it takes. */
+  grow?: boolean;
 }
 
 /** A widget in a grid view and the room it takes. */

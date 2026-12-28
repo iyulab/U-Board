@@ -160,6 +160,8 @@ export interface Part {
   of?: string;
   each?: string;
   title?: string;
+  /** A second line under the title, on a part a widget draws. */
+  subtitle?: string;
   show?: string | string[];
   [option: string]: unknown;
 }
@@ -315,6 +317,8 @@ export type GridItem =
       id?: string;
       span?: number;
       height?: number;
+      /** Its row takes a share of the height the board leaves free. */
+      grow?: boolean;
       canvas?: Omit<CanvasLayout, 'kind'>;
       grid?: GridItem[];
     };

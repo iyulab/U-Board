@@ -26,7 +26,9 @@ describe('the v2 rulebook', () => {
       expect(row, kind.kind).toBeDefined();
       const isChart = kind.kind.startsWith('chart.');
       for (const option of [...kind.own, ...kind.options]) {
-        if (isChart && shared.includes(option)) expect(sharedLine, `${kind.kind} ${option}`).toContain(`\`${option}\``);
+        // The line under the title is said once, with the title.
+        if (option === 'subtitle') expect(rulebook).toContain('"title"?, "subtitle"?');
+        else if (isChart && shared.includes(option)) expect(sharedLine, `${kind.kind} ${option}`).toContain(`\`${option}\``);
         else expect(row, `${kind.kind} ${option}`).toContain(`\`${option}\``);
       }
     }

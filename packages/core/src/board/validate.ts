@@ -906,7 +906,10 @@ export function validateBoard(input: unknown): BoardIssue[] {
   const checkTexts = (holder: Obj, at: string, reads: string | null | undefined) => {
     for (const prop of ['title', 'label', 'kicker', 'subtitle', 'note'] as const) {
       const text = holder[prop];
-      if (typeof text !== 'string') continue;
+      if (typeof text !== 'string') {
+        if (prop === 'subtitle' && text !== undefined) fail(`${at}/subtitle`, '"subtitle" is a text, a line under the title');
+        continue;
+      }
       // A hole left open would be shown as it is written.
       if (text.replace(HOLE, '').includes('{{')) fail(`${at}/${prop}`, `"${text}" opens a {{ it does not close — write {{field}}`);
       for (const m of matchesOf(text, HOLE)) {
@@ -1425,6 +1428,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         }
         if (item.span !== undefined) span(item.span, `${itemAt}/span`);
         if (item.height !== undefined && !(isNum(item.height) && item.height > 0)) fail(`${itemAt}/height`, 'a height is a number of pixels above 0');
+        if (item.grow !== undefined && typeof item.grow !== 'boolean') fail(`${itemAt}/grow`, '"grow" is true — the row takes the height the board leaves free, shared evenly among the rows that grow');
         if (item.id !== undefined) name(item.id, `${itemAt}/id`);
         else if (item.canvas !== undefined) {
           if (isObj(item.canvas)) checkCanvas(item.canvas, `${itemAt}/canvas`);

@@ -6,6 +6,16 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `subtitle` on every part a widget draws: a second line under its title, with `{{field}}` as in the title. A `stat` writes it under its figure; a `gauge` with one draws its title over the dial. It was read on a `status-card` and a `header` only.
+- `"grow": true` on a grid item: its row takes the height the board leaves free in its container, shared evenly among the rows that grow. A cell that holds a grid grows in all of its rows.
+- From `@iyulab/u-widgets` 0.58: a chart's `colors` as an object that pairs a value or a series with its colour — a value the board gives a word (`names`) is written as the source has it; `showLabel: "total"` on a stacked `chart.bar`; `viewAsTable` on every chart, and a table of its values for a screen reader; `layout: "inline"` on a `bar-list`; the formats `date:short` and `date:weekday`.
+
+### Changed
+
+- A `gauge` part's `subtitle` was the widget's option of that name and replaced the title in the dial. It is now the line under the title.
+
 ### Fixed
 
 - A `chart.*` part draws a field the source holds under another name (`"at": "/n"`) or deeper in its item (`"at": "/drill/depth"`). The chart looked for the field's own name in the rows and drew nothing.

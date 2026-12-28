@@ -65,7 +65,7 @@ read of its own with no \`list\` — \`{ from, path, fields: { total: { at: '/to
 ${keys('query')}
 
 A field (\`{ at?, label?, unit?, digits?, format?, names?, state? }\`) reads \`/<its name>\` of the item unless \`at\`
-says where. \`format\` is a word — \`number:1\`, \`compact\`, \`percent\` (writes 73 as 73%), \`time\` …; a \`chart.bar\` · \`line\` · \`area\` takes its \`y\` fields' \`label\`, \`format\` and \`unit\`. \`state\` says how the value is doing, as a status: \`"raw"\` (the value is a status name), a map
+says where. \`format\` is a word — \`number:1\`, \`compact\`, \`percent\` (writes 73 as 73%), \`time\`, \`date:weekday\` …; a \`chart.bar\` · \`line\` · \`area\` takes its \`y\` fields' \`label\`, \`format\` and \`unit\`. \`state\` says how the value is doing, as a status: \`"raw"\` (the value is a status name), a map
 (\`{ "trip": "down", "*": "off" }\`, \`*\` for the rest) or bands (\`["ok", 1, "warn", 5, "alarm"]\` — the status below the
 first number, then from each number up); a time's \`state\` can follow the clock: \`{ "relative": ["past", -2700, "now", 1, "next", 2700, "later"] }\` — bands over the seconds from now to it. \`names\` takes the same two forms for what a value is shown as. A field can be computed over the list: \`derive: { op: count | sum | min | max | avg, field?, where? }\` — shown by a part that reads the list, not an item. A field that holds a list of objects says what its items' fields mean with \`items\`.`,
 
@@ -76,31 +76,31 @@ Tones (always there): ${code(TONES)}. A board names its own statuses, each with 
 
     `## parts — what, of what, which fields
 
-\`{ "as": <kind>, "of": "<data>" | "<data>[<key>]", "show": "<field>" | ["<field>", …], "title"?, …options }\`. \`{{field}}\`
-in a title or a label reads a field of \`of\` (a status card's \`subtitle\` · \`note\` and a header's \`kicker\` · \`subtitle\` too; a header's \`clock\` is \`true\` — now; its \`time\` · \`date\` name a field holding a date-time, \`since\` one written as how long ago); \`{{key}}\` is the item's key. \`presets\` hold shared settings a part takes
+\`{ "as": <kind>, "of": "<data>" | "<data>[<key>]", "show": "<field>" | ["<field>", …], "title"?, "subtitle"? (a line under it), …options }\`. \`{{field}}\`
+in a title, a subtitle or a label reads a field of \`of\` (a status card's \`note\` and a header's \`kicker\` too; a header's \`clock\` is \`true\` — now; its \`time\` · \`date\` name a date-time field, \`since\` one written as how long ago); \`{{key}}\` is the item's key. \`presets\` hold shared settings a part takes
 with \`use\`; \`each: "<data>"\` makes one part per item (ids \`<part>/<key>\`) — it takes no \`of\`, and is placed once. A \`group\` is several parts on a small
 canvas of their own (\`size\` [w, h], or the reach of their boxes); they read the group's \`of\` unless they name their own.
 
-The board's own options take fields of what the part reads: a \`status-card\`'s \`meter\` is \`"<field>"\` or
+Options that name fields: a \`status-card\`'s \`meter\` is \`"<field>"\` or
 \`{ "field", "min"?, "max"? (a number, or a field of the item), "form"?: "bar" | "segments" | "ring" }\`, its \`state\` (and a \`stat-list\`'s) the field whose status colours
 it, a \`stat\`'s \`trend\` a field holding its recent values and \`change\` how much it moved (coloured by \`polarity\`), a \`list\`'s \`primary\` · \`secondary\` · \`trailing\` ·
-\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. A part that reads a list takes \`empty: false\`: left out while the list has no items. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), a header's \`scale\` · \`kickerInk\`, and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for the figures of a \`stat\`, \`status-card\`, \`list\`, \`stat-list\`.
+\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. A part that reads a list takes \`empty: false\`: left out while it has no items. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for its figures.
 
 | kind | shows | reads data | options |
 |---|---|---|---|
 ${PART_KINDS.map(kindRow).join('\n')}
 
-Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenceLines\` may read its value: \`{ "of": "limits", "value": { "field": "max" }, "label": "{{name}}" }\` — one per item, or one of \`limits[A]\`. A \`chart.gantt\`'s \`texture\` names a field whose words say how its interval is drawn: \`hatch\`, \`dashed\`, or both.`,
+Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenceLines\` may read its value: \`{ "of": "limits", "value": { "field": "max" }, "label": "{{name}}" }\` — one per item, or one of \`limits[A]\`. A \`chart.gantt\`'s \`texture\` names a field that says how its interval is drawn: \`hatch\`, \`dashed\`, or both. \`colors\` is a list, or \`{ "<value or field>": "#…" }\`; a stacked bar's \`showLabel\` may be \`"total"\`.`,
 
     `## layout — where, per view kind
 
 - canvas — a screen seen whole, the usual: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
   \`background\` is an image;
   an \`each\` part is placed item by item, by the read's \`key\` (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
-  at the point its two fields say; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it, as in SVG. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` in labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
+  at its point; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it, as in SVG. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` in labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
   a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` travelling dots, \`invert\` thicker), as a link does — a line or path takes a link's \`flow\` too; with \`fill\` (\`tone\` or \`hatch\`) a box or path is filled with it — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
 - grid — a page read and scrolled at a desk: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
-  12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds.
+  12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds; \`{ "id": "<part>", "grow": true }\`: its row takes the height left free.
 
 A link joins two parts:
 
@@ -108,7 +108,7 @@ ${keys('groupLink')}`,
 
     `## The look
 
-- Choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent. Status colours only for status.
+- Choose one visual idea from the subject (its signs, printed forms, materials) or the look the request names, and carry it through ground, type, edges and tiles: a ground, a surface, ink, a quieter ink, one accent.
 - Draw what gives the board its face as elements: the masthead, the hero, the repeated tile, the counts, a gauge, a short list, the legend (in the marks the tiles use). Built-ins are for charts and long tables; give them the same look (\`skin\`, a chart's \`colors\`, a part's \`frame: "none"\`).
 - One hero — what the viewer came for — in figures of 130–300 px on a 1600 × 900 canvas; other values 32–56, titles 22–28, text 16 or more.
 - One grid: equal margins (about 48) and gaps (about 24), rows and columns ending on the same lines, the canvas filled. A block with little in it gets larger type or a smaller box, never a blank half. Separate by space and rules, not by white rounded cards.
@@ -122,7 +122,7 @@ An element is markup with its own CSS:
 \`"script"\` in place of the template — sandboxed, with no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
 https:// origins it loads from.
 
-What built-ins share is \`board.skin\` — a part sets no fonts or colours of its own:
+Built-ins share \`board.skin\` — a part sets no fonts or colours of its own:
 \`{ "palette"?: { "paper", "ink", "muted", "rule", "ground"? (text on the board), "backdrop"? (the board's own colour) }, "font"? · "display"? · "mono"? (font stacks), "frame"?, "radius"? (px), "shadow"?: "none" | "soft" | "hard", "titles"?: "plain" | "band" | "tab" }\`
 — a frame is ${code(FRAMES)}; paper is what the widgets sit on, rule their lines; CSS reads them as
 \`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`. A built-in part may name its own \`frame\` and \`titles\`.
@@ -165,7 +165,8 @@ function exampleText(v: unknown, depth = 0): string {
   return `{\n${lines.join(',\n')}\n${' '.repeat(depth)}}`;
 }
 
-const optionsOf = (k: PartKind) => [...k.own, ...k.options];
+// `subtitle` is said once, with the title.
+const optionsOf = (k: PartKind) => [...k.own, ...k.options].filter(option => option !== 'subtitle');
 
 /** The options every `chart.*` kind takes — the data columns and the like — said once under the table, not on each chart's row. */
 export function sharedChartOptions(): string[] {

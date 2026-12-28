@@ -179,16 +179,17 @@ const WAITING_INK = 'rgb(127 127 127 / 16%)';
  *  neither, so its box is only tinted. */
 function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: NodeFrameProps) {
   // A single value's widget keeps its title beside the value.
-  const { title: own, data } = widget.props as { title?: unknown; data?: { title?: unknown; label?: unknown } | null };
+  const { title: own, description, data } = widget.props as { title?: unknown; description?: unknown; data?: { title?: unknown; label?: unknown } | null };
   const title = own ?? data?.title ?? data?.label;
+  const described = typeof description === 'string' && description !== '';
   const element = elementNameOf(widget.type) !== undefined;
   const frame = withSkinFrame({ ...widget, props: { options: { frame: (widget.props as { options?: { frame?: unknown } }).options?.frame } } }, skin);
   return (
     <div data-waiting="" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', ...(element && { background: WAITING_INK, borderRadius: 4 }) }} {...(nodeId !== undefined && { 'data-node-id': nodeId })}>
       {!element && (
         <>
-          <UWidget spec={{ ...frame, widget: 'markdown', data: { content: '' }, ...(typeof title === 'string' && title !== '' && { title }) }} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens }} theme={appearance ?? 'light'} locale={locale} />
-          <div aria-hidden="true" style={{ position: 'absolute', insetInline: 12, top: 48, height: 62, maxWidth: 240, backgroundImage: `repeating-linear-gradient(to bottom, ${WAITING_INK} 0 10px, transparent 10px 26px)` }} />
+          <UWidget spec={{ ...frame, widget: 'markdown', data: { content: '' }, ...(typeof title === 'string' && title !== '' && { title }), ...(described && { description }) }} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens }} theme={appearance ?? 'light'} locale={locale} />
+          <div aria-hidden="true" style={{ position: 'absolute', insetInline: 12, top: described ? 66 : 48, height: 62, maxWidth: 240, backgroundImage: `repeating-linear-gradient(to bottom, ${WAITING_INK} 0 10px, transparent 10px 26px)` }} />
         </>
       )}
     </div>

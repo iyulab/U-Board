@@ -614,8 +614,11 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
 
   const drawnWidget = (raw: Part, at: string, reads?: { query: string; item?: string }): Widget => {
     const part = resolve(raw);
-    const { as, use: _use, of: _of, each: _each, title, show, highlight, dim, empty, ...options } = part;
+    const { as, use: _use, of: _of, each: _each, title, show, highlight, dim, empty, ...rawOptions } = part;
     const kind = partKind(as!)!;
+    // The line under the title is read here for every part a widget draws, wherever the kind puts it.
+    const { subtitle, ...unlined } = rawOptions as { subtitle?: string } & Record<string, unknown>;
+    const options: Record<string, unknown> = kind.widget !== undefined ? unlined : rawOptions;
     // What styles the part (`scale`, `ink`, …) is read here, not handed to the widget as an option of its own.
     const partStyle = takeStyle(options, kind.kind);
     const query = reads?.query;
@@ -738,6 +741,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       return '';
     };
 
+    /** The title and the line under it, as the widget host draws them over a widget. */
+    const heading = () => ({
+      ...(title !== undefined ? { title: text(title, 'title') } : {}),
+      ...(subtitle !== undefined ? { description: text(subtitle, 'description') } : {}),
+    });
+
     switch (kind.kind) {
       case 'stat': {
         const name = fields[0]!;
@@ -753,7 +762,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         return {
           type: 'metric',
           props: {
-            data: { label: text(title, 'data.label') ?? f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}), ...(change !== undefined ? { changeUnit: field(change).unit ?? '', ...(polarity !== undefined ? { polarity } : {}) } : {}) },
+            // a stat has no room between its label and its figure: its second line is the note under them
+            data: { label: text(title, 'data.label') ?? f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}), ...(subtitle !== undefined ? { note: text(subtitle, 'data.note') } : {}), ...(change !== undefined ? { changeUnit: field(change).unit ?? '', ...(polarity !== undefined ? { polarity } : {}) } : {}) },
             ...(format || Object.keys(rest).length ? { options: { ...(format ? { format } : {}), ...rest } } : {}),
           },
           bindings,
@@ -769,12 +779,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           const format = formatOf(f);
           return { label: f.label ?? name, value: unread(format), ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}) };
         });
-        return { type: 'kv', props: { ...(title !== undefined ? { title: text(title, 'title') } : {}), data: rows, ...(Object.keys(rest).length ? { options: rest } : {}) }, bindings };
+        return { type: 'kv', props: { ...heading(), data: rows, ...(Object.keys(rest).length ? { options: rest } : {}) }, bindings };
       }
       case 'status-card': {
         // The first field with a state is the card's state; the others are its readings — with a number whose bands give the state. A meter shows one field
         // against its range; a subtitle and a note are texts, as a title is.
-        const { meter, note, subtitle, state, ...rest } = options as { meter?: Meter; note?: string; subtitle?: string; state?: string };
+        const { meter, note, state, ...rest } = options as { meter?: Meter; note?: string; state?: string };
         const stateField = state ?? fields.find(n => field(n).state !== undefined);
         if (stateField) bindState('data.', stateField, { words: true, emphasis: true, glyph: true });
         const metered = typeof meter === 'string' ? meter : meter?.field;
@@ -833,9 +843,11 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         return {
           type: 'gauge',
           props: {
+            // A gauge writes its title in its dial, where a second line has no room: with one, both stand over the dial.
+            ...(subtitle !== undefined ? heading() : {}),
             // No value until the source answers — an empty scale and "—", where a 0 would read as a measured zero.
             data: { value: null },
-            options: { ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}), ...(title !== undefined ? { subtitle: text(title, 'options.subtitle') } : {}), ...(typeof max === 'number' ? { max } : {}), ...gaugeOptions },
+            options: { ...(f.unit ? { unit: f.unit } : {}), ...(format ? { format } : {}), ...(title !== undefined && subtitle === undefined ? { subtitle: text(title, 'options.subtitle') } : {}), ...(typeof max === 'number' ? { max } : {}), ...gaugeOptions },
           },
           bindings,
         };
@@ -862,7 +874,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         return {
           type: 'table',
           props: {
-            ...(title !== undefined ? { title: text(title, 'title') } : {}), data: [],
+            ...heading(), data: [],
             ...(columns.length || rowState !== undefined ? { mapping: { ...(columns.length ? { columns } : {}), ...(rowState !== undefined ? { tone: `${rowState}$tone`, ...(rowEmphasis ? { emphasis: `${rowState}$emphasis` } : {}) } : {}) } } : {}),
             ...(Object.keys(tableOptions).length ? { options: tableOptions } : {}),
           },
@@ -887,7 +899,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         const listOptions = { ...rest, ...(max !== undefined ? { maxItems: max } : {}), ...(variant === 'tiles' ? { layout: 'tiles' } : {}) };
         return {
           type: 'list',
-          props: { ...(title !== undefined ? { title: text(title, 'title') } : {}), data: [], mapping, ...(Object.keys(listOptions).length ? { options: listOptions } : {}) },
+          props: { ...heading(), data: [], mapping, ...(Object.keys(listOptions).length ? { options: listOptions } : {}) },
           bindings,
         };
       }
@@ -912,12 +924,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         });
         return {
           type: kind.kind,
-          props: { ...(title !== undefined ? { title: text(title, 'title') } : {}), data: [], ...(Object.keys(rest).length ? { options: rest } : {}) },
+          props: { ...heading(), data: [], ...(Object.keys(rest).length ? { options: rest } : {}) },
           bindings,
         };
       }
       case 'header': {
-        const { kicker, subtitle, clock, time, date, since, ...rest } = options as { kicker?: string; subtitle?: string; clock?: unknown; time?: string; date?: string; since?: string };
+        const { kicker, clock, time, date, since, ...rest } = options as { kicker?: string; clock?: unknown; time?: string; date?: string; since?: string };
         // The time and the date the data gives (a field of what the part reads, as an ISO string) are the widget's own — shown by
         // the viewer in the language and the form it shows a time in. They are not the clock, which is the time of day now.
         // `since` is the same time as how long ago it was.
@@ -981,6 +993,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           // as a table's column and a list's rows are: the rows gain the field's `$name` column and the mapping reads that.
           if (bindings['data'] !== undefined) {
             const gained: Record<string, ItemField> = {};
+            const colours = isRecord(rest['colors']) ? rest['colors'] : undefined;
+            const drawnAs = new Map<string, string>();
             for (const key of wordKeys(kind.widget, rest)) {
               const named = mapping[key];
               if (typeof named !== 'string' || field(named).names === undefined) continue;
@@ -988,8 +1002,13 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
               mapping[key] = `${named}$name`;
               // A gantt's `categories` are its rows as the source writes them.
               if (kind.widget === 'chart.gantt' && key === 'y' && Array.isArray(rest['categories'])) rest['categories'] = rest['categories'].map(raw => wordOf(field(named).names!, raw));
+              // So are the values `colors` pairs with a colour, which the chart matches by the word it draws: a value the field names itself (not by
+              // its `*`) is that word, and anything else — a series, a word as it is drawn — stays.
+              const words = field(named).names!;
+              if (!Array.isArray(words)) for (const raw of Object.keys(colours ?? {})) if (raw !== '*' && has(words, raw)) drawnAs.set(raw, words[raw]!);
             }
             if (Object.keys(gained).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...gained } };
+            if (drawnAs.size > 0) rest['colors'] = Object.fromEntries(Object.entries(colours!).map(([raw, colour]) => [drawnAs.get(raw) ?? raw, colour]));
           }
           if (Array.isArray(rest['referenceLines'])) {
             rest['referenceLines'] = rest['referenceLines'].map((line, n) => lineOf(line as Record<string, unknown>, `options.referenceLines.${n}`, `${at}/referenceLines/${n}`, bindings));
@@ -998,7 +1017,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           return {
             type: kind.widget,
             props: {
-              ...(title !== undefined ? { title: text(title, 'title') } : {}),
+              ...heading(),
               data: [],
               ...(Object.keys(mapping).length ? { mapping } : {}),
               ...(Object.keys(rest).length ? { options: rest } : {}),
@@ -1484,7 +1503,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
   const unitsOf = (entry: BoardGridItem, at: string, i: number): Unit[] => {
     const layout: GridLayout = typeof entry === 'string' ? {}
       : Array.isArray(entry) ? { span: entry[1] }
-        : { ...(entry.span !== undefined ? { span: entry.span } : {}), ...(entry.height !== undefined ? { height: entry.height } : {}) };
+        : { ...(entry.span !== undefined ? { span: entry.span } : {}), ...(entry.height !== undefined ? { height: entry.height } : {}), ...(entry.grow === true ? { grow: true } : {}) };
     if (typeof entry === 'object' && !Array.isArray(entry) && entry.grid !== undefined) {
       return [{
         layout,
@@ -1584,7 +1603,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         const cellRow = (u: Unit, r: number) => {
           const rows = rowsOf.get(u)!;
           const rowSpan = r === rows.length - 1 ? depth - r : 1;
-          return (rows[r] ?? []).map(({ unit, span }) => unit.make!({ span, ...(rowSpan > 1 ? { rowSpan } : {}) }));
+          // a cell that grows does so in the rows of its items
+          return (rows[r] ?? []).map(({ unit, span }) => unit.make!({ span, ...(rowSpan > 1 ? { rowSpan } : {}), ...(u.layout.grow ? { grow: true } : {}) }));
         };
         for (const u of row) out.push(...(u.grid ? cellRow(u, 0) : [u.make!(depth > 1 ? { rowSpan: depth } : {})]));
         for (let r = 1; r < depth; r++) for (const u of stacks) out.push(...cellRow(u, r));

@@ -4,14 +4,15 @@ import { ViewerPage } from './viewer/ViewerPage.js';
 import type { BoardInput } from './board-input.js';
 import type { CanvasView } from './view-document.js';
 import { FixtureAdapter } from './fixture-adapter.js';
-import { demoBoard, demoCrowd, demoGrid, demoMixed, demoQuakes, demoRows, demoSources, elementsDemo } from './examples/demo-boards.js';
+import { demoBoard, demoCrowd, demoFill, demoGrid, demoMixed, demoQuakes, demoRows, demoSources, elementsDemo } from './examples/demo-boards.js';
 
 // The package's development harness: the demo boards drawn the way a host that only views them draws them — no
 // editor, no designer, no server. The browser tests in e2e/ run against it.
-type Mode = 'view' | 'grid' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows' | 'sources' | 'sources-closed';
+type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows' | 'sources' | 'sources-closed';
 const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['view', 'View'],
   ['grid', 'Grid'],
+  ['fill', 'Fill'],
   ['mixed', 'Mixed'],
   ['elements', 'Elements'],
   ['quakes', 'Quakes'],
@@ -38,7 +39,7 @@ export function App() {
 
   return (
     <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
+      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'fill' ? 'a grid that fills its view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
       <div style={{ marginBottom: 12 }}>
         {MODES.map(([value, label]) => (
           <span key={value}>
@@ -76,6 +77,15 @@ export function App() {
           </p>
           <div style={{ height: 720, maxWidth: 1200, resize: 'horizontal', overflow: 'auto' }}>
             <BoardView board={demoGrid} adapters={adapters} />
+          </div>
+        </>
+      ) : mode === 'fill' ? (
+        <>
+          <p style={{ color: '#64748b', maxWidth: 640 }}>
+            A grid whose middle rows grow: they share the height the view leaves free, and the others keep their own.
+          </p>
+          <div style={{ height: 900, maxWidth: 1200, resize: 'both', overflow: 'hidden' }}>
+            <BoardView board={demoFill} adapters={adapters} boardId="fill" />
           </div>
         </>
       ) : mode === 'input' ? (
