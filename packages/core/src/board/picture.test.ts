@@ -279,6 +279,14 @@ describe('the picture model of a v2 board', () => {
     expect(drawnAs({ as: 'chart.scatter', x: 'hour', y: 'count', color: 'kind' }, { hour: { names }, kind: { names } })).toMatchObject({ mapping: { x: 'hour', y: 'count', color: 'kind$name' } });
   });
 
+  it('draws a chart of fields the source holds under another name, or deeper in the item', () => {
+    const own = board({ c: { as: 'chart.bar', of: 'wells', x: 'well', y: ['depth', 'rate'] } as never }, { kind: 'grid', items: ['c'] });
+    own.data!.wells = { from: 'plant', path: '/wells', list: '', fields: { well: { at: '/name' }, depth: { at: '/drill/depth' }, rate: {} } } as never;
+    const { widget } = nodeOf(toViewDocument(own), 'c');
+    expect((widget.props as { mapping: unknown }).mapping).toEqual({ x: 'well', y: ['depth', 'rate'] });
+    expect(widget.bindings!['data']!.itemFields).toEqual({ well: { from: 'name' }, depth: { from: '/drill/depth' } });
+  });
+
   it("draws a chart's values as its y fields declare them, and as the part says where it does", () => {
     const bar = (part: object, fields: object) => {
       const own = board({ bar: { as: 'chart.bar', of: 'hourly', x: 'hour', ...part } as never }, { kind: 'grid', items: ['bar'] });

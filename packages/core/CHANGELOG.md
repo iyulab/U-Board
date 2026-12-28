@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A `chart.*` part draws a field the source holds under another name (`"at": "/n"`) or deeper in its item (`"at": "/drill/depth"`). The chart looked for the field's own name in the rows and drew nothing.
+
 ## [0.56.2] - 2026-12-28
 
 ### Fixed

@@ -971,6 +971,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
               delete mapping['value'];
             }
           }
+          // A chart finds a field by the name in its mapping: one the source holds under another name, or deeper in the item, is gained under
+          // its own — the rows of a table and a list gain it so.
+          if (bindings['data'] !== undefined) {
+            const moved = Object.fromEntries(Object.values(mapping).flat().filter((name): name is string => typeof name === 'string' && source(name) !== name).map(name => [name, { from: source(name) }]));
+            if (Object.keys(moved).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...moved } };
+          }
           // What a chart writes as a word — a category, a row, a group of its legend — is drawn in the words the field's `names` give,
           // as a table's column and a list's rows are: the rows gain the field's `$name` column and the mapping reads that.
           if (bindings['data'] !== undefined) {
