@@ -6,7 +6,7 @@
 // write it instead. What the picture model cannot draw yet is a `PictureError`.
 
 import { has, last, matchesOf, replaceEvery } from '../portable.js';
-import { isDataLink, placedAt, type Binding, type CellCanvas, type Connector, type ElementDefinition, type GridItem, type GridLayout, type ItemField, type Node, type Shape as ViewShape, type Trigger as ViewTrigger, type TriggerAction as ViewTriggerAction, type ValueMap, type ValueRange, type ViewDocument, type Widget } from '../view-document.js';
+import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, placedAt, type Binding, type CellCanvas, type Connector, type ElementDefinition, type GridItem, type GridLayout, type ItemField, type Node, type Shape as ViewShape, type Trigger as ViewTrigger, type TriggerAction as ViewTriggerAction, type ValueMap, type ValueRange, type ViewDocument, type Widget } from '../view-document.js';
 import type { HttpRef } from '../http-ref.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH } from '../layout-defaults.js';
 import { isSkinColor } from '../css-color.js';
@@ -1521,7 +1521,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     if (typeof entry === 'object' && !Array.isArray(entry) && entry.canvas !== undefined) {
       const canvas = entry.canvas;
       const id = `cell${at.replace(/\D+/g, '-')}${i}`;
-      return [{ layout, make: extra => ({ id, canvas: { ...ground(canvas), ...canvasOf(canvas, `${at}/${i}/canvas`, `${id}:`) }, ...layout, ...extra }) }];
+      return [{ layout, make: extra => ({ id, canvas: { ...ground(canvas), ...canvasOf(canvas, `${at}/${i}/canvas`, `${id}:`) }, ...(entry.scroll !== undefined ? { scroll: { along: entry.scroll, ...(entry.fixed !== undefined ? { fixed: entry.fixed } : {}) } } : {}), ...layout, ...extra }) }];
     }
     const id = typeof entry === 'string' ? entry : Array.isArray(entry) ? entry[0] : entry.id!;
     const part = board.parts[id]!;
@@ -1721,6 +1721,10 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     });
     // A part a click on chooses a value with: whether that value is the one the board is drawn at.
     for (const { on, do: actions } of drawnTriggers) {
+      if (on.event === 'element') {
+        const chooses = actions.flatMap(a => (a.action === 'set-variable' ? [{ value: a.value, now: values[a.variable] }] : []));
+        if (chooses.length > 0) on.chooses = chooses;
+      }
       if (on.event !== 'click' || on.row !== undefined) continue;
       const sets = actions.filter(a => a.action === 'set-variable');
       const placed = [...nodes.values()].find(p => p.id === on.node);
@@ -1740,7 +1744,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       const key = part.slice(head.length + 1);
       let row: Record<string, unknown> | undefined;
       return url.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (whole, name: string) => {
-        if (name === 'part' || name === 'status' || name === 'board') return whole;
+        if (name === 'part' || name === 'status' || name === 'board' || name === EVENT_VALUE) return whole;
         if (name === 'key') return write(key);
         if (row === undefined) {
           const rows = options.rowsOf?.(query);
@@ -1754,6 +1758,11 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       });
     }
 
+    /** The texts of what a trigger does that may hold a value of what the event is about. */
+    function textsOf(t: Trigger): string[] {
+      return t.do.flatMap(a => (a.action === 'open-link' ? [a.url] : a.action === 'set-variable' ? [a.value] : a.action === 'go-to-board' ? Object.values(a.variables ?? {}) : []));
+    }
+
     /** Where in a row each field is that a click on a table or a list is about, by name — none when what the click does names no field,
      *  and the click is on the part. */
     function rowHoles(t: Trigger): Record<string, string> {
@@ -1762,8 +1771,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       if (drawn?.of === undefined || (drawn.as !== 'table' && drawn.as !== 'list')) return {};
       const { query, item } = target(drawn.of);
       if (item !== undefined) return {};
-      const texts = t.do.flatMap(a => (a.action === 'open-link' ? [a.url] : a.action === 'set-variable' ? [a.value] : a.action === 'go-to-board' ? Object.values(a.variables ?? {}) : []));
-      const names = texts.flatMap(text => matchesOf(text, /\{\{\s*([\w.-]+)\s*\}\}/g).map(m => m[1]!)).filter(name => !['part', 'status', 'board'].includes(name));
+      const names = textsOf(t).flatMap(text => matchesOf(text, /\{\{\s*([\w.-]+)\s*\}\}/g).map(m => m[1]!)).filter(name => !['part', 'status', 'board'].includes(name));
       return Object.fromEntries(names.map(name => [name, name === 'key' ? `/${data[query]?.key}` : fieldOf(query, name).at ?? `/${name}`]));
     }
 
@@ -1779,7 +1787,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
               : a) };
       const on: ViewTrigger['on'] = t.on.event === 'open' ? { event: 'open' }
         : t.on.event === 'click' ? { event: 'click', node: nodeFor(t.on.part, `${at}/on/part`).id, ...(Object.keys(row).length > 0 ? { row: Object.fromEntries(Object.entries(row).map(([name, pointer]) => [`row.${name}`, pointer])) } : {}) }
-          : t.on.event === 'element' ? { event: 'element', node: nodeFor(t.on.part, `${at}/on/part`).id, name: t.on.name }
+          : t.on.event === 'element' ? { event: 'element', node: nodeFor(t.on.part, `${at}/on/part`).id, name: t.on.name, ...(textsOf(t).some(text => matchesOf(text, EVENT_VALUE_HOLE).length > 0) ? { value: true as const } : {}) }
             : { event: t.on.event, node: stateOf(t.on, `${at}/on`), state: t.on.status };
       const actions = t.do.map((a, j): ViewTriggerAction => a.action === 'focus' ? { action: 'focus', node: nodeFor(a.part, `${at}/do/${j}/part`).id }
         : a.action === 'open-link' && isDataLink(a.url) ? { action: 'open-link', url: itemText(a.url, t.on.event === 'open' ? undefined : t.on.part, `${at}/do/${j}/url`, String), fromData: true }

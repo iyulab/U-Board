@@ -7,8 +7,10 @@ import { useFittedView } from '../viewer/use-fitted-view.js';
 import { ViewControls } from '../viewer/ViewControls.js';
 import { useViewMenu } from '../viewer/ViewMenu.js';
 import { DEFAULT_LABELS, type UBoardLabels } from '../labels.js';
+import { ScrolledCanvas } from './scrolled-canvas.js';
 import { toCanvasKit } from './to-canvas-kit.js';
 import type { PartInput } from '../board-input.js';
+import type { ElementPress } from '../triggers.js';
 
 /** A grid's canvas cell as a canvas board: its spatial layer, with what the board defines once. */
 export function cellCanvasView(doc: ResolvedGridView, item: ResolvedCanvasItem): ResolvedCanvasView {
@@ -40,7 +42,7 @@ export interface CanvasCellProps {
   activatable?: ReadonlySet<string>;
   rowActivatable?: ReadonlySet<string>;
   onNodeActivate?: (node: string, row?: Readonly<Record<string, unknown>>) => void;
-  onElementEvent?: (node: string, name: string) => void;
+  onElementEvent?: (node: string, name: string, press?: ElementPress) => void;
   onInput?: (node: string, input: PartInput) => void;
   /** Whether it has its view controls — the right-click menu and the `0` key —
    *  not where the cell is shown, not used: an editor's grid. Default true. */
@@ -52,7 +54,8 @@ export interface CanvasCellProps {
 /**
  * A grid's canvas cell, drawn as a canvas board is — fitted to its cell, and fitted again whenever the cell changes
  * size, until the viewer pans or zooms it. The grid around it scrolls, so the wheel here scrolls the page and zooms
- * only with Ctrl or ⌘ held; drag, the keys and the right-click menu work as on a canvas board.
+ * only with Ctrl or ⌘ held; drag, the keys and the right-click menu work as on a canvas board. One that is scrolled (`scroll`) is
+ * drawn as wide as its cell instead, and does not zoom (`ScrolledCanvas`).
  */
 export function CanvasCell({ doc, item, qualityText, now, locale, labels = DEFAULT_LABELS, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput, controls = true, buttons = false }: CanvasCellProps) {
   const view = useMemo(() => cellCanvasView(doc, item), [doc, item]);
@@ -68,7 +71,15 @@ export function CanvasCell({ doc, item, qualityText, now, locale, labels = DEFAU
   const padding = documentPadding(view);
   useEffect(() => fitTo(extent, padding), [fitTo, extent, padding]);
   const fitView = useMemo(() => (extent ? () => fitTo(extent, padding) : undefined), [fitTo, extent, padding]);
-  const viewMenu = useViewMenu({ enabled: controls, view: fitted, onFit: fitView, labels });
+  const viewMenu = useViewMenu({ enabled: controls && item.scroll === undefined, view: fitted, onFit: fitView, labels });
+
+  if (item.scroll) {
+    return (
+      <div className="ub-grid__canvas" style={CELL_STYLE}>
+        <ScrolledCanvas view={view} drawn={drawn} scroll={item.scroll} ariaLabel={labels.canvasCell} />
+      </div>
+    );
+  }
 
   // The canvas fills its cell. Without a height of its own, an in-flow sizer in the canvas's proportions gives the cell
   // its height — the least it takes; a row made taller by its neighbours, or rows it spans, stretch it further.

@@ -8,7 +8,7 @@ import { matchesOf } from '../portable.js';
 import { unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
 import { PART_KINDS, boardWordFor, partKind, type PartKind } from './kinds.js';
-import { isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
+import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
 import { ELEMENT_THEME, accentTokens, skinTokens } from '../renderer/element-template.js';
 import { EMPHASES, FRAMES, NUMERAL_FACES, NUMERAL_SCALES, TONES } from './types.js';
 import { isNumeralWeight } from '../numerals.js';
@@ -1429,6 +1429,16 @@ export function validateBoard(input: unknown): BoardIssue[] {
         if (item.span !== undefined) span(item.span, `${itemAt}/span`);
         if (item.height !== undefined && !(isNum(item.height) && item.height > 0)) fail(`${itemAt}/height`, 'a height is a number of pixels above 0');
         if (item.grow !== undefined && typeof item.grow !== 'boolean') fail(`${itemAt}/grow`, '"grow" is true — the row takes the height the board leaves free, shared evenly among the rows that grow');
+        if (item.scroll !== undefined) {
+          if (item.scroll !== 'y' && item.scroll !== 'x') fail(`${itemAt}/scroll`, '"scroll" is "y" — the canvas as wide as the cell, scrolled down — or "x" — as tall as the cell, scrolled across');
+          else if (item.canvas === undefined) fail(`${itemAt}/scroll`, '"scroll" is for a cell that holds a canvas — a table and a list scroll by themselves');
+          else if (item.height === undefined) fail(itemAt, 'a cell that scrolls says how tall it is: "height": <pixels> (the least it takes, with "grow")');
+        }
+        if (item.fixed !== undefined) {
+          const reach = isObj(item.canvas) && Array.isArray(item.canvas.size) ? item.canvas.size[item.scroll === 'x' ? 0 : 1] : undefined;
+          if (item.scroll === undefined) fail(`${itemAt}/fixed`, '"fixed" is what stays while the rest of the canvas is scrolled — it goes with "scroll"');
+          else if (!(isNum(item.fixed) && item.fixed > 0 && (!isNum(reach) || item.fixed < reach))) fail(`${itemAt}/fixed`, `"fixed" is how much of the canvas stays, from its ${item.scroll === 'x' ? 'left' : 'top'}, in its own units — above 0 and less than its size`);
+        }
         if (item.id !== undefined) name(item.id, `${itemAt}/id`);
         else if (item.canvas !== undefined) {
           if (isObj(item.canvas)) checkCanvas(item.canvas, `${itemAt}/canvas`);
@@ -1569,10 +1579,22 @@ export function validateBoard(input: unknown): BoardIssue[] {
         const declared = isObj(read) && isObj(read.fields) ? Object.keys(read.fields) : [];
         fail(where, `"{{${hole}}}" is not a field of "${itemQuery}" — declare it in /data/${itemQuery}/fields, or write {{key}} (fields: ${declared.length > 0 ? declared.join(', ') : 'none'})`);
       };
+      // The markup whose regions raise the event — none for a script element, whose events are its code's and not a person's press.
+      const drawnBy = isObj(on) && on.event === 'element' && onPart !== undefined ? elements[String((ids.get(onPart) ?? ids.get(onPart.split('/')[0]!))?.part.element)] : undefined;
+      const markup = isObj(drawnBy) && typeof drawnBy.template === 'string' ? drawnBy.template : undefined;
+      /** Checks a text that asks for the value of the region pressed. */
+      const checkEventValue = (text: string, where: string) => {
+        if (matchesOf(text, EVENT_VALUE_HOLE).length === 0) return;
+        if (on?.event !== 'element') fail(where, `"{{${EVENT_VALUE}}}" is the value of a region an element marks — "on": { "event": "element", "part": …, "name": … }`);
+        else if (drawnBy !== undefined && markup === undefined) fail(where, `"{{${EVENT_VALUE}}}" is the value of a region of a template that is pressed — a script element's event has none; it hands the host a value with ub.emit(name, value)`);
+        else if (markup !== undefined && !/\sdata-ub-value\s*=/.test(markup)) fail(where, `no region of the element has a value — write it beside the event: data-ub-event="${String(on.name)}" data-ub-value="{{<field>}}"`);
+      };
       /** Checks the holes of a value given to a variable — the item's, when the event is about one — and answers them. */
       const checkValueHoles = (value: string, where: string): string[] => {
         const holes = matchesOf(value, HOLE).map(m => m[1]!.trim());
+        checkEventValue(value, where);
         for (const hole of holes) {
+          if (hole === EVENT_VALUE) continue;
           if (!eachItem) fail(where, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each), a table or a list`);
           else if (!/^[\w.-]+$/.test(hole)) fail(where, `"{{${hole}}}" — write {{key}} for the item's key or {{field}} with a field name`);
           else checkItemHole(hole, where);
@@ -1580,6 +1602,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         return holes;
       };
       if (a.action === 'open-link') {
+        if (typeof a.url === 'string') checkEventValue(a.url, `${actionAt}/url`);
         if (isDataLink(a.url)) {
           const hole = a.url.slice(2, -2).trim();
           if (on?.event !== 'click') fail(`${actionAt}/url`, 'an address from the data opens on a click only — "on": { "event": "click", "part": … }');
@@ -1591,7 +1614,8 @@ export function validateBoard(input: unknown): BoardIssue[] {
           for (const [, name] of matchesOf(a.url, HOLE)) {
             const hole = name!.trim();
             if (['part', 'status', 'board'].includes(hole)) continue;
-            if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for an event of a part made per item (each) or a click on a table or a list`);
+            if (hole === EVENT_VALUE) { if (authority.includes('{{')) fail(`${actionAt}/url`, 'a region’s value fills the path, query or fragment of a link — not the address it goes to (the scheme, host and port stay written out)'); }
+            else if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for an event of a part made per item (each) or a click on a table or a list`);
             else if (!/^[\w.-]+$/.test(hole)) fail(`${actionAt}/url`, `"{{${name}}}" — write {{key}} for the item's key or {{field}} with a field name`);
             else if (authority.includes('{{')) fail(`${actionAt}/url`, 'an item’s value fills the path, query or fragment of a link — not the address it goes to (the scheme, host and port stay written out)');
             else checkItemHole(hole, `${actionAt}/url`);
@@ -1611,8 +1635,8 @@ export function validateBoard(input: unknown): BoardIssue[] {
         }
       }
       else if (a.action === 'set-variable') {
-        // Only a person's click chooses: a status or the board's opening that did would let a board turn its own pages.
-        if (on !== undefined && on.event !== 'click') fail(actionAt, 'a variable is set by a click on a part — "on": { "event": "click", "part": … }');
+        // Only a person chooses: a status, the board's opening or an element's code that did would let a board turn its own pages.
+        if (on !== undefined && on.event !== 'click' && (on.event !== 'element' || (drawnBy !== undefined && markup === undefined))) fail(actionAt, 'a variable is set by a click on a part, "on": { "event": "click", "part": … }, or by a press on a region a template marks, "on": { "event": "element", "part": …, "name": … }');
         const variables = variablesOf(board);
         const variable = typeof a.variable === 'string' && Object.keys(variables).includes(a.variable) ? variables[a.variable] : undefined;
         if (variable === undefined) fail(`${actionAt}/variable`, `no variable "${String(a.variable)}" — ${Object.keys(variables).length > 0 ? `declared: ${list(Object.keys(variables))}` : 'the board declares none; declare it under /variables'}`);

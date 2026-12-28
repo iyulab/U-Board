@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { firedBy, actionsForRow, clickableNow, rowsClickableNow, stateChanges, linkFor, dataLinkFor, triggersThatAct, FiringLimit, type FiredEvent } from '../triggers.js';
-import { placedIn, type TriggerAction, type ViewDocument } from '../view-document.js';
+import { firedBy, actionsForRow, clickableNow, rowsClickableNow, stateChanges, linkFor, dataLinkFor, triggersThatAct, FiringLimit, type ElementPress, type FiredEvent } from '../triggers.js';
+import { EVENT_VALUE, placedIn, type TriggerAction, type ViewDocument } from '../view-document.js';
 import type { ResolvedViewDocument } from '../resolve-document.js';
 import { sizedNodes } from '../node-size.js';
+import { revealInCell } from '../renderer/reveal-in-cell.js';
 import type { DocumentRect } from './document-extent.js';
 
 /** An event a board hands its host (`emit`): the trigger's name, and the part and state it came from — never a value. */
@@ -49,16 +50,16 @@ export interface Triggers {
   rowActivatable: ReadonlySet<string>;
   /** A part was clicked or activated from the keyboard — or, with `row`, one row of it: the item it shows. */
   activate(node: string, row?: Readonly<Record<string, unknown>>): void;
-  /** A part's element raised an event. */
-  elementEvent(node: string, name: string): void;
+  /** A part's element raised an event — with `press`, because a person pressed a region of it. */
+  elementEvent(node: string, name: string, press?: ElementPress): void;
 }
 
 /**
  * Runs a board's triggers in a viewer: `open` once when the board is first drawn, `enter`/`leave` when a part's state
  * changes between two draws, `click` and element events as they come — each trigger fired by a state change or an
  * element event at most once a second (`FiringLimit`), so a flapping value or an element raising events in a loop
- * cannot drive its actions without end. A `click` is not limited: it is one deliberate input, and a person choosing one
- * part after another is not a loop.
+ * cannot drive its actions without end. A `click`, and a press on a region of an element, is not limited: it is one deliberate
+ * input, and a person choosing one part after another is not a loop.
  * The actions it carries out only show, move and tell: a link in a new tab, a part brought into view, an event or a
  * request to navigate handed to the host, or a variable of the board given another value.
  */
@@ -76,11 +77,14 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
     const { doc: current, handlers: on } = latest.current;
     const triggers = current.triggers ?? [];
     for (const trigger of firedBy(triggers, event, states.current ?? {})) {
-      if (event.event !== 'click' && !limit.current.allow(triggers.indexOf(trigger), Date.now())) continue;
+      const pressed = event.event === 'click' || (event.event === 'element' && event.press !== undefined);
+      if (!pressed && !limit.current.allow(triggers.indexOf(trigger), Date.now())) continue;
       const node = 'node' in event ? event.node : undefined;
       const state = event.event === 'enter' || event.event === 'leave' ? event.state : node !== undefined ? states.current?.[node] : undefined;
-      const actions = event.event === 'click' && event.row !== undefined && trigger.on.event === 'click' ? actionsForRow(trigger.do, trigger.on.row ?? {}, event.row) : trigger.do;
-      for (const action of actions ?? []) carryOut(action, { node, state }, on, event.event === 'click');
+      const actions = event.event === 'click' && event.row !== undefined && trigger.on.event === 'click' ? actionsForRow(trigger.do, trigger.on.row ?? {}, event.row)
+        : trigger.on.event === 'element' && trigger.on.value ? actionsForRow(trigger.do, { [EVENT_VALUE]: '/value' }, { value: event.event === 'element' ? event.press?.value : undefined })
+          : trigger.do;
+      for (const action of actions ?? []) carryOut(action, { node, state }, on, event.event === 'click', pressed);
     }
   }, []);
 
@@ -120,11 +124,11 @@ export function useTriggers(doc: ViewDocument, resolved: ResolvedViewDocument | 
     return [clickableNow(acting, now), rowsClickableNow(acting, now)];
   }, [doc.triggers, resolved, origins]);
   const activate = useCallback((node: string, row?: Readonly<Record<string, unknown>>) => run({ event: 'click', node, ...(row !== undefined && { row }) }), [run]);
-  const elementEvent = useCallback((node: string, name: string) => run({ event: 'element', node, name }), [run]);
+  const elementEvent = useCallback((node: string, name: string, press?: ElementPress) => run({ event: 'element', node, name, ...(press !== undefined && { press }) }), [run]);
   return { activatable, rowActivatable, activate, elementEvent };
 }
 
-function carryOut(action: TriggerAction, from: { node?: string; state?: string }, on: TriggerHandlers, clicked: boolean): void {
+function carryOut(action: TriggerAction, from: { node?: string; state?: string }, on: TriggerHandlers, clicked: boolean, pressed: boolean): void {
   switch (action.action) {
     case 'open-link': {
       const url = !action.fromData ? linkFor(action.url, { ...from, board: on.boardId }, { origins: on.linkOrigins })
@@ -142,7 +146,8 @@ function carryOut(action: TriggerAction, from: { node?: string; state?: string }
       on.onNavigate?.({ board: action.board, ...(action.variables !== undefined && { variables: action.variables }) });
       return;
     case 'set-variable':
-      on.onVariable?.({ variable: action.variable, value: action.value });
+      // Only a person chooses: an element's code that raised the event does not.
+      if (pressed) on.onVariable?.({ variable: action.variable, value: action.value });
       return;
   }
 }
@@ -157,5 +162,7 @@ export function focusPart(doc: ResolvedViewDocument | null, node: string, focusO
     // An item, or a node of a canvas cell — whose cell is brought into view.
     const part = surface?.querySelector(`[data-item-id="${CSS.escape(node)}"]`) ?? surface?.querySelector(`[data-node-id="${CSS.escape(node)}"]`)?.closest('[data-item-id]');
     part?.scrollIntoView({ block: 'nearest' });
+    const inCell = surface?.querySelector(`[data-node-id="${CSS.escape(node)}"]`);
+    if (inCell) revealInCell(inCell);
   }
 }

@@ -4,11 +4,11 @@ import { ViewerPage } from './viewer/ViewerPage.js';
 import type { BoardInput } from './board-input.js';
 import type { CanvasView } from './view-document.js';
 import { FixtureAdapter } from './fixture-adapter.js';
-import { demoBoard, demoCrowd, demoFill, demoGrid, demoMixed, demoQuakes, demoRows, demoSources, elementsDemo } from './examples/demo-boards.js';
+import { demoBoard, demoCrowd, demoFill, demoGrid, demoLong, demoMixed, demoQuakes, demoRows, demoSources, elementsDemo } from './examples/demo-boards.js';
 
 // The package's development harness: the demo boards drawn the way a host that only views them draws them — no
 // editor, no designer, no server. The browser tests in e2e/ run against it.
-type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows' | 'sources' | 'sources-closed';
+type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'input' | 'rows' | 'long' | 'sources' | 'sources-closed';
 const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['view', 'View'],
   ['grid', 'Grid'],
@@ -19,6 +19,7 @@ const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['crowd', 'Crowd'],
   ['input', 'Input'],
   ['rows', 'Rows'],
+  ['long', 'Long'],
   ['sources', 'Sources'],
   ['sources-closed', 'Sources, no sites'],
 ];
@@ -39,7 +40,7 @@ export function App() {
 
   return (
     <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'fill' ? 'a grid that fills its view' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
+      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'fill' ? 'a grid that fills its view' : mode === 'long' ? 'a list longer than its cell' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
       <div style={{ marginBottom: 12 }}>
         {MODES.map(([value, label]) => (
           <span key={value}>
@@ -118,6 +119,16 @@ export function App() {
           </p>
           <div style={{ height: 560, maxWidth: 960 }}>
             <BoardView board={demoRows} adapters={adapters} boardId="rows" />
+          </div>
+        </>
+      ) : mode === 'long' ? (
+        <>
+          <p style={{ color: '#64748b', maxWidth: 640 }}>
+            More rows than the cell holds: the canvas keeps its scale and is scrolled, its heading staying. The card beside it draws the
+            same rows as one element. A press on a row of either chooses the job.
+          </p>
+          <div style={{ height: 620, maxWidth: 1100 }}>
+            <BoardView board={demoLong} adapters={adapters} boardId="long" />
           </div>
         </>
       ) : mode === 'sources' || mode === 'sources-closed' ? (

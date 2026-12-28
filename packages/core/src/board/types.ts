@@ -320,6 +320,11 @@ export type GridItem =
       /** Its row takes a share of the height the board leaves free. */
       grow?: boolean;
       canvas?: Omit<CanvasLayout, 'kind'>;
+      /** The canvas is as wide as the cell (`y`; as tall, `x`) and the rest of it is scrolled to, down or across, instead of the whole
+       *  being fitted. Needs a `height`. */
+      scroll?: 'y' | 'x';
+      /** With `scroll`: how much of the canvas, from its top (its left, with `x`) and in its own units, stays while the rest moves. */
+      fixed?: number;
       grid?: GridItem[];
     };
 
@@ -389,7 +394,8 @@ export type TriggerEvent =
 
 /** What a trigger does: open a link (`{{part}}`, `{{status}}` and `{{board}}` filled in), bring a part into view, hand
  *  the host page an event, ask the host to show another board of the same workspace — with values for that board's
- *  variables, if given —, or give one of the board's own variables a value (`set-variable`, on a click only). A `value`, and
+ *  variables, if given —, or give one of the board's own variables a value (`set-variable`, on a click or a press on a region of an
+ *  element only). For an element event `{{event.value}}` is the `data-ub-value` of the region pressed. A `value`, and
  *  each of `variables`, is written out, or for an event of a part made per item holds the item's `{{key}}` or `{{<field>}}`. A link on
  *  a click may be one such hole and nothing else — an address the item holds —, opened only at an origin the host allows (`linkOrigins`). */
 export type TriggerAction =

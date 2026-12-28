@@ -153,10 +153,12 @@ function parseRgb(colour: string): [number, number, number] | undefined {
 }
 
 /** What every element's root starts from: it fills its box, in the board's ink and type, and nothing spills out — and
- *  a size includes its padding and border (`border-box`), so `height: 100%` with padding still fits the box. */
+ *  a size includes its padding and border (`border-box`), so `height: 100%` with padding still fits the box. The region
+ *  chosen is ringed unless the element's own CSS says otherwise. */
 const BASE_CSS =
   ':host{display:block;width:100%;height:100%;overflow:hidden;color:var(--u-widget-text);font-family:var(--u-widget-font-family)}' +
-  '*,*::before,*::after{box-sizing:border-box}';
+  '*,*::before,*::after{box-sizing:border-box}' +
+  ':where([data-ub-chosen]){outline:2px solid var(--u-widget-primary);outline-offset:-2px}';
 
 /** Fills a template's values from `props`, every value escaped. A name is looked up in the innermost section's item
  *  first, then outwards; a value that is not text, a number or a boolean shows as nothing. */

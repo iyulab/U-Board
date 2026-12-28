@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef,
 import type { BoardAppearance, ElementDefinition, SymbolDefinition, ViewSkin } from '../view-document.js';
 import { ELEMENT_EVENT_VALUE_LIMIT, elementEventName, elementEventValue, type ElementFrameMessage } from '../elements/frame.js';
 import { elementDefinitionHash, elementFrameLabel } from '../elements/definition-hash.js';
+import { regionChosen, type ElementPress, type ElementRegions } from '../triggers.js';
 import { skinStyleImages } from './background-skin.js';
 import { boardTheme, renderTemplateElement, templateElementStyle } from './element-template.js';
 
@@ -74,15 +75,16 @@ export interface ElementViewProps {
   /** The board's symbols, for a template element's `<use>`s. */
   symbols?: Record<string, SymbolDefinition>;
   /** An event the element raised: `ub.emit(name)` in a script element, or a click on a part of a template element's
-   *  markup marked `data-ub-event="name"`. */
-  onEvent?: (name: string) => void;
+   *  markup marked `data-ub-event="name"` — that one with `press`, and the text of the part's `data-ub-value` in it. */
+  onEvent?: (name: string, press?: ElementPress) => void;
   /** A script element's event that carries a value (`ub.emit(name, value)`): its name and the value, as JSON the element's code cannot reach
    *  back into. A template element raises none. */
   onValue?: (name: string, value: unknown) => void;
   /** The event names something listens for. A template element's regions marked with one of them take the keyboard:
    *  focusable (`tabindex="0"`), a button to assistive technology (`role="button"`) unless the markup says otherwise,
-   *  and raised by Enter or Space as by a click. */
-  events?: ReadonlySet<string>;
+   *  and raised by Enter or Space as by a click. One that chooses a value says whether it is the one chosen now: `data-ub-chosen` on
+   *  the chosen, and `aria-pressed` (`aria-selected` or `aria-checked` where its role takes that) on each. */
+  events?: ElementRegions;
   /** Told the words a template element's drawing says, each time it is drawn — for a button that is named by them. */
   onWords?: (words: string) => void;
 }
@@ -109,6 +111,33 @@ function wordsOf(host: Element, root: ShadowRoot): string {
   };
   root.childNodes.forEach(read);
   return said.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+/** What says, on an element of a role, that it is the one chosen. */
+const CHOSEN_STATE: Record<string, string> = { button: 'aria-pressed', option: 'aria-selected', tab: 'aria-selected', row: 'aria-selected', gridcell: 'aria-selected', treeitem: 'aria-selected', radio: 'aria-checked', menuitemradio: 'aria-checked' };
+
+/** The longest value a region may hand on — what a variable may hold. */
+const REGION_VALUE_LIMIT = 200;
+
+/** What a region pressed hands on: its `data-ub-value`, unless it is empty or too long to be one. */
+function pressOn(region: Element): ElementPress {
+  const value = region.getAttribute('data-ub-value');
+  return value !== null && value !== '' && value.length <= REGION_VALUE_LIMIT ? { value } : {};
+}
+
+/** Makes the regions some trigger listens for reachable, and marks the one chosen. */
+function markRegions(root: ParentNode, events: ElementRegions | undefined): void {
+  for (const region of root.querySelectorAll('[data-ub-event]')) {
+    const choices = events?.get(region.getAttribute('data-ub-event') ?? '');
+    if (!choices) continue;
+    if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '0');
+    if (!region.hasAttribute('role')) region.setAttribute('role', 'button');
+    const chosen = regionChosen(choices, pressOn(region).value);
+    if (chosen === undefined) continue;
+    region.toggleAttribute('data-ub-chosen', chosen);
+    const state = CHOSEN_STATE[region.getAttribute('role') ?? ''];
+    if (state) region.setAttribute(state, String(chosen));
+  }
 }
 
 /** The sheet a definition's CSS was built into, for the document it was built for: one for every part that draws the definition. */
@@ -158,7 +187,7 @@ export function ElementView({ definition, name, props, style, appearance = 'ligh
   return <TemplateElement definition={definition} name={name} props={props} style={style} theme={theme} skin={skin} symbols={symbols} onEvent={onEvent} events={events} onWords={onWords} />;
 }
 
-function TemplateElement({ definition, name, props, style, theme, skin, symbols, onEvent, events, onWords }: { definition: ElementDefinition; name: string; props: unknown; style?: CSSProperties; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string) => void; events?: ReadonlySet<string>; onWords?: (words: string) => void }) {
+function TemplateElement({ definition, name, props, style, theme, skin, symbols, onEvent, events, onWords }: { definition: ElementDefinition; name: string; props: unknown; style?: CSSProperties; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string, press?: ElementPress) => void; events?: ElementRegions; onWords?: (words: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   // the pictures its style draws follow the skin as the background does (the style is held to its policy as it is drawn, after this)
   const drawn = useMemo(() => (definition.style && skin ? { ...definition, style: skinStyleImages(definition.style, skin) } : definition), [definition, skin]);
@@ -175,9 +204,10 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
     const onClick = (event: Event) => {
       for (const target of event.composedPath()) {
         if (target === element) return;
-        const named = target instanceof Element ? target.getAttribute('data-ub-event') : null;
+        if (!(target instanceof Element)) continue;
+        const named = target.getAttribute('data-ub-event');
         if (named) {
-          if (named.length <= 64) latest.current.onEvent?.(named);
+          if (named.length <= 64) latest.current.onEvent?.(named, pressOn(target));
           return;
         }
       }
@@ -187,11 +217,12 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' && event.key !== ' ') return;
       const target = event.composedPath()[0];
-      const named = target instanceof Element ? target.getAttribute('data-ub-event') : null;
+      if (!(target instanceof Element)) return;
+      const named = target.getAttribute('data-ub-event');
       if (!named || !latest.current.events?.has(named)) return;
       event.preventDefault();
       event.stopPropagation();
-      latest.current.onEvent?.(named);
+      latest.current.onEvent?.(named, pressOn(target));
     };
     element.addEventListener('click', onClick);
     element.addEventListener('keydown', onKey);
@@ -205,11 +236,9 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
     if (!element) return;
     const root = element.shadowRoot ?? element.attachShadow({ mode: 'open' });
     const next = renderTemplateElement(drawn, props, element.ownerDocument, origins, symbols);
-    for (const region of next.querySelectorAll('[data-ub-event]')) {
-      if (!events?.has(region.getAttribute('data-ub-event') ?? '')) continue;
-      if (!region.hasAttribute('tabindex')) region.setAttribute('tabindex', '0');
-      if (!region.hasAttribute('role')) region.setAttribute('role', 'button');
-    }
+    markRegions(next, events);
+    // The mark of the region chosen moves on what is drawn already: a choice does not replace the list it was made in.
+    markRegions(root, events);
     placeStyle(root, next, drawn, templateElementStyle(drawn, origins));
     // A redraw that comes out the same leaves the parts where they are. A host that re-reads its data on an interval
     // hands over new `props` each time; replacing the parts would detach the one a pointer is pressed on (the browser

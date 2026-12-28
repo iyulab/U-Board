@@ -6,6 +6,16 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `"scroll": "y"` on a grid item that holds a `canvas`: the canvas is drawn as wide as its cell and scrolled, instead of fitted whole, so a long list laid out on it keeps its size (`"x"`: as tall as the cell, scrolled across). `fixed` is how much of it stays while the rest moves — a heading, a time scale. It needs a `height`.
+- A row an element's template repeats can say which one it is: `data-ub-value` beside `data-ub-event`, read as `{{event.value}}` in what the trigger does. A press on such a region may set a variable, and the region chosen is marked (`data-ub-chosen`) and said to assistive technology.
+
+### Changed
+
+- A press on a region of a template element is heard every time, as a click on a part is. It was held to one a second, with the events a script element raises.
+- For a host that draws parts itself: `elementListeners` gives, for each event, what a press on its region sets, in a `Map` where it gave a `Set`; `FiredEvent` for an element event may carry the `press`.
+
 ## [0.57.0] - 2026-12-28
 
 ### Added

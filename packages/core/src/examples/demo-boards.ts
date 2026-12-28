@@ -643,6 +643,39 @@ export const demoSources: Board = {
   ],
 };
 
+/** A list longer than its cell: its rows are drawn on a canvas that is scrolled, under a heading that stays, and beside it an element draws
+ *  the same rows itself. A press on a row of either chooses the job. */
+export const demoLong: Board = {
+  board: { title: 'Jobs' },
+  variables: { job: { options: { from: 'jobs', key: 'id' }, default: 'first' } },
+  data: {
+    jobs: { from: 'fixture', path: '/jobs', list: '/value', key: 'id', fields: { name: { label: 'Job' }, done: { label: 'Done', unit: '%' } } },
+    all: { from: 'fixture', path: '/jobs', fields: { value: {} } },
+  },
+  elements: {
+    'job-row': { template: '<div class="r"><b>{{name}}</b><i style="width:calc(1% * {{done}})"></i></div>', style: '.r{height:100%;display:grid;grid-template-columns:90px 1fr;align-items:center;font-size:15px}i{height:10px;background:var(--u-widget-primary)}', props: { name: 'string', done: 'number' } },
+    'job-card': { template: '<section><h3>Jobs</h3><ul>{{#rows}}<li data-ub-event="pick" data-ub-value="{{id}}">{{name}}</li>{{/rows}}</ul><p>Pick one</p></section>', style: 'section{height:100%;display:grid;grid-template-rows:auto 1fr auto;font-size:14px}h3,p{margin:4px 8px}ul{margin:0;padding:0;list-style:none;overflow:auto;min-height:0}li{padding:4px 8px;cursor:pointer}', props: { rows: 'list' } },
+  },
+  parts: {
+    head: { as: 'label', title: 'Job and how far it is' },
+    rows: { as: 'element', element: 'job-row', each: 'jobs', bind: { name: 'name', done: 'done' } },
+    card: { as: 'element', element: 'job-card', of: 'all', bind: { rows: 'value' } },
+    chosen: { as: 'stat', of: 'jobs[$job]', show: 'done', title: '{{name}}' },
+  },
+  layout: {
+    kind: 'grid',
+    items: [
+      { canvas: { size: [600, 300], place: { head: [12, 6, 400, 28], rows: { flow: { cell: [576, 36], columns: 1, gap: [0, 4], at: [12, 44] } } } }, span: 8, height: 360, scroll: 'y', fixed: 40 },
+      { id: 'card', span: 4, height: 360 },
+      ['chosen', 12],
+    ],
+  },
+  triggers: [
+    { on: { event: 'click', part: 'rows' }, do: [{ action: 'set-variable', variable: 'job', value: '{{key}}' }] },
+    { on: { event: 'element', part: 'card', name: 'pick' }, do: [{ action: 'set-variable', variable: 'job', value: '{{event.value}}' }] },
+  ],
+};
+
 /** A list and the detail of the row chosen in it: a click on a row of the table or of the list chooses the well, and the parts beside them
  *  read that well's own log — a list inside the item. */
 /** Rows that grow: the charts and the table share the height the view leaves free; the figures and the names keep their own. */

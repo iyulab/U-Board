@@ -97,10 +97,10 @@ Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenc
 - canvas — a screen seen whole, the usual: \`{ "kind": "canvas", "size": [w, h], "background"?, "place": { "<part>": [x, y, w?, h?] }, "shapes"?, "links"? }\` —
   \`background\` is an image;
   an \`each\` part is placed item by item, by the read's \`key\` (\`{ "P1": [x, y, w, h], … }\`), or by its items' own fields: \`"quake": { "at": ["lon", "lat"], "frame": [-180, 90, 180, -90], "size": [14, 14] }\` puts each item
-  at its point; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns or slants it, as in SVG. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` in labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
-  a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour from that field's status, and its form from the status's emphasis (\`hatch\` dashed, \`blink\` travelling dots, \`invert\` thicker), as a link does — a line or path takes a link's \`flow\` too; with \`fill\` (\`tone\` or \`hatch\`) a box or path is filled with it — or, with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
+  at its point; \`frame\` is the values at the canvas's left, top, right and bottom edges (left out: canvas coordinates), \`size\` the box centred on the point (a marker's dot alone is [14, 14]; with a name about [150, 40]). The data needs a \`key\`; \`"matrix": [a, b, c, d, e, f]\` instead of \`frame\` turns it, as SVG. Or by a rule: \`"<part>": { "flow": { "cell": [w, h], "columns": n, "gap"?: [across, down], "at"?: [x, y] }, "by"?: "<field>", "boxes"?: { "columns": n, "label"?: "{{key}}" } }\` — items flow in columns, or with \`by\` in labelled boxes (\`flow.pad\` [sides, top] kept clear inside). A shape is a \`box\` (with \`label\`), a \`text\` at a point,
+  a \`line\` through points or a \`path\` (absolute M · L · C · Q · Z). A \`box\`, \`line\` or \`path\` with \`of\` and \`show\` takes its outline's colour and form from that field's status, as a link does (a line or path a link's \`flow\` too); \`fill\` (\`tone\` or \`hatch\`) fills a box or path — with no \`of\`, in its own \`tone\` (\`width\`: 0 for no outline).
 - grid — a page read and scrolled at a desk: \`{ "kind": "grid", "items": ["<part>", ["<part>", span], { "grid": [ … ], "span": n }, { "canvas": { … }, "span": n }] }\` —
-  12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds; \`{ "id": "<part>", "grow": true }\`: its row takes the height left free.
+  12 columns; an \`each\` part's items are cells (\`["pumps", 2]\`: six to a row); a grid in an item stacks what it holds; \`{ "id": "<part>", "grow": true }\`: its row takes the height left free; a \`canvas\` item with \`"height"\` and \`"scroll": "y"\` scrolls a long flow, its top \`"fixed": <units>\` staying.
 
 A link joins two parts:
 
@@ -118,24 +118,24 @@ ${keys('groupLink')}`,
 An element is markup with its own CSS:
 \`"elements": { "tank": { "template": "<svg …>{{level}}</svg>", "style"?: "…", "props": { "level": "number", "tone": "string" } } }\`
 — its name is lowercase with hyphens; its root fills the box (\`height:100%;box-sizing:border-box\`). Every \`{{hole}}\` (in the template, never the style) is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` (61,700) write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
-\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value as it is, ready for a CSS class (\`class="bed {{state}}"\`). Only a field with a \`state\` differs: \`"<field>"\` is then the status's label, \`"<field>.status"\` its name — the class — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
-\`"script"\` in place of the template — sandboxed, with no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
+\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value as it is, for a CSS class (\`class="bed {{state}}"\`). Only a field with a \`state\` differs: \`"<field>"\` is then the status's label, \`"<field>.status"\` its name — the class — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
+\`"script"\` instead — no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
 https:// origins it loads from.
 
 Built-ins share \`board.skin\` — a part sets no fonts or colours of its own:
 \`{ "palette"?: { "paper", "ink", "muted", "rule", "ground"? (text on the board), "backdrop"? (the board's own colour) }, "font"? · "display"? · "mono"? (font stacks), "frame"?, "radius"? (px), "shadow"?: "none" | "soft" | "hard", "titles"?: "plain" | "band" | "tab" }\`
-— a frame is ${code(FRAMES)}; paper is what the widgets sit on, rule their lines; CSS reads them as
+— a frame is ${code(FRAMES)}; paper is what the widgets sit on, rule their lines; in CSS
 \`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`. A built-in part may name its own \`frame\` and \`titles\`.
 A web font is \`board.fonts\`: \`[{ "family", "src": "https://…" | "data:font/woff2;base64,…", "weight"?, "style"? }]\`.`,
 
     `## triggers — what the board does
 
-A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "event": "click", "part" }\`), an event its element
-raises (\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
-\`field\` whose state it is unless the part has its own) or the board opened
-(\`"open"\`); \`when\` keeps it to a part in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
+A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "event": "click", "part" }\`), an element's event
+(\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
+\`field\` unless the part has its own) or the board opened
+(\`"open"\`); \`when\`: while a part is in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
 \`{{status}}\` · \`{{board}}\`), shows a part (\`focus\`), tells the host (\`emit\`), opens
-another board (\`go-to-board\`, its \`variables\` by name) or, on a click, sets a variable (\`set-variable\`, \`variable\` · \`value\`). A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for all. What a click does may hold \`{{key}}\` and \`{{field}}\` of that item or the \`table\` or \`list\` row clicked: \`"/orders/{{key}}?line={{line}}"\`, after the host — or \`{{field}}\` alone, an address the host page allows.`,
+another board (\`go-to-board\`, its \`variables\` by name) or, on a press, sets a variable (\`set-variable\`, \`variable\` · \`value\`). A template marks a row to press \`data-ub-event="pick" data-ub-value="{{id}}"\`: an \`element\` event, its \`do\` using \`{{event.value}}\`. A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for all. A click may use \`{{key}}\` and \`{{field}}\` of that item or the \`table\` or \`list\` row: \`"/orders/{{key}}?line={{line}}"\`, after the host — or \`{{field}}\` alone, if the host allows.`,
 
     `## Rules
 

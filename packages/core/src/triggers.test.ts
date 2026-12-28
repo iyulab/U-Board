@@ -122,7 +122,7 @@ describe('elementListeners', () => {
       { on: { event: 'element', node: 'valve', name: 'close' }, do: [{ action: 'emit', name: 'b' }] },
       { on: { event: 'click', node: 'pump' }, do: [{ action: 'emit', name: 'c' }] },
     ];
-    expect(elementListeners(triggers)).toEqual(new Map([['valve', new Set(['open', 'close'])]]));
+    expect(elementListeners(triggers)).toEqual(new Map([['valve', new Map([['open', []], ['close', []]])]]));
     expect(elementListeners(undefined).size).toBe(0);
   });
 });

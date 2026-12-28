@@ -389,7 +389,8 @@ interface GridLayout { kind: 'grid'; items: GridItem[] }
 type GridItem =
   | string                                                  // a part
   | [string, number]                                        // [part, span]
-  | { id?: string; span?: number; height?: number; grow?: boolean; canvas?: Omit<CanvasLayout, 'kind'>; grid?: GridItem[] };
+  | { id?: string; span?: number; height?: number; grow?: boolean; canvas?: Omit<CanvasLayout, 'kind'>; grid?: GridItem[];
+      scroll?: 'y' | 'x'; fixed?: number };                 // with a canvas and a height
 ```
 
 - **Canvas** — parts placed by coordinates over a drawing. A part placed without a size takes its kind's. `shapes` are
@@ -423,6 +424,11 @@ type GridItem =
   container scrolls as before. A board one item wide, and one whose container has no height of its own, does not grow. An item may hold a `canvas` of its own — the spatial panel of a mixed
   board, drawn fitted to its cell — or a `grid`, whose items span the cell's twelve columns and stack. An `each` part in it
   is as many items as its list has; a row they leave short is filled by the last of them.
+  A canvas longer than its cell — an `each` part flowing down it, a day drawn across — is scrolled instead of shrunk with
+  `"scroll": "y"`: `{ "canvas": { … }, "span": 8, "height": 360, "scroll": "y", "fixed": 40 }` draws it as wide as the cell and moves the
+  rest of it up and down (`"x"`: as tall as the cell, moved across), by a wheel, a finger, a drag or the arrow keys; a part that takes the
+  focus is scrolled to. `fixed` is how much of the canvas stays, from its top (its left, with `"x"`) and in its own units, with the parts
+  that begin in it: a heading, a time scale. It needs a `height`, and does not zoom.
 - **Links** join two parts:
 
   ```ts
@@ -539,7 +545,7 @@ interface Trigger {
     | { action: 'focus'; part: string }         // bring a part into view
     | { action: 'emit'; name: string }          // hand the host an event
     | { action: 'go-to-board'; board: string; variables?: Record<string, string> }  // ask the host to show another board
-    | { action: 'set-variable'; variable: string; value: string }  // on a click: give a variable of the board a value
+    | { action: 'set-variable'; variable: string; value: string }  // on a click or a press: give a variable of the board a value
   >;
 }
 ```
@@ -571,7 +577,7 @@ tell: nothing a trigger does writes to the systems a board reads.
   pressed — by a pointer, or with the arrow keys and Enter — and not the part: its search, sort and pages still work. A part's click
   triggers are all about its rows or all about the part, not both. The row chosen is not marked in the table.
 - `set-variable` gives one of the board's `variables` a value, and what reads it is drawn again: tiles that choose what the
-  chart beside them shows. Only a `click` does it, so a board never changes what it shows on its own. `value` is written out — one of
+  chart beside them shows. Only a `click`, or a press on a region a template element marks, does it, so a board never changes what it shows on its own. `value` is written out — one of
   the variable's options, or a value of its `kind` — or, on a part made per item or on a row, holds `{{key}}` or `{{field}}` of the item
   clicked: `{ "on": { "event": "click", "part": "pumps" }, "do": [{ "action": "set-variable", "variable": "pump", "value": "{{key}}" }] }`.
   The part whose value the board is drawn at is marked as `highlight` marks, and is a pressed button to assistive technology. The choice is
@@ -592,7 +598,15 @@ tell: nothing a trigger does writes to the systems a board reads.
 - An element raises an event with `ub.emit(name)` in a script element, or, in a template, from a region marked
   `data-ub-event="name"` that is clicked; a marked region some trigger listens for is focusable and a button to
   assistive technology, and Enter or Space raise its event.
-- A trigger fired by a state change (`enter`, `leave`) or by an element event fires at most once a second, so a value hovering at a band's edge, or an element raising events in a loop, cannot drive it without end. A `click` is not limited — every press is heard.
+- A region may say what it is about with `data-ub-value` beside `data-ub-event`, written from the row it is drawn for:
+  `{{#rows}}<li data-ub-event="pick" data-ub-value="{{id}}">{{name}}</li>{{/rows}}`. What the trigger does then holds
+  `{{event.value}}`, the value of the region pressed, in `set-variable`, in the `variables` of a `go-to-board` and in the path, query or
+  fragment of an `open-link`: `{ "on": { "event": "element", "part": "card", "name": "pick" }, "do": [{ "action": "set-variable",
+  "variable": "pump", "value": "{{event.value}}" }] }`. A region whose value is empty, or longer than 200 characters, does nothing there. Where a
+  press sets a variable, the region whose value the board is drawn at carries `data-ub-chosen` — ringed, unless the element's CSS gives
+  `[data-ub-chosen]` a look of its own — and is a pressed button (`aria-pressed`) to assistive technology, or a selected or checked one where
+  its `role` is an `option`, a `tab`, a `row` or a `radio`. The list is not drawn again for a choice: it stays where it was scrolled.
+- A trigger fired by a state change (`enter`, `leave`) or by an event a script element raises fires at most once a second, so a value hovering at a band's edge, or an element raising events in a loop, cannot drive it without end. A `click`, and a press on a region of a template, is not limited — every press is heard.
 
 The viewer runs them; `BoardAuthoring` runs them in View only. Both take the host's side:
 

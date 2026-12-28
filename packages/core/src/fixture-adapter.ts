@@ -44,6 +44,8 @@ export class FixtureAdapter implements Adapter {
       ],
     },
     // Items that each hold a list of their own — the last one's is empty.
+    // More rows than a cell holds.
+    '/jobs': { value: Array.from({ length: 45 }, (_, i) => ({ id: `J${i + 1}`, name: `Job ${i + 1}`, done: (i * 37) % 101 })) },
     '/wells': {
       value: [
         { id: 'n', name: 'North', drill: { depth: 120 }, alarm: 1.6, log: [{ at: '09:00', level: 1.5 }, { at: '10:00', level: 1.75 }] },

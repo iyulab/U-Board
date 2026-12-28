@@ -881,6 +881,13 @@ describe('validateBoard', () => {
       '/layout/items/0/height: a height is a number of pixels above 0',
       '/layout/items/1/height: a height is a number of pixels above 0',
     ]);
+    const cell = (more: object) => issues({ ...canvas(parts), layout: { kind: 'grid', items: ['b', { canvas: { size: [400, 2000], place: { a: [0, 0] } }, ...more }] } });
+    expect(cell({ height: 300, scroll: 'y', fixed: 60 })).toEqual([]);
+    expect(cell({ scroll: 'y' })).toEqual(['/layout/items/1: a cell that scrolls says how tall it is: "height": <pixels> (the least it takes, with "grow")']);
+    expect(cell({ height: 300, scroll: 'down' })).toEqual([expect.stringMatching(/^\/layout\/items\/1\/scroll: "scroll" is "y"/)]);
+    expect(cell({ height: 300, fixed: 60 })).toEqual([expect.stringMatching(/^\/layout\/items\/1\/fixed: .* it goes with "scroll"$/)]);
+    expect(cell({ height: 300, scroll: 'x', fixed: 400 })).toEqual([expect.stringMatching(/^\/layout\/items\/1\/fixed: .* from its left, in its own units/)]);
+    expect(issues({ ...canvas(parts), layout: { kind: 'grid', items: [{ id: 'a', height: 300, scroll: 'y' }, 'b'] } })).toEqual([expect.stringMatching(/^\/layout\/items\/0\/scroll: "scroll" is for a cell that holds a canvas/)]);
     const el = { tank: { template: '<svg><rect height="{{n}}"/></svg>{{#items}}{{.}}{{/items}}', props: { n: 'number', items: 'list', on: 'boolean' } } };
     expect(issues({ ...canvas({ t: { as: 'element', element: 'tank', props: { n: 'abc', items: 'x', on: 'yes' } } }), elements: el })).toEqual([
       '/parts/t/props/n: "n" is a number — "abc" is not one; props hold a fixed value — one read from data is bound: "bind": { "n": "<field>" }',

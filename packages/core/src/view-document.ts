@@ -155,6 +155,9 @@ export interface GridCanvasItem extends GridLayout {
   /** Unique in the document, like every id in it. */
   id: string;
   canvas: CellCanvas;
+  /** The canvas fills the cell across `along` and is scrolled along it, instead of being fitted whole. `fixed`: how much of it, from
+   *  the start and in its own units, stays while the rest moves. */
+  scroll?: { along: 'y' | 'x'; fixed?: number };
 }
 
 /**
@@ -583,13 +586,25 @@ export const TRIGGER_EVENTS = ['click', 'element', 'enter', 'leave', 'open'] as 
 /** What a trigger does (`Trigger.do`). */
 export const TRIGGER_ACTIONS = ['open-link', 'focus', 'emit', 'go-to-board', 'set-variable'] as const;
 
+/** The name `{{event.value}}` has in what a trigger does: the value of the region of an element that was pressed. */
+export const EVENT_VALUE = 'event.value';
+export const EVENT_VALUE_HOLE = /\{\{\s*event\.value\s*\}\}/g;
+
+/** A variable a press on an element's region sets: to `value` — with `{{event.value}}` for the region's own — where the board is drawn at `now`. */
+export interface RegionChoice {
+  value: string;
+  now: string | undefined;
+}
+
 /** Something that happens on a board: a part clicked (or activated from the keyboard), an event an element raises, a
  *  part entering or leaving one of its states, the board opened in a viewer. `node` names a canvas node or a grid item.
  *  With `row` a click is on one row of the part's table or list: where, in the row's item, each `{{name}}` that the actions
- *  hold is (a JSON Pointer) — filled in from the row clicked. A row without a value for one of them does nothing. */
+ *  hold is (a JSON Pointer) — filled in from the row clicked. A row without a value for one of them does nothing.
+ *  An element event with `value` is about the region pressed: its actions hold `{{event.value}}`, the text of the region's
+ *  `data-ub-value`, and a region without one does nothing. `chooses` is what a press sets, so the region chosen can be marked. */
 export type TriggerEvent =
   | { event: 'click'; node: string; row?: Record<string, string> }
-  | { event: 'element'; node: string; name: string }
+  | { event: 'element'; node: string; name: string; value?: true; chooses?: RegionChoice[] }
   | { event: 'enter' | 'leave'; node: string; state: string }
   | { event: 'open' };
 
@@ -598,7 +613,7 @@ export type TriggerEvent =
  *  value the board read, not one its author wrote: nothing in it is filled in, and a viewer opens it on a click only, and only
  *  at an origin its host allows (`dataLinkFor`). `focus` brings a part into
  *  view. `emit` hands the host page an event of that name. `go-to-board` asks the host to show another board of the
- *  same workspace, its variables at `variables` where given. `set-variable` asks for the board drawn with one of its variables at `value` — on a click only. */
+ *  same workspace, its variables at `variables` where given. `set-variable` asks for the board drawn with one of its variables at `value` — on a click only, or a press on a region of an element. */
 export type TriggerAction =
   | { action: 'open-link'; url: string; fromData?: true }
   | { action: 'focus'; node: string }

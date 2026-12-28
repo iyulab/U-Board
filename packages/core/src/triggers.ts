@@ -1,12 +1,37 @@
-import { isTriggerLink, type Trigger, type TriggerAction } from './view-document.js';
+import { EVENT_VALUE_HOLE, isTriggerLink, type RegionChoice, type Trigger, type TriggerAction } from './view-document.js';
 import { valueAtPath } from './http-ref.js';
 
 /** Something that happened on a board, as a viewer reports it to `firedBy` — the same shapes a trigger's `on` takes. */
 export type FiredEvent =
   | { event: 'click'; node: string; row?: Readonly<Record<string, unknown>> }
-  | { event: 'element'; node: string; name: string }
+  | { event: 'element'; node: string; name: string; press?: ElementPress }
   | { event: 'enter' | 'leave'; node: string; state: string }
   | { event: 'open' };
+
+/** A person's press on a region of a template element (`data-ub-event`), with the text of its `data-ub-value` when it has one. An event a
+ *  script element raises comes without one: it is the element's code speaking. */
+export interface ElementPress {
+  value?: string;
+}
+
+/** The events of a part's element that triggers listen for, by name, each with the variables a press on its region sets. */
+export type ElementRegions = ReadonlyMap<string, readonly RegionChoice[]>;
+
+/** Whether a region that holds `value` is the one chosen: every variable a press on it sets is at what the press would set. `undefined`
+ *  for a region that chooses nothing. */
+export function regionChosen(choices: readonly RegionChoice[], value: string | undefined): boolean | undefined {
+  if (choices.length === 0) return undefined;
+  return choices.every(choice => {
+    const set = eventValueIn(choice.value, value);
+    return set !== undefined && set === choice.now;
+  });
+}
+
+/** `text` with the pressed region's value in place of `{{event.value}}`, or `undefined` when it asks for one and there is none. */
+function eventValueIn(text: string, value: string | undefined): string | undefined {
+  const filled = text.replace(EVENT_VALUE_HOLE, () => value ?? '');
+  return filled !== text && value === undefined ? undefined : filled;
+}
 
 /**
  * The triggers `event` fires, in document order: those whose `on` is that event — the same part, element event name or
@@ -15,12 +40,12 @@ export type FiredEvent =
  */
 /** The element events a board's triggers listen for, by part id — which marked regions of a part's element do something,
  *  so a viewer makes those, and only those, reachable from the keyboard. */
-export function elementListeners(triggers: readonly Trigger[] | undefined): Map<string, Set<string>> {
-  const listened = new Map<string, Set<string>>();
+export function elementListeners(triggers: readonly Trigger[] | undefined): Map<string, Map<string, RegionChoice[]>> {
+  const listened = new Map<string, Map<string, RegionChoice[]>>();
   for (const { on } of triggers ?? []) {
     if (on.event !== 'element') continue;
-    const names = listened.get(on.node) ?? new Set<string>();
-    names.add(on.name);
+    const names = listened.get(on.node) ?? new Map<string, RegionChoice[]>();
+    names.set(on.name, [...(names.get(on.name) ?? []), ...(on.chooses ?? [])]);
     listened.set(on.node, names);
   }
   return listened;

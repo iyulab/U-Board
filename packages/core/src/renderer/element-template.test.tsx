@@ -136,7 +136,7 @@ describe('renderTemplateElement', () => {
   });
 
   it('sizes every box of an element with its padding and border — height: 100% with padding fits — and lets the element say otherwise', () => {
-    expect(templateElementStyle({ render: 'template', template: '', style: '.c{box-sizing:content-box}' })).toMatch(/\*,\*::before,\*::after\{box-sizing:border-box\}\.c\{box-sizing:content-box\}$/);
+    expect(templateElementStyle({ render: 'template', template: '', style: '.c{box-sizing:content-box}' })).toMatch(/\*,\*::before,\*::after\{box-sizing:border-box\}.*\.c\{box-sizing:content-box\}$/);
   });
 });
 
@@ -184,7 +184,7 @@ describe('ElementView — events of a template element', () => {
     const root = container.querySelector('[data-element]')!.shadowRoot!;
     act(() => root.querySelector('rect')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })));
     act(() => root.querySelector('circle')!.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })));
-    expect(onEvent.mock.calls).toEqual([['open-valve']]);
+    expect(onEvent.mock.calls).toEqual([['open-valve', {}]]);
   });
 });
 
@@ -196,9 +196,9 @@ describe('ElementView — a redraw that changes nothing', () => {
   const nodes = (container: HTMLElement) => Array.from(container.querySelector('[data-element]')!.shadowRoot!.querySelectorAll('*'));
 
   it('keeps the drawn parts when the values are the same', () => {
-    const view = render(<ElementView definition={marker} name="m" props={{ r: 3 }} events={new Set(['pick'])} />);
+    const view = render(<ElementView definition={marker} name="m" props={{ r: 3 }} events={new Map([['pick', []]])} />);
     const before = nodes(view.container);
-    view.rerender(<ElementView definition={marker} name="m" props={{ r: 3 }} events={new Set(['pick'])} />);
+    view.rerender(<ElementView definition={marker} name="m" props={{ r: 3 }} events={new Map([['pick', []]])} />);
     const after = nodes(view.container);
     expect(after.length).toBe(before.length);
     after.forEach((node, i) => expect(node).toBe(before[i]));
@@ -220,7 +220,7 @@ describe('ElementView — a template element’s events from the keyboard', () =
     template: '<svg viewBox="0 0 10 10"><g data-ub-event="open-valve"><rect width="5" height="5"/></g><g data-ub-event="unheard" tabindex="-1"><circle r="2"/></g><g data-ub-event="close-valve" role="switch"><rect x="6" width="4" height="4"/></g></svg>',
   };
   const shown = (onEvent = vi.fn()) => {
-    const { container } = render(<ElementView definition={valve} name="valve" props={{}} onEvent={onEvent} events={new Set(['open-valve', 'close-valve'])} />);
+    const { container } = render(<ElementView definition={valve} name="valve" props={{}} onEvent={onEvent} events={new Map([['open-valve', []], ['close-valve', []]])} />);
     return { root: container.querySelector('[data-element]')!.shadowRoot!, onEvent };
   };
   const press = (target: Element, key: string) => {
@@ -246,7 +246,7 @@ describe('ElementView — a template element’s events from the keyboard', () =
     press(open, ' ');
     press(open, 'a');
     press(unheard, 'Enter');
-    expect(onEvent.mock.calls).toEqual([['open-valve'], ['open-valve']]);
+    expect(onEvent.mock.calls).toEqual([['open-valve', {}], ['open-valve', {}]]);
     expect(enter.defaultPrevented).toBe(true);
   });
 

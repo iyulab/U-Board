@@ -33,7 +33,7 @@ describe('the entry points', () => {
       'clickableNow', 'coordinateOf', 'dataLinkFor', 'describeQuality', 'elementDefinitionHash', 'elementFrameHtml', 'elementFrameLabel', 'elementFrameScripts',
       'elementListeners', 'findHttpRefItem', 'firedBy', 'getByPointer', 'isCanvasItem', 'isDataLink', 'isHttpRef',
       'isSourceErrorField', 'isTriggerLink', 'linkFor', 'lintViewDocument', 'nodeSize', 'parseSourceTime', 'placeAt', 'placedAt', 'placedIn',
-      'readHttpRef', 'requestPath', 'requestTimeProblem', 'resolveConnector', 'resolveDocument', 'resolveShape', 'resolveWidget', 'resolvedReading', 'rowsClickableNow', 'sizedNodes',
+      'readHttpRef', 'regionChosen', 'requestPath', 'requestTimeProblem', 'resolveConnector', 'resolveDocument', 'resolveShape', 'resolveWidget', 'resolvedReading', 'rowsClickableNow', 'sizedNodes',
       'sourceErrorIn', 'stateChanges', 'triggersThatAct', 'withItemFields', 'worstQuality', 'writeText',
     ]);
   });

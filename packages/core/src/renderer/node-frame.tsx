@@ -11,6 +11,7 @@ import { drawingColor } from '../theme-colors.js';
 import { HELD_STYLE, QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qualityLook } from '../quality-presentation.js';
 import { describeQuality, staleFor, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
 import { inputOf, rowOf, type PartInput } from '../board-input.js';
+import type { ElementPress, ElementRegions } from '../triggers.js';
 import { metaLines } from '../value-meta.js';
 import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
 
@@ -126,14 +127,14 @@ export interface NodeFrameProps {
    *  — each takes the keyboard by itself — and not the frame. */
   onRowActivate?: (row: Readonly<Record<string, unknown>>) => void;
   /** An event the part's element raised (`ElementView`'s `onEvent`). */
-  onElementEvent?: (name: string) => void;
+  onElementEvent?: (name: string, press?: ElementPress) => void;
   /** What a person typed into the part, or confirmed on it (a `form`, a `confirm`) — told to the host, written nowhere. */
   onInput?: (input: PartInput) => void;
   /** What the part is called — a canvas node's caption. A part a click does something on is a button named by it, or
    *  by its id when it has none: a widget's drawing is no name (a chart has no text). */
   name?: string;
-  /** The names of the element events a trigger listens for on this part — its marked regions that take the keyboard. */
-  elementEvents?: ReadonlySet<string>;
+  /** The element events a trigger listens for on this part — its marked regions that take the keyboard — and what each chooses. */
+  elementEvents?: ElementRegions;
 }
 
 /**
