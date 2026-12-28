@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-28
+
+### Changed
+
+- Requires `@iyulab/u-board` `^0.55.0`: `look` draws charts as the library now does, their labels apart and the months of a time axis in the board's language.
+
 ## [0.39.0] - 2026-12-28
 
 ### Changed

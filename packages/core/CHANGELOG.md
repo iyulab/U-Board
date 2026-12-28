@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.55.0] - 2026-12-28
+
 ### Changed
 
 - Requires `@iyulab/u-widgets` `^0.57.0`. An app that names the widget library itself raises it with this one, so that a page has one copy. Five colours of a chart's light palette are darker, each 3:1 against a white page; a board that names its colours, and one with a dark skin, is unchanged.
