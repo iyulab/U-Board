@@ -1482,6 +1482,10 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     if (typeof entry === 'object' && !Array.isArray(entry) && entry.grid !== undefined) {
       return [{
         layout,
+        counted: entry.grid.some(inner => {
+          const id = typeof inner === 'string' ? inner : Array.isArray(inner) ? inner[0] : inner.id;
+          return id !== undefined && resolve(board.parts[id]!).each !== undefined;
+        }),
         grid: entry.grid.flatMap((inner, j) => {
           const units = unitsOf(inner, `${at}/${i}/grid`, j);
           if (units.some(u => u.grid !== undefined)) throw new PictureError(`${at}/${i}/grid/${j}`, 'a grid in a grid in a grid cell is not drawn yet');
@@ -1517,11 +1521,19 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
   /**
    * The rows a grid in a cell of `cell` columns lays its items in, each item with the columns it takes of the whole
    * grid: an item's span is twelfths of the cell (12 when absent — one under another), and each row fills the cell, so
-   * the grid's own flow puts the next row's items back in the cell's columns.
+   * the grid's own flow puts the next row's items back in the cell's columns. Where the data says how many items there
+   * are (an `each` part), a row they leave short is filled by its last item: a count is no mistake of the author's.
    */
   const cellRows = (stack: Unit, cell: number, at: string): { unit: Unit; span: number }[][] => {
     const rows: { unit: Unit; span: number }[][] = [];
     let used = 12;
+    const close = () => {
+      const row = last(rows);
+      if (used < 12 && stack.counted && row) {
+        last(row)!.span += (cell * (12 - used)) / 12;
+        used = 12;
+      }
+    };
     for (const unit of stack.grid!) {
       const twelfths = unit.layout.span ?? 12;
       const span = (cell * twelfths) / 12;
@@ -1529,6 +1541,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         throw new PictureError(at, `a grid in a cell of ${cell} columns takes items of whole columns — ${twelfths} of 12 is ${span.toFixed(2)} of them`);
       }
       if (used + twelfths > 12) {
+        close();
         if (used < 12) throw new PictureError(at, `each row of a grid in a cell fills the cell — a row takes ${used} of 12`);
         rows.push([]);
         used = 0;
@@ -1536,6 +1549,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       last(rows)!.push({ unit, span });
       used += twelfths;
     }
+    close();
     if (used < 12) throw new PictureError(at, `each row of a grid in a cell fills the cell — the last row takes ${used} of 12`);
     // a cell that holds only the parts of an `each` has nothing in it until its list has items — one empty row, not none
     if (rows.length === 0) rows.push([]);
@@ -1544,7 +1558,8 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
 
   /**
    * A grid's items in order. A cell holding a grid lays its items out in the cell's columns, in rows that fill it: the
-   * row it sits in becomes as many rows as the cell has, the items beside it spanning them all.
+   * row it sits in becomes as many rows as the cell has, the items beside it spanning them all. Rows made of an `each`
+   * part are as many as its list has items: beside a longer cell, the last row of a shorter one spans what is left.
    */
   const gridItems = (entries: BoardGridItem[], at: string): GridItem[] => {
     const units = entries.flatMap((entry, i) => unitsOf(entry, at, i));
@@ -1556,10 +1571,15 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       if (stacks.length === 0) out.push(...row.map(u => u.make!({})));
       else {
         const rowsOf = new Map(stacks.map(u => [u, cellRows(u, u.layout.span ?? 4, at)]));
-        const depth = rowsOf.get(stacks[0]!)!.length;
-        if (stacks.some(u => rowsOf.get(u)!.length !== depth)) throw new PictureError(at, 'grid cells side by side lay out the same number of rows — or put them in rows of their own');
-        if (depth > 6) throw new PictureError(at, 'a grid cell lays out at most six rows');
-        const cellRow = (u: Unit, r: number) => rowsOf.get(u)![r]!.map(({ unit, span }) => unit.make!({ span }));
+        const depth = Math.max(...stacks.map(u => rowsOf.get(u)!.length));
+        const counted = stacks.some(u => u.counted);
+        if (!counted && stacks.some(u => rowsOf.get(u)!.length !== depth)) throw new PictureError(at, 'grid cells side by side lay out the same number of rows — or put them in rows of their own');
+        if (!counted && depth > 6) throw new PictureError(at, 'a grid cell lays out at most six rows');
+        const cellRow = (u: Unit, r: number) => {
+          const rows = rowsOf.get(u)!;
+          const rowSpan = r === rows.length - 1 ? depth - r : 1;
+          return (rows[r] ?? []).map(({ unit, span }) => unit.make!({ span, ...(rowSpan > 1 ? { rowSpan } : {}) }));
+        };
         for (const u of row) out.push(...(u.grid ? cellRow(u, 0) : [u.make!(depth > 1 ? { rowSpan: depth } : {})]));
         for (let r = 1; r < depth; r++) for (const u of stacks) out.push(...cellRow(u, r));
       }
@@ -1775,6 +1795,8 @@ interface Unit {
   layout: GridLayout;
   make?: (extra: GridLayout) => GridItem;
   grid?: Unit[];
+  /** A grid whose items the data counts — it holds an `each` part. */
+  counted?: boolean;
 }
 
 /** A board's element definition as the picture's: its holes as a props schema. */

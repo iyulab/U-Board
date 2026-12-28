@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A `grid` in a cell that holds an `each` part draws however many items the list has. A seventh row, a row the count left short, or a cell beside it with another number of rows took the whole board away with an error. A row left short is filled by its last item, and the last row of the shorter cell spans the rows left.
+
 ## [0.56.1] - 2026-12-28
 
 ### Fixed

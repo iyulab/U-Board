@@ -411,7 +411,8 @@ type GridItem =
 - **Grid** — parts in order on a row of twelve columns, laid out to the width of the board's own container: one item
   per row below 600 pixels, six columns below 1024, twelve above. An item takes a `span` of the twelve, and optionally
   a fixed `height`; otherwise the widget's own. An item may hold a `canvas` of its own — the spatial panel of a mixed
-  board, drawn fitted to its cell — or a `grid`, whose items span the cell's twelve columns and stack.
+  board, drawn fitted to its cell — or a `grid`, whose items span the cell's twelve columns and stack. An `each` part in it
+  is as many items as its list has; a row they leave short is filled by the last of them.
 - **Links** join two parts:
 
   ```ts

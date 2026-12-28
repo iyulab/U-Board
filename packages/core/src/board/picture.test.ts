@@ -1182,6 +1182,41 @@ describe('the picture model of a v2 board', () => {
     expect(filled.kind === 'grid' && filled.items.map(i => i.id)).toEqual(['map', 'pumps/P1', 'pumps/P2']);
   });
 
+  describe('a grid in a cell with an each part, whose items the data counts', () => {
+    const stat = (show: string) => ({ as: 'stat', of: 'totals', show });
+    const all: Board['parts'] = { map: stat('output'), head: stat('temp'), other: stat('oee'), pumps: { as: 'stat', each: 'pumps', title: '{{key}}', show: 'state' } };
+    const keys = (n: number) => ({ pumps: Array.from({ length: n }, (_, i) => `P${i + 1}`) });
+    const items = (cells: unknown[], n: number) => {
+      const placed = JSON.stringify(cells);
+      const parts = Object.fromEntries(Object.entries(all).filter(([id]) => placed.includes(`"${id}"`)));
+      const b = board(parts, { kind: 'grid', items: cells } as Board['layout']);
+      expect(validateBoard(b).filter(i => !i.hint)).toEqual([]);
+      const doc = toViewDocument(b, { keysOf: d => keys(n)[d as 'pumps'] ?? [] });
+      return doc.kind === 'grid' && doc.items.map(i => [i.id, i.span, i.rowSpan]);
+    };
+
+    it('draws however many there are', () => {
+      const drawn = items([{ grid: ['head', 'pumps'], span: 6 }, ['map', 6]], 9);
+      expect(drawn).toHaveLength(11);
+      expect(drawn && drawn[1]).toEqual(['map', 6, 10]);
+    });
+
+    it('fills a row the count leaves short with its last item', () => {
+      expect(items([{ grid: [['pumps', 6]], span: 4 }, ['map', 8]], 3)).toEqual([
+        ['pumps/P1', 2, undefined], ['pumps/P2', 2, undefined], ['map', 8, 2], ['pumps/P3', 4, undefined],
+      ]);
+    });
+
+    it('stretches the last row of the shorter of two cells side by side', () => {
+      expect(items([{ grid: ['head', 'other'], span: 6 }, { grid: ['pumps'], span: 6 }], 4)).toEqual([
+        ['head', 6, undefined], ['pumps/P1', 6, undefined], ['other', 6, 3], ['pumps/P2', 6, undefined], ['pumps/P3', 6, undefined], ['pumps/P4', 6, undefined],
+      ]);
+      expect(items([{ grid: ['head', 'other'], span: 6 }, { grid: ['pumps'], span: 6 }], 1)).toEqual([
+        ['head', 6, undefined], ['pumps/P1', 6, 2], ['other', 6, undefined],
+      ]);
+    });
+  });
+
   it('lays the items of a grid in a cell side by side, in rows that fill the cell', () => {
     const parts = {
       map: { as: 'stat', of: 'totals', show: 'output' }, a: { as: 'stat', of: 'totals', show: 'temp' },
