@@ -5,6 +5,7 @@ import type { Board } from '../board/types.js';
 import { drawBoard, readerOf } from '../board/draw.js';
 import { toViewDocument } from '../board/picture.js';
 import { ViewerPage, type ViewerPageProps } from './ViewerPage.js';
+import { PENDING_AGAIN_MS } from './useResolvedDocument.js';
 import type { VariableChoice } from './use-triggers.js';
 import { useLabels } from '../use-labels.js';
 import { ABOVE_BOARD_STYLE } from './notice-style.js';
@@ -41,7 +42,7 @@ function pictureWaiting(board: Board, variables: Record<string, string>): ViewDo
 
 export interface BoardViewProps extends Omit<ViewerPageProps, 'document' | 'onVariable'> {
   /** The board to show, drawn from its picture, made here with `adapters`: a grid laying out a part per item of a list reads which items the
-   *  list has when the board opens. A list that gives no answer then is said above the board and, with `pollIntervalMs`, asked for again. Pass the same object until the board changes: each new one is drawn again,
+   *  list has when the board opens. A list that gives no answer then is said above the board and, with `pollIntervalMs`, asked for again — within seconds, with or without it, while its source is still being read. Pass the same object until the board changes: each new one is drawn again,
    *  the one before it on screen until then — give another board another `key`, so that it does not stand in for it. Until its first values come, a board shows its parts waiting in their places.
    *  `adapters` (see `ViewerPageProps`) is read the same way: another array reads again, the same one does not. */
   board: Board;
@@ -83,7 +84,9 @@ export function BoardView({ board, adapters, variables, onVariable, ...rest }: B
         // While the same lists give no answer the board on screen stays: a picture made again would be the same one, read from the start.
         const waiting = JSON.stringify(Object.entries(unread));
         if (waiting !== before) setDrawn({ board, picture, unread });
-        if (Object.keys(unread).length > 0 && pollIntervalMs) again = setTimeout(() => void draw(waiting), pollIntervalMs);
+        const reading = Object.values(unread).includes('pending');
+        const after = reading ? Math.min(PENDING_AGAIN_MS, pollIntervalMs ?? PENDING_AGAIN_MS) : pollIntervalMs;
+        if (Object.keys(unread).length > 0 && after) again = setTimeout(() => void draw(waiting), after);
       },
       (e: unknown) => { if (current) setDrawn({ board, error: e instanceof Error ? e.message : String(e) }); }
     );

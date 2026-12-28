@@ -6,8 +6,8 @@ import { isSourcesLatest } from '../quality-presentation.js';
 import { isCanvasItem, placedIn, type ViewDocument } from '../view-document.js';
 
 export interface UseResolvedDocumentOptions {
-  /** Re-resolve every N ms while a document is loaded. Omitted — the document is resolved once
-   * (unchanged from the original one-shot behavior). */
+  /** Re-resolve every N ms while a document is loaded. Omitted — the document is resolved once. A reading that is
+   * `pending` (its source is still being read) is asked for again within seconds, either way, until it is not. */
   pollIntervalMs?: number;
   /** The current time in epoch milliseconds — `Date.now` by default. Read when a resolve starts, as the moment the
    * document is read (what a state read against the clock is measured from), and when it completes, for `resolvedAt`,
@@ -44,6 +44,10 @@ const SHOW_WAITING_AFTER_MS = 200;
 /** How often (ms) at most the parts that answered are drawn while others wait. */
 const SHOW_PARTS_EVERY_MS = 50;
 
+/** How soon (ms) a source that is still being read (`pending`) is asked again: its first answer is on its way, and the next poll
+ * may be far off. */
+export const PENDING_AGAIN_MS = 3000;
+
 /** The longest wait (ms) before re-resolving a page that is shown again. */
 const SHOWN_SPREAD_MS = 3000;
 
@@ -54,9 +58,8 @@ function arrived(quality: ConnectionQuality, reason: QualityReason | undefined):
   return quality === 'live' || (quality === 'stale' && isSourcesLatest(reason));
 }
 
-/** Whether any binding in `doc` came back with a value that arrived (see `arrived`), or there are no bindings
- * at all, in which case there is nothing that could have failed to arrive. */
-function receivedAnyValue(doc: ResolvedViewDocument): boolean {
+/** How each binding in `doc` read, and why when the adapter said. */
+function readingsIn(doc: ResolvedViewDocument): [ConnectionQuality, QualityReason | undefined][] {
   const readings: [ConnectionQuality, QualityReason | undefined][] = [];
   const collect = (quality: Record<string, ConnectionQuality>, reasons: Record<string, QualityReason> | undefined) => {
     for (const [path, one] of Object.entries(quality)) readings.push([one, reasons?.[path]]);
@@ -65,7 +68,7 @@ function receivedAnyValue(doc: ResolvedViewDocument): boolean {
   const connectors =
     doc.kind === 'canvas' ? doc.connectors : doc.items.flatMap(item => (isCanvasItem(item) ? item.canvas.connectors : []));
   for (const connector of connectors) collect(connector.quality, connector.reasons);
-  return readings.length === 0 || readings.some(([quality, reason]) => arrived(quality, reason));
+  return readings;
 }
 
 /**
@@ -120,6 +123,7 @@ export function useResolvedDocument<D extends ViewDocument>(
 
     let latest: (() => ResolvedViewDocument) | undefined;
     let showTimer: ReturnType<typeof setTimeout> | undefined;
+    let againTimer: ReturnType<typeof setTimeout> | undefined;
     const showParts = () => {
       showTimer = undefined;
       if (cancelled || hasResolved.current || !latest || !first.current) return;
@@ -150,11 +154,16 @@ export function useResolvedDocument<D extends ViewDocument>(
         setSoFar(null);
         setResolved(result as ResolvedOf<D>);
         setIsRefreshing(false);
+        const readings = readingsIn(result);
+        if (readings.some(([, reason]) => reason === 'pending')) {
+          clearTimeout(againTimer);
+          againTimer = setTimeout(run, Math.min(PENDING_AGAIN_MS, pollIntervalMs ?? PENDING_AGAIN_MS));
+        }
         // A result is shown whatever it holds, but only one in which some value arrived is an update:
         // a viewer that reaches nothing gets every binding back `disconnected` on schedule — or, from
         // an adapter that remembers, `stale` with the last value — and neither must read as "updated
-        // just now".
-        if (!receivedAnyValue(result)) return;
+        // just now". A document without bindings has nothing that could have failed to arrive.
+        if (readings.length > 0 && !readings.some(([quality, reason]) => arrived(quality, reason))) return;
         completedAt = performance.now();
         setResolvedAt(readClock());
         setStalled(false);
@@ -184,6 +193,7 @@ export function useResolvedDocument<D extends ViewDocument>(
     return () => {
       cancelled = true;
       clearTimeout(showTimer);
+      clearTimeout(againTimer);
       if (intervalId) clearInterval(intervalId);
       clearTimeout(shownTimer);
       if (pollIntervalMs) {

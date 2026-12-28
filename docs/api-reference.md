@@ -786,7 +786,7 @@ Why a value is not `live`, reported by the adapter when it can tell. Each names 
 - `unchanged` — the source answered with a value it calls current, and it has been the same for longer than the field's `unchanged` allows:
   what measures it may be stuck. Its age is told from when it last changed (`unchangedSince`), not from when it was observed. A value that is late as well is `lagging`.
 - `pending` — the source is being read and has not answered yet, with no earlier answer to show meanwhile. Nothing
-  needs fixing; the next refresh shows the value.
+  needs fixing: the viewer asks for it again within seconds, polling or not, until it is no longer `pending`.
 
 A reason annotates `quality`; it never changes it. A value with no matching adapter, or whose adapter rejected, carries
 no reason — the core cannot tell a misconfiguration from a host that simply did not provide that adapter.

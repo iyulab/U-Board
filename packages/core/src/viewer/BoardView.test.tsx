@@ -21,6 +21,15 @@ describe('BoardView', () => {
     await waitFor(() => expect([...region.querySelectorAll<HTMLElement>('[data-item-id]')].map(item => item.dataset.itemId)).toEqual(['pump/P1', 'pump/P2']));
   });
 
+  it('asks soon again for a list whose source is still being read, on a board that does not poll', async () => {
+    let asked = 0;
+    const source: Adapter = { id: 'plant', resolve: async ref => (asked++ === 0 ? { value: undefined, quality: 'disconnected', reason: 'pending' } : plant.resolve(ref)) };
+    render(<BoardView board={board} adapters={[source]} ariaLabel="Pumps" />);
+    await waitFor(() => expect(document.querySelector('[data-unread]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelectorAll('[data-item-id^="pump/"]').length).toBe(2), { timeout: 6000 });
+    expect(document.querySelector('[data-unread]')).toBeNull();
+  }, 10_000);
+
   it('says when the list a part is made per item of gives no answer, and draws the items once the source answers', async () => {
     let up = false;
     const source: Adapter = {

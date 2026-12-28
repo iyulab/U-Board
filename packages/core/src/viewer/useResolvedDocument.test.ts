@@ -54,6 +54,22 @@ describe('useResolvedDocument', () => {
     expect(result.current.resolved?.nodes[0].widget.props.value).toBe('running');
   });
 
+  it.each([undefined, 60_000])('asks soon again for a value whose source is still being read, and no more once it is there (poll %s)', async pollIntervalMs => {
+    vi.useFakeTimers();
+    const resolve = vi.fn(async (): Promise<ResolvedBinding> => ({ value: 'running', quality: 'live' }));
+    resolve.mockResolvedValueOnce({ value: undefined, quality: 'disconnected', reason: 'pending' });
+    const doc = docWithBinding();
+    const adapters: Adapter[] = [{ id: 'cmms', resolve }];
+    const { result, unmount } = renderHook(() => useResolvedDocument(doc, adapters, { pollIntervalMs }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(result.current.resolved?.nodes[0].widget.reasons).toEqual({ value: 'pending' });
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(result.current.resolved?.nodes[0].widget.props.value).toBe('running');
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_000); });
+    expect(resolve).toHaveBeenCalledTimes(2);
+    unmount();
+  });
+
   it('does nothing when doc is null (no adapter calls, resolved stays null)', async () => {
     const adapter = new SpyAdapter();
 
