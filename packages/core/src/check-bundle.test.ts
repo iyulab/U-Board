@@ -65,11 +65,13 @@ describe('the check bundle', () => {
 
   it('calls nothing by name that is newer than ES2019, or that is the page’s or Node’s and not the language’s', () => {
     // The built bundle holds only what the check reaches, so a name found here is one the check could call on a host's engine.
+    // A spread of a call is no method: the minifier may name a function `at`, and `...at(` is not `.at(`.
+    const called = bundle.replace(/\.{3}/g, '... ');
     for (const name of [
       '.at(', '.replaceAll(', '.matchAll(', 'Object.hasOwn', '.findLast(', '.findLastIndex(', 'structuredClone', 'globalThis',
       'new URL(', 'URL(', 'TextEncoder', 'TextDecoder', 'process.', 'require(', 'import(', 'window.', 'document.', 'console.', 'fetch(',
       'queueMicrotask', 'setTimeout', 'setInterval', 'BigInt', 'Intl.',
-    ]) expect(bundle.includes(name), name).toBe(false);
+    ]) expect(called.includes(name), name).toBe(false);
   });
 
   it('defines one global, UBoardCheck, with what @iyulab/u-board/check exports', () => {
