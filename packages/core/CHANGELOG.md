@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-28
+
 ### Added
 
 - `"scroll": "y"` on a grid item that holds a `canvas`: the canvas is drawn as wide as its cell and scrolled, instead of fitted whole, so a long list laid out on it keeps its size (`"x"`: as tall as the cell, scrolled across). `fixed` is how much of it stays while the rest moves — a heading, a time scale. It needs a `height`.

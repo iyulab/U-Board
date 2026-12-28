@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-28
+
+### Changed
+
+- Requires `@iyulab/u-board` `^0.58.0`: `describe` and the check know `scroll` and `fixed` on a grid item that holds a canvas, and `data-ub-value` with `{{event.value}}` for a row an element's template repeats.
+
 ### Fixed
 
 - `look` no longer says one text is drawn over another when one of them is a row scrolled out of sight in a list of the element's own.
