@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-28
+
 ### Added
 
 - A board shows itself while its sources are read: after a fifth of a second its parts stand in their places with their titles, and each is filled as its own source answers — a slow source holds back only what reads it. A part made per item of a list that has not answered stands once. `BoardView` was empty and `ViewerPage` a line of text until every value had come. The surface is `aria-busy` meanwhile, and `onBoardState` is first called when every part has answered. `useResolvedDocument` gives the same with `inParts` (`soFar`).

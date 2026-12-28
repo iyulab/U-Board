@@ -6,9 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
-### Fixed
+## [0.41.0] - 2026-12-28
 
-- A picture of a board is taken when every part has its values. With the library's next version a board shows its parts waiting first.
+### Changed
+
+- Requires `@iyulab/u-board` `^0.56.0`, where a board shows its parts waiting until their sources answer: `look` takes its picture when every part has its values.
 
 ## [0.40.0] - 2026-12-28
 
