@@ -41,6 +41,18 @@ describe('NodeFrame dim', () => {
   });
 });
 
+describe('NodeFrame on a dense board', () => {
+  it('closes the frame of every part, a chart as a table, so that their titles line up — unless the part says otherwise', () => {
+    const optionsOf = (type: string, options: object, skin: object) => {
+      const el = frame({ widget: { type, props: { options }, quality: {} }, skin });
+      return ([el.props.children].flat(3).find((child: any) => child?.props?.spec) as any).props.spec.options;
+    };
+    for (const type of ['chart.gantt', 'table']) expect(optionsOf(type, {}, { frame: 'card', density: 'compact' })).toEqual({ frame: 'card', compact: true });
+    expect(optionsOf('chart.gantt', { compact: false }, { frame: 'card', density: 'compact' })).toEqual({ frame: 'card', compact: false });
+    expect(optionsOf('chart.gantt', {}, { frame: 'card' })).toEqual({ frame: 'card' });
+  });
+});
+
 describe('NodeFrame quality frame', () => {
   it('drains the drawing of a value it only remembers, and not of one that is late, current or absent — the frame keeps its colours', () => {
     const drawn = (w: ResolvedWidget) => {

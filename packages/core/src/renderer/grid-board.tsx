@@ -191,6 +191,8 @@ export interface GridBoardProps {
  *  not a fixed height, so the item still stretches to its row — and to the rows it spans — as every other item does. */
 function elementHeight(doc: ResolvedGridView, item: ResolvedGridItem): number | undefined {
   if (isCanvasItem(item)) return undefined;
+  // A part that waits has no content to take a height from: a chart's own is known, another's is a few lines.
+  if (item.widget.waiting && elementNameOf(item.widget.type) === undefined) return item.widget.type.startsWith('chart.') ? 316 : 128;
   const name = elementNameOf(item.widget.type);
   return name === undefined ? undefined : doc.elements?.[name]?.size?.height;
 }

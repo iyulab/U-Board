@@ -6,6 +6,19 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A board shows itself while its sources are read: after a fifth of a second its parts stand in their places with their titles, and each is filled as its own source answers — a slow source holds back only what reads it. A part made per item of a list that has not answered stands once. `BoardView` was empty and `ViewerPage` a line of text until every value had come. The surface is `aria-busy` meanwhile, and `onBoardState` is first called when every part has answered. `useResolvedDocument` gives the same with `inParts` (`soFar`).
+
+### Changed
+
+- `BoardView` keeps the board on screen until the one that replaces it is drawn; it went blank at every new `board` object. To show another board altogether, give it another `key`.
+
+### Fixed
+
+- A field's `names` reach every word a chart writes: the rows, labels and legend of a `chart.gantt`, the slices of a `chart.pie` and a `chart.funnel`, the groups of a `chart.scatter`, the cells of a `chart.heatmap` and the axes of a `chart.radar`. Only a category axis and a treemap had them. A gantt's `categories` still name its rows as the source writes them.
+- On a board with `density: "compact"` every framed part has the compact inset. A chart's frame kept the regular one, so its title stood further in than those of the tables beside it.
+
 ## [0.55.0] - 2026-12-28
 
 ### Changed

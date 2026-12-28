@@ -16,6 +16,7 @@ import type { UBoardLabels } from '../labels.js';
 import type { ResolvedGridView, ResolvedViewDocument } from '../resolve-document.js';
 import { useLabels } from '../use-labels.js';
 import { NOT_UPDATING_STYLE } from './notice-style.js';
+import { VISUALLY_HIDDEN_STYLE } from '../renderer/visually-hidden.js';
 import { TOOLBAR_STYLE, MUTED_STYLE } from '../ui-style.js';
 import { isSkinColor } from '../css-color.js';
 import { AttributionLine, boardAttributions, showsExampleData } from './attribution.js';
@@ -167,9 +168,12 @@ export function ViewerPage({
   useEffect(() => needChartEntry(placedIn(document).map(placed => placed.widget.type)), [document]);
   // The board's web fonts, registered with the page before its text is drawn in a family they name.
   useDocumentFonts(document.fonts);
-  const { resolved: received, resolvedAt, stalled } = useResolvedDocument(document, adapters, { pollIntervalMs, clock });
+  const { resolved: received, soFar, resolvedAt, stalled } = useResolvedDocument(document, adapters, { pollIntervalMs, clock, inParts: true });
   // A view that is not updating cannot vouch that any value is current, so none reads as `live`.
   const resolved = useMemo(() => (received && stalled ? asLastKnown(received) : received), [received, stalled]);
+  // What is drawn: every value once they have all come, and until then those that have, each other part waiting in its place.
+  const shown = useMemo(() => resolved ?? (soFar && stalled ? asLastKnown(soFar) : soFar), [resolved, soFar, stalled]);
+  const waiting = resolved === null;
 
   // Kept while the area stays the same, so a document replaced in place leaves the view where it is. A grid
   // view has no area to fit: it lays out to the view's width.
@@ -202,18 +206,18 @@ export function ViewerPage({
   }, [fitTo, extent, padding]);
 
   useEffect(() => {
-    if (!resolved) {
+    if (!shown) {
       setDrawn(null);
       return;
     }
     const now = readClock();
     setDrawn(
-      resolved.kind === 'canvas'
-        ? { kind: 'canvas', preview: toCanvasKit(resolved, { qualityText: labels.qualityText, now, locale: labels.locale, activatable, rowActivatable, onNodeActivate: activate, onElementEvent: elementEvent, onInput: tellInput }), now }
-        : { kind: 'grid', doc: resolved, now }
+      shown.kind === 'canvas'
+        ? { kind: 'canvas', preview: toCanvasKit(shown, { qualityText: labels.qualityText, now, locale: labels.locale, activatable, rowActivatable, onNodeActivate: activate, onElementEvent: elementEvent, onInput: tellInput }), now }
+        : { kind: 'grid', doc: shown, now }
     );
-    reportState(boardStateOf(resolved, { now }));
-  }, [resolved, labels, activatable, rowActivatable, activate, elementEvent, tellInput]);
+    if (!waiting) reportState(boardStateOf(shown, { now }));
+  }, [shown, waiting, labels, activatable, rowActivatable, activate, elementEvent, tellInput]);
 
   useEffect(() => {
     const node = pendingFocus.current;
@@ -232,8 +236,9 @@ export function ViewerPage({
             {pollIntervalMs !== undefined && <Freshness resolvedAt={resolvedAt} stalled={stalled} labels={labels} />}
           </div>
         )}
+        {drawn && waiting && <p role="status" className="ub-viewer__status" style={VISUALLY_HIDDEN_STYLE}>{labels.resolving}</p>}
         {drawn ? (
-          <div ref={surface} className="ub-viewer__surface" data-appearance={document.appearance ?? 'light'} {...viewMenu.props} style={{ flex: 1, minHeight: 0, position: 'relative', ...(isSkinColor(document.skin?.palette?.backdrop) && { background: document.skin.palette.backdrop }), ...(drawn.kind === 'grid' && { width, height }) }}>
+          <div ref={surface} className="ub-viewer__surface" aria-busy={waiting || undefined} data-appearance={document.appearance ?? 'light'} {...viewMenu.props} style={{ flex: 1, minHeight: 0, position: 'relative', ...(isSkinColor(document.skin?.palette?.backdrop) && { background: document.skin.palette.backdrop }), ...(drawn.kind === 'grid' && { width, height }) }}>
             {drawn.kind === 'canvas' ? (
               <Viewer
                 width={width}

@@ -63,8 +63,10 @@ function withSkinFrame(widget: ResolvedWidget, skin: ViewSkin | undefined) {
   if (Array.isArray(options.referenceLines)) options.referenceLines = drawnLines(options.referenceLines);
   const hasOptions = (spec as { options?: unknown }).options !== undefined;
   const named = hasOptions ? { ...spec, options } : spec;
-  if (skin?.frame === undefined) return named;
-  return options.frame === undefined ? { ...named, options: { ...options, frame: skin.frame } } : named;
+  const frame = options.frame ?? skin?.frame;
+  if (frame === undefined) return named;
+  // A dense board's frames are all compact, whatever is in them: one inset, so that the titles of a chart and of a table beside it line up.
+  return { ...named, options: { ...options, frame, ...(skin?.density === 'compact' && options.compact === undefined && { compact: true }) } };
 }
 
 /** A chart's reference lines as it draws them: one read from a list is a line per item, in the names the picture gave (`$value`, `$label`
@@ -147,6 +149,7 @@ export interface NodeFrameProps {
  * quality’s border.
  */
 export function NodeFrame(props: NodeFrameProps) {
+  if (props.widget.waiting) return <WaitingFrame {...props} />;
   return isTemplate(props) ? <TemplateFrame {...props} /> : drawFrame(props);
 }
 
@@ -159,6 +162,29 @@ function TemplateFrame(props: NodeFrameProps) {
 function isTemplate({ widget, elements }: NodeFrameProps): boolean {
   const element = elementNameOf(widget.type);
   return element !== undefined && elements?.[element]?.render === 'template';
+}
+
+/** The lines of a part that waits: a quiet grey, the same on light and dark. */
+const WAITING_INK = 'rgb(127 127 127 / 16%)';
+
+/** A part whose sources have not answered: its own frame and title, over lines where its content will stand. A drawing of the board's own has
+ *  neither, so its box is only tinted. */
+function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: NodeFrameProps) {
+  // A single value's widget keeps its title beside the value.
+  const { title: own, data } = widget.props as { title?: unknown; data?: { title?: unknown; label?: unknown } | null };
+  const title = own ?? data?.title ?? data?.label;
+  const element = elementNameOf(widget.type) !== undefined;
+  const frame = withSkinFrame({ ...widget, props: { options: { frame: (widget.props as { options?: { frame?: unknown } }).options?.frame } } }, skin);
+  return (
+    <div data-waiting="" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', ...(element && { background: WAITING_INK, borderRadius: 4 }) }} {...(nodeId !== undefined && { 'data-node-id': nodeId })}>
+      {!element && (
+        <>
+          <UWidget spec={{ ...frame, widget: 'markdown', data: { content: '' }, ...(typeof title === 'string' && title !== '' && { title }) }} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens }} theme={appearance ?? 'light'} locale={locale} />
+          <div aria-hidden="true" style={{ position: 'absolute', insetInline: 12, top: 48, height: 62, maxWidth: 240, backgroundImage: `repeating-linear-gradient(to bottom, ${WAITING_INK} 0 10px, transparent 10px 26px)` }} />
+        </>
+      )}
+    </div>
+  );
 }
 
 function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {

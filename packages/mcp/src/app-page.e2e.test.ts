@@ -72,7 +72,7 @@ beforeAll(async () => {
   await page.goto('https://host.invalid/');
   await page.waitForFunction(() => document.querySelectorAll('iframe').length === 1);
   app = page.frames().find(f => f.url().startsWith('https://app.invalid'))!;
-  await app.waitForSelector('.ub-viewer__surface', { timeout: 15_000 });
+  await app.waitForSelector('.ub-viewer__surface:not([aria-busy])', { timeout: 15_000 });
   // The values arrive after the first draw: wait for the one a source answered.
   await app.getByText('128.5').first().waitFor({ timeout: 15_000 });
 }, 60_000);

@@ -110,6 +110,8 @@ export interface ResolvedWidget {
   meta?: Record<string, ValueMeta>;
   /** The widget's own tokens (`Widget.tokens`), carried through unchanged. */
   tokens?: Record<string, string>;
+  /** Its sources have not answered yet, so `props` holds only what the document itself says: drawn as a place that waits, with its title. */
+  waiting?: true;
 }
 
 /**

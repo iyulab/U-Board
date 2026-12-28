@@ -54,6 +54,68 @@ describe('BoardView', () => {
     expect(reads).toBeGreaterThan(settled);
   });
 
+  describe('while its sources are read', () => {
+    const waiting = () => [...document.querySelectorAll<HTMLElement>('[data-item-id]')].filter(i => i.querySelector('[data-waiting]')).map(i => i.dataset.itemId);
+    const shown = () => [...document.querySelectorAll<HTMLElement>('[data-item-id]')].filter(i => !i.querySelector('[data-waiting]')).map(i => i.dataset.itemId);
+    const two: Board = {
+      data: { quick: { from: 'quick', path: '/a' }, slow: { from: 'slow', path: '/b' } },
+      parts: { a: { as: 'stat', of: 'quick', show: 'v' }, b: { as: 'stat', of: 'slow', show: 'v' }, note: { as: 'label', text: 'Line 3' } },
+      layout: { kind: 'grid', items: ['a', 'b', 'note'] },
+    };
+    const quick: Adapter = { id: 'quick', resolve: async () => ({ value: 1, quality: 'live' }) };
+
+    it('shows a list that has not answered as one part waiting in its place, and tells a screen reader', async () => {
+      const never: Adapter = { id: 'plant', resolve: () => new Promise(() => {}) };
+      render(<BoardView board={board} adapters={[never]} ariaLabel="Pumps" />);
+      await screen.findByRole('region', { name: 'Pumps' });
+      expect(waiting()).toHaveLength(1);
+      expect(document.querySelector('.ub-viewer__surface')).toHaveAttribute('aria-busy', 'true');
+      expect(screen.getByText('Resolving…')).toHaveAttribute('role', 'status');
+    });
+
+    it('fills the parts that do not read the list, while it is awaited', async () => {
+      const never: Adapter = { id: 'plant', resolve: () => new Promise(() => {}) };
+      const both: Board = { ...board, data: { ...board.data, quick: two.data!.quick! }, parts: { ...board.parts, a: two.parts.a! }, layout: { kind: 'grid', items: ['a', 'pump'] } };
+      const adapters = [never, quick];
+      render(<BoardView board={both} adapters={adapters} ariaLabel="Both" />);
+      await screen.findByRole('region', { name: 'Both' });
+      await waitFor(() => expect(shown()).toEqual(['a']));
+      expect(waiting()).toHaveLength(1);
+    });
+
+    it('fills each part as its own source answers, and reports the board’s state only once all have', async () => {
+      let answer = () => {};
+      const slow: Adapter = { id: 'slow', resolve: () => new Promise(resolve => { answer = () => resolve({ value: 2, quality: 'live' }); }) };
+      const adapters = [quick, slow];
+      let states = 0;
+      render(<BoardView board={two} adapters={adapters} ariaLabel="Two" onBoardState={() => (states += 1)} />);
+      await screen.findByRole('region', { name: 'Two' });
+      await waitFor(() => expect(waiting()).toEqual(['b']));
+      expect(shown()).toEqual(['a', 'note']);
+      expect(states).toBe(0);
+      answer();
+      await waitFor(() => expect(waiting()).toEqual([]));
+      expect(document.querySelector('.ub-viewer__surface')).not.toHaveAttribute('aria-busy');
+      expect(states).toBeGreaterThan(0);
+    });
+
+    it('keeps the board on screen until the one that replaces it is drawn', async () => {
+      let up = true;
+      const source: Adapter = { id: 'plant', resolve: ref => (up ? plant.resolve(ref) : new Promise(() => {})) };
+      const adapters = [source];
+      const { rerender } = render(<BoardView board={board} adapters={adapters} ariaLabel="Pumps" />);
+      await screen.findByRole('region', { name: 'Pumps' });
+      await waitFor(() => expect(shown()).toEqual(['pump/P1', 'pump/P2']));
+      up = false;
+      rerender(<BoardView board={{ ...board }} adapters={adapters} ariaLabel="Pumps" />);
+      await new Promise(resolve => setTimeout(resolve, 300));
+      expect(shown()).toEqual(['pump/P1', 'pump/P2']);
+      up = true;
+      rerender(<BoardView board={{ ...board, layout: { kind: 'grid', items: [{ id: 'pump', span: 6 }] } }} adapters={adapters} ariaLabel="Pumps" />);
+      await waitFor(() => expect(document.querySelector<HTMLElement>('[data-item-id="pump/P1"]')!.style.getPropertyValue('--_ub-span')).toBe('6'));
+    });
+  });
+
   describe('variables', () => {
     const lines: Board = {
       variables: { line: { options: ['L1', 'L2'], default: 'L1' }, day: { kind: 'date', default: '2026-11-01' } },

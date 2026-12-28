@@ -235,7 +235,7 @@ class, loaded after the sheet, overrides them. The class names are stable hooks:
 | Class | Element |
 |---|---|
 | `ub-viewer`, `ub-viewer__toolbar`, `ub-viewer__surface` | The viewer, its toolbar and the frame the board draws in |
-| `ub-viewer__status` | "Resolving", before the board's values first arrive |
+| `ub-viewer__status` | "Resolving", before the board's values first arrive — on screen for a moment, then for a screen reader only, while the parts wait in their places (`ub-viewer__surface` is `aria-busy` until every value has come) |
 | `ub-grid`, `ub-grid__items`, `ub-grid__item` | A grid view in the viewer (it carries `data-appearance`), the grid of its items, and one item's cell (`data-item-id`) |
 | `ub-grid__canvas` | A grid cell's canvas — its viewer and zoom buttons, sized to the cell |
 | `ub-grid__canvas-controls` | The zoom buttons of a grid cell's canvas — the part a picture of the board leaves out |

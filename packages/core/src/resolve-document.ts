@@ -1,5 +1,5 @@
 import type { ViewDocument, CanvasView, GridView, Placed, Node, GridWidgetItem, GridCanvasItem, CellCanvas, Connector, ConnectorArrow, Shape, StrokeDash } from './view-document.js';
-import { CONNECTOR_ARROWS, STROKE_DASHES, isCanvasItem } from './view-document.js';
+import { CONNECTOR_ARROWS, STROKE_DASHES, isCanvasItem, placedIn } from './view-document.js';
 import type { Adapter, ConnectionQuality, QualityReason, ResolvedWidget } from './adapter.js';
 import { resolveBindings, resolveWidgetReadings } from './adapter.js';
 import { stateOf } from './states.js';
@@ -75,27 +75,66 @@ export async function resolveDocument(doc: CanvasView, adapters: readonly Adapte
 export async function resolveDocument(doc: GridView, adapters: readonly Adapter[], now?: number): Promise<ResolvedGridView>;
 export async function resolveDocument(doc: ViewDocument, adapters: readonly Adapter[], now?: number): Promise<ResolvedViewDocument>;
 export async function resolveDocument(doc: ViewDocument, adapters: readonly Adapter[], now: number = Date.now()): Promise<ResolvedViewDocument> {
+  return resolveInParts(doc, adapters, now);
+}
+
+/**
+ * `resolveDocument`, telling as it goes: `onPart` is called each time a part, a connector or a shape has its values, with a function that
+ * gives the document so far — what has answered resolved, every other part `waiting`. It is called before anything is read, too.
+ */
+export async function resolveInParts(doc: ViewDocument, adapters: readonly Adapter[], now: number, onPart?: (soFar: () => ResolvedViewDocument) => void): Promise<ResolvedViewDocument> {
+  const parts = new Map<Placed, Resolved<Placed>>();
+  const connectors = new Map<Connector, ResolvedConnector>();
+  const shapes = new Map<Shape, Shape>();
+  const part = <T extends Placed>(p: T) => (parts.get(p) ?? waitingPart(p)) as Resolved<T>;
+  const canvasOf = <T extends Pick<CellCanvas, 'nodes' | 'connectors' | 'decorations'>>(canvas: T) => ({
+    ...canvas,
+    nodes: canvas.nodes.map(part),
+    connectors: canvas.connectors.map(c => connectors.get(c) ?? waitingConnector(c)),
+    ...(canvas.decorations !== undefined && { decorations: canvas.decorations.map(s => shapes.get(s) ?? s) }),
+  });
+  const soFar = (): ResolvedViewDocument =>
+    doc.kind === 'canvas' ? canvasOf(doc) : { ...doc, items: doc.items.map((item): ResolvedGridItem => (isCanvasItem(item) ? { ...item, canvas: canvasOf(item.canvas) } : part(item))) };
+  const read = async <K, V>(into: Map<K, V>, key: K, reading: Promise<V>) => {
+    into.set(key, await reading);
+    onPart?.(soFar);
+  };
+  onPart?.(soFar);
+  const canvases = doc.kind === 'canvas' ? [doc] : doc.items.filter(isCanvasItem).map(item => item.canvas);
   // One time for the whole document: a state read against the time the document is resolved says the same for every part.
-  const resolve = <T extends Placed>(placed: readonly T[]) =>
-    Promise.all(
-      placed.map(async (p): Promise<Resolved<T>> => {
-        const { widget, readings, live } = await resolveWidgetReadings(p.widget, adapters, now);
-        const state = stateOf(p.states, readings, widget.quality, now);
-        return { ...p, widget, ...(state !== undefined && { state }), ...((p.chosen === true || isHighlighted(p.highlight, readings)) && { highlighted: true as const }), ...(isHighlighted(p.dim, readings) && { dimmed: true as const }), ...(isEmptyList(p.hideEmpty, readings, live) && { hidden: true as const }) };
-      })
-    );
-  const connectors = (list: readonly Connector[]) => Promise.all(list.map(c => resolveConnector(c, adapters)));
-  // A box that shows a state is read like a connector; the others pass through as they are.
-  const decorations = async (list: readonly Shape[] | undefined) => (list === undefined ? {} : { decorations: await Promise.all(list.map(s => resolveShape(s, adapters))) });
-  if (doc.kind === 'canvas') return { ...doc, nodes: await resolve(doc.nodes), connectors: await connectors(doc.connectors), ...(await decorations(doc.decorations)) };
-  const items = await Promise.all(
-    doc.items.map(async (item): Promise<ResolvedGridItem> =>
-      isCanvasItem(item)
-        ? { ...item, canvas: { ...item.canvas, nodes: await resolve(item.canvas.nodes), connectors: await connectors(item.canvas.connectors), ...(await decorations(item.canvas.decorations)) } }
-        : (await resolve([item]))[0]
-    )
-  );
-  return { ...doc, items };
+  await Promise.all([
+    ...placedIn(doc).map(p => read(parts, p, resolvePart(p, adapters, now))),
+    ...canvases.flatMap(canvas => canvas.connectors.map(c => read(connectors, c, resolveConnector(c, adapters)))),
+    // A box that shows a state is read like a connector; the others pass through as they are.
+    ...canvases.flatMap(canvas => (canvas.decorations ?? []).map(s => read(shapes, s, resolveShape(s, adapters)))),
+  ]);
+  return soFar();
+}
+
+/** A part whose sources have not answered: what the document says of it, and nothing about its values. */
+function waitingPart(p: Placed): Resolved<Placed> {
+  const { type, props, tokens } = p.widget;
+  return { ...p, widget: { type, props: props ?? {}, quality: {}, ...(tokens !== undefined && { tokens }), waiting: true } };
+}
+
+/** A connector whose bindings have not been read: its static label and style, a pattern's value a dash. */
+function waitingConnector(connector: Connector): ResolvedConnector {
+  const pattern = connector.bindings?.label && isLabelPattern(connector.label) ? connector.label : undefined;
+  return { ...connector, ...(pattern !== undefined && { label: fillLabel(pattern, undefined) }), quality: {} };
+}
+
+/** One placed widget resolved, with the state it is in and how its rules mark it. */
+async function resolvePart(p: Placed, adapters: readonly Adapter[], now: number): Promise<Resolved<Placed>> {
+  const { widget, readings, live } = await resolveWidgetReadings(p.widget, adapters, now);
+  const state = stateOf(p.states, readings, widget.quality, now);
+  return {
+    ...p,
+    widget,
+    ...(state !== undefined && { state }),
+    ...((p.chosen === true || isHighlighted(p.highlight, readings)) && { highlighted: true as const }),
+    ...(isHighlighted(p.dim, readings) && { dimmed: true as const }),
+    ...(isEmptyList(p.hideEmpty, readings, live) && { hidden: true as const }),
+  };
 }
 
 /**

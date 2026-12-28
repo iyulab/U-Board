@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A picture of a board is taken when every part has its values. With the library's next version a board shows its parts waiting first.
+
 ## [0.40.0] - 2026-12-28
 
 ### Changed

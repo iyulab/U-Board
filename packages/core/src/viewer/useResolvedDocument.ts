@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { resolveDocument } from '../resolve-document.js';
+import { resolveInParts } from '../resolve-document.js';
 import type { ResolvedOf, ResolvedViewDocument } from '../resolve-document.js';
 import type { Adapter, ConnectionQuality, QualityReason } from '../adapter.js';
 import { isSourcesLatest } from '../quality-presentation.js';
@@ -13,11 +13,16 @@ export interface UseResolvedDocumentOptions {
    * document is read (what a state read against the clock is measured from), and when it completes, for `resolvedAt`,
    * so a new function on every render is fine. */
   clock?: () => number;
+  /** Tell what has answered so far while the first values are read (`soFar`). Default false. */
+  inParts?: boolean;
 }
 
 export interface UseResolvedDocumentResult<D extends ViewDocument = ViewDocument> {
   /** The document resolved — the same kind as the one given. */
   resolved: ResolvedOf<D> | null;
+  /** With `inParts`, until the first `resolved`: the document with the parts that have answered, every other one `waiting` — from the
+   * moment its sources have taken long enough for a reader to wonder. `null` before that, and once `resolved` is there. */
+  soFar: ResolvedOf<D> | null;
   /** Re-resolves now, outside of the poll schedule. Host UI decides whether/how to expose this
    * (e.g. a "Refresh" button) — this hook only provides the capability. */
   refresh: () => void;
@@ -32,6 +37,12 @@ export interface UseResolvedDocumentResult<D extends ViewDocument = ViewDocument
    * however their bindings read: show it. Always `false` without `pollIntervalMs`. */
   stalled: boolean;
 }
+
+/** How long (ms) the sources may take before the parts that wait are shown: a board that answers at once does not flicker. */
+const SHOW_WAITING_AFTER_MS = 200;
+
+/** How often (ms) at most the parts that answered are drawn while others wait. */
+const SHOW_PARTS_EVERY_MS = 50;
 
 /** The longest wait (ms) before re-resolving a page that is shown again. */
 const SHOWN_SPREAD_MS = 3000;
@@ -74,16 +85,24 @@ export function useResolvedDocument<D extends ViewDocument>(
   options?: UseResolvedDocumentOptions
 ): UseResolvedDocumentResult<D> {
   const [resolved, setResolved] = useState<ResolvedOf<D> | null>(null);
+  const [soFar, setSoFar] = useState<ResolvedOf<D> | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [resolvedAt, setResolvedAt] = useState<number | null>(null);
   const [stalled, setStalled] = useState(false);
   const runRef = useRef<() => void>(() => {});
   const pollIntervalMs = options?.pollIntervalMs;
   const clock = options?.clock;
+  const inParts = options?.inParts ?? false;
+  // Until a first whole reading: since when it is awaited, and whether the parts so far are on screen — a document replaced meanwhile goes on from there.
+  const first = useRef<{ since: number; shown: boolean } | null>(null);
+  const hasResolved = useRef(false);
   const readClock = useEffectEvent(() => (clock ?? Date.now)());
 
   useEffect(() => {
     if (!doc) {
+      hasResolved.current = false;
+      first.current = null;
+      setSoFar(null);
       setResolved(null);
       setResolvedAt(null);
       setStalled(false);
@@ -99,6 +118,23 @@ export function useResolvedDocument<D extends ViewDocument>(
     let completedAt = performance.now();
     setStalled(false);
 
+    let latest: (() => ResolvedViewDocument) | undefined;
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    const showParts = () => {
+      showTimer = undefined;
+      if (cancelled || hasResolved.current || !latest || !first.current) return;
+      first.current.shown = true;
+      setSoFar(latest() as ResolvedOf<D>);
+    };
+    const onPart = (read: () => ResolvedViewDocument) => {
+      if (cancelled || hasResolved.current) return;
+      const started = latest !== undefined;
+      latest = read;
+      first.current ??= { since: performance.now(), shown: false };
+      const wait = first.current.shown ? (started ? SHOW_PARTS_EVERY_MS : 0) : Math.max(0, SHOW_WAITING_AFTER_MS - (performance.now() - first.current.since));
+      showTimer ??= setTimeout(showParts, wait);
+    };
+
     const run = () => {
       // Checked whenever a poll is due — including the first one a page runs after its timers were
       // suspended, which may start a resolve but has nothing current to show until it completes.
@@ -106,9 +142,12 @@ export function useResolvedDocument<D extends ViewDocument>(
       if (inFlight) return;
       inFlight = true;
       setIsRefreshing(true);
-      resolveDocument(doc, adapters, readClock()).then(result => {
+      resolveInParts(doc, adapters, readClock(), inParts && !hasResolved.current ? onPart : undefined).then(result => {
         inFlight = false;
         if (cancelled) return;
+        hasResolved.current = true;
+        clearTimeout(showTimer);
+        setSoFar(null);
         setResolved(result as ResolvedOf<D>);
         setIsRefreshing(false);
         // A result is shown whatever it holds, but only one in which some value arrived is an update:
@@ -144,6 +183,7 @@ export function useResolvedDocument<D extends ViewDocument>(
 
     return () => {
       cancelled = true;
+      clearTimeout(showTimer);
       if (intervalId) clearInterval(intervalId);
       clearTimeout(shownTimer);
       if (pollIntervalMs) {
@@ -151,10 +191,11 @@ export function useResolvedDocument<D extends ViewDocument>(
         window.removeEventListener('pageshow', onShown);
       }
     };
-  }, [doc, adapters, pollIntervalMs]);
+  }, [doc, adapters, pollIntervalMs, inParts]);
 
   return {
     resolved,
+    soFar,
     refresh: () => runRef.current(),
     isRefreshing,
     resolvedAt,
