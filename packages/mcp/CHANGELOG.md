@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `renderBoard`'s `now` and `u-board-render --now` reach a clock on the board. A header's `clock` was drawn at the machine's time of day, whatever moment was given; it and a script's `Date` now start at that moment.
+
 ## [0.41.0] - 2026-12-28
 
 ### Changed

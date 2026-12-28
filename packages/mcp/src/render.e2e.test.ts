@@ -38,6 +38,14 @@ describe('renderBoard', () => {
     expect(report).not.toHaveProperty('unchecked');
   });
 
+  it('draws a clock at the moment given, not at the machine\'s time of day', async () => {
+    const clock: Board = { parts: { top: { as: 'header', title: 'Line 1', clock: true } }, layout: { kind: 'canvas', size: [400, 120], place: { top: [0, 0, 400, 120] } } };
+    const at = async (now: string) => Buffer.from((await renderBoard({ board: clock, width: 400, height: 120, now: new Date(now) })).png).toString('base64');
+    const nine = await at('2026-11-05T09:00:10.000Z');
+    expect(await at('2026-11-05T09:00:10.000Z')).toBe(nine);
+    expect(await at('2026-11-05T10:20:10.000Z')).not.toBe(nine);
+  });
+
   it('draws a binding that no adapter answers for as disconnected, and says so in its report', async () => {
     const { report } = await renderBoard({ board, width: 480, height: 320 });
     expect(Object.values(report.quality).reduce((a, b) => a + b, 0)).toBeGreaterThan(0);
