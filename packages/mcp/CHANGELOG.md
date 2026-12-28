@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.42.1] - 2026-12-28
+
+### Fixed
+
+- `look` measures a chart by what is drawn. `@iyulab/u-widgets` 0.58 keeps a chart's values as a table for a screen reader, hidden in a box a pixel across; `look` counted its rows and reported that the chart runs past its box.
+
 ## [0.42.0] - 2026-12-28
 
 ### Changed
@@ -15,7 +21,6 @@ All notable changes to this package are documented here. The format follows
 ### Fixed
 
 - `renderBoard`'s `now` and `u-board-render --now` reach a clock on the board. A header's `clock` was drawn at the machine's time of day, whatever moment was given; it and a script's `Date` now start at that moment.
-- `look` measures a chart by what is drawn. `@iyulab/u-widgets` 0.58 keeps a chart's values as a table for a screen reader, hidden in a box a pixel across; `look` counted its rows and reported that the chart runs past its box.
 
 ## [0.41.0] - 2026-12-28
 
