@@ -63,16 +63,27 @@ export function findProblems(
 
   /** How far down the boxes drawn inside `root` reach, shadow roots within it included — the bottom of the content.
    *  Boxes, not the scroll height: a line's text may reach a few px past its line box (a font's own height over a
-   *  tight line height), which scrolls nothing and cuts nothing off. */
+   *  tight line height), which scrolls nothing and cuts nothing off. What a visually hidden box holds is not drawn. */
   function contentBottom(root: ShadowRoot | Element): number {
     let bottom = -Infinity;
-    for (const part of root.querySelectorAll('*')) {
+    for (const part of root.children) {
       if (part instanceof HTMLStyleElement) continue;
       const r = part.getBoundingClientRect();
       if (r.width > 0 || r.height > 0) bottom = Math.max(bottom, r.bottom);
+      if (visuallyHidden(part)) continue;
       if (part.shadowRoot) bottom = Math.max(bottom, contentBottom(part.shadowRoot));
+      bottom = Math.max(bottom, contentBottom(part));
     }
     return bottom;
+  }
+
+  /** Whether `box` is a pixel across and clips: it holds words for a screen reader (a chart's values as a table, a table's headers),
+   *  which are not meant to be seen — so not cut off either. */
+  function visuallyHidden(box: Element): boolean {
+    const overflow = getComputedStyle(box).overflowY;
+    if (overflow !== 'hidden' && overflow !== 'clip') return false;
+    const r = box.getBoundingClientRect();
+    return r.width > 0 && r.width <= 2 && r.height <= 2;
   }
 
   /** How far, in the widget's own px, the most cut-off box inside `root` (shadow roots within it included) loses to a
@@ -100,8 +111,6 @@ export function findProblems(
     for (let a = part.parentElement; a; a = a.parentElement) {
       const overflow = getComputedStyle(a).overflowY;
       if (overflow === 'hidden' || overflow === 'clip') {
-        // A box a pixel across that clips is a visually hidden one (a table's headers kept for a screen reader): what it holds is
-        // not cut off, it is not meant to be seen.
         const box = a.getBoundingClientRect();
         return box.width > 2 && box.height > 2;
       }

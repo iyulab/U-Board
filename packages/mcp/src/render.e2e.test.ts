@@ -38,6 +38,19 @@ describe('renderBoard', () => {
     expect(report).not.toHaveProperty('unchecked');
   });
 
+  it('finds nothing wrong with a chart of many rows that fits its box', async () => {
+    const chart: Board = {
+      data: { day: { from: 'plant', path: '/day', list: '', key: 'h', fields: { h: {}, v: {} } } },
+      parts: { flow: { as: 'chart.line', of: 'day', x: 'h', y: 'v', title: 'Flow' } },
+      layout: { kind: 'canvas', size: [480, 260], place: { flow: [10, 10, 460, 240] } },
+    };
+    const rows = Array.from({ length: 24 }, (_, h) => ({ h: `${h}:00`, v: h % 7 }));
+    const source: Adapter = { id: 'plant', resolve: async () => ({ value: rows, quality: 'live', observedAt: '2026-11-05T09:00:00.000Z' }) };
+    const { report } = await renderBoard({ board: chart, adapters: [source], width: 480, height: 260 });
+    expect(report.quality).toEqual({});
+    expect(report.problems).toEqual([]);
+  });
+
   it('draws a clock at the moment given, not at the machine\'s time of day', async () => {
     const clock: Board = { parts: { top: { as: 'header', title: 'Line 1', clock: true } }, layout: { kind: 'canvas', size: [400, 120], place: { top: [0, 0, 400, 120] } } };
     const at = async (now: string) => Buffer.from((await renderBoard({ board: clock, width: 400, height: 120, now: new Date(now) })).png).toString('base64');

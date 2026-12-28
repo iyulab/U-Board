@@ -91,6 +91,13 @@ describe('findProblems', () => {
     ]);
   });
 
+  it('says nothing of what a widget keeps for a screen reader in a box a pixel across', async () => {
+    const widget = (style: string) => `<u-widget style="display:block;width:200px;height:80px"><template shadowrootmode="open"><div style="position:relative;height:80px">
+      <div style="position:absolute;top:0;left:0;${style}"><div style="width:300px;height:400px">values</div></div></div></template></u-widget>`;
+    await show(`<div data-node-id="a">${widget('width:1px;height:1px;overflow:hidden;clip-path:inset(50%)')}</div><div data-node-id="b">${widget('')}</div>`);
+    expect((await page.evaluate(findProblems, [node('a'), node('b')])).map(p => p.path)).toEqual(['/nodes/b']);
+  });
+
   it('reports a widget whose content runs past its box, and one drawing its invalid-spec card', async () => {
     await show(`
       <div data-node-id="a"><u-widget style="display:block;width:100px;height:50px">
