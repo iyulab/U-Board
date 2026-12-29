@@ -150,7 +150,7 @@ describe('the board tools over a board in a file', () => {
     expect(saved.value).toMatchObject({ revision: 2 });
     expect((await call('get_board', { pointer: '/parts/t' })).value).toMatchObject({ value: { as: 'label', title: 'Plant' } });
     const stale = await call('patch_board', { patch: [{ op: 'replace', path: '/parts/t/title', value: 'x' }], revision: 1 });
-    expect(stale).toMatchObject({ isError: true, value: { status: 412, hint: expect.stringContaining('get_board') } });
+    expect(stale).toMatchObject({ isError: true, value: { status: 412, hint: expect.stringContaining('on revision 2') } });
     const checked = await call('validate', { patch: [{ op: 'add', path: '/parts/a', value: { as: 'gauge', of: 'nowhere' } }, { op: 'add', path: '/layout/items/-', value: 'a' }] });
     expect(checked.value).toMatchObject({ valid: false, issues: [{ path: '/parts/a/of' }] });
     expect(JSON.parse(await readFile(file, 'utf8')).parts.t.title).toBe('Plant');

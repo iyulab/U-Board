@@ -6,8 +6,21 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `look` says when a `chart.line` is drawn nearly straight because its axis starts at zero, far from its values.
+- `LocalLooker` takes `locale` and `now` (as `renderBoard` does), and `u-board-mcp --board` takes `--locale en|ko`: the picture an assistant judges by is in the language of the board's viewers.
+
+### Changed
+
+- A change is answered with the layout advice it brings; advice the board already had is counted in `standing` and not said again. `look` still says all that stands.
+- `LocalLooker`'s third argument is an object — `new LocalLooker(store, answers, { browser })` where it was the browser's path.
+
 ### Fixed
 
+- `get_board` and `get_bundle` leave out the files embedded in a board (a font, a picture as a `data:` address of 1,000 characters or more) and give a mark in their place: one embedded font made an answer of a quarter of a million characters. A mark sent back in a change is the file again, one that stands for no file of the board is refused, and the pointer of the string itself gives the file whole. A refusal does not spell such a file out either.
+- A path that starts with `/document` is refused with the path to write instead.
+- A change refused with 412 because the writer's own change just before it moved the board on says so, and names the revision to send it on.
 - A picture's report (`renderBoard`, `u-board-render`, `look` of a board in a file) says when a list was not answered. A part made per item of it (`each`) draws nothing, and the report read as if the list were empty: a source with no adapter — an id `--data` does not hold — is now named in `problems`, and the part is counted in `quality.disconnected`.
 
 ## [0.43.0] - 2026-12-28

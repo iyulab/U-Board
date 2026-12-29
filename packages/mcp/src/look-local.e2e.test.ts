@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Board } from '@iyulab/u-board/domain';
 import { boardTools } from './tools.js';
+import { DocumentBoardStore } from './document-board.js';
 import { DocumentStore } from './document-store.js';
 import { LocalLooker, pictureWith, readAnswers, type Answers } from './look-local.js';
 
@@ -70,6 +71,34 @@ describe('look of a board kept in a file', () => {
     expect(width).toBeLessThan(800);
     expect(height).toBeLessThan(400);
   }, 60_000);
+});
+
+describe('how the picture is drawn', () => {
+  const trend: Board = {
+    data: { temps: { from: 'plant', path: '/temps', list: '/value', key: 't', fields: { t: { format: 'time' }, c: { label: 'Supply' } } } },
+    parts: { trend: { as: 'chart.line', of: 'temps', show: ['t', 'c'] }, at: { as: 'table', of: 'temps', show: ['t', 'c'] } },
+    layout: { kind: 'canvas', size: [1600, 900], place: { trend: [48, 48, 740, 804], at: [812, 48, 740, 804] } },
+  } as unknown as Board;
+  const temps = (from: number): Answers => ({ plant: { '/temps': { value: [0, 1, 2, 3].map(i => ({ t: `2026-11-02T0${i + 1}:00:00Z`, c: from + i * 0.5 })) } } });
+  const seen = async (document: Board, given: Answers, options = {}) => {
+    const store = new DocumentBoardStore(document, { pictureOf: pictureWith(given) });
+    const tool = boardTools(store, { looker: new LocalLooker(store, given, options) }).find(t => t.name === 'look')!;
+    const result = (await tool.run({} as never)) as { content: Array<{ type: string; data?: string; text?: string }> };
+    return { image: result.content.find(c => c.type === 'image')!.data!, design: ((JSON.parse(result.content.find(c => c.type === 'text')!.text!) as { design?: string[] }).design ?? []).filter(n => n.includes('nearly straight')) };
+  };
+
+  it('is in the language it is given', async () => {
+    const [english, korean, again] = [await seen(trend, temps(22)), await seen(trend, temps(22), { locale: 'ko' }), await seen(trend, temps(22), { locale: 'ko' })];
+    expect(korean.image).not.toBe(english.image);
+    expect(again.image).toBe(korean.image);
+  }, 90_000);
+
+  it('says of a line the zero of its axis presses straight, and not once the axis spans the values or when they do reach near zero', async () => {
+    expect((await seen(trend, temps(22))).design).toEqual([expect.stringMatching(/^"trend" \(22 to 23\.5\): a line drawn nearly straight/)]);
+    const spanning = { ...trend, parts: { ...trend.parts, trend: { ...trend.parts.trend!, valueAxisZero: false } } } as Board;
+    expect((await seen(spanning, temps(22))).design).toEqual([]);
+    expect((await seen(trend, temps(1))).design).toEqual([]);
+  }, 90_000);
 });
 
 describe('the file of answers', () => {

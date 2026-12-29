@@ -27,6 +27,14 @@ describe('starting with the board app', () => {
   });
 });
 
+describe('starting with a language', () => {
+  it('takes the one look draws a board in a file with, and refuses another or one given for a server', () => {
+    expect(startOf(['--board', 'board.json', '--locale', 'ko'], {})).toEqual({ mode: 'document', path: 'board.json', kind: 'grid', locale: 'ko' });
+    expect(startOf(['--board', 'board.json', '--locale', 'xx'], {})).toMatchObject({ mode: 'refused', message: expect.stringContaining('--locale') });
+    expect(startOf(['--locale', 'ko'], server)).toMatchObject({ mode: 'refused', message: expect.stringContaining('--locale') });
+  });
+});
+
 describe('starting with the answers of the sources', () => {
   it('takes a file of them with a board kept in a file, so look draws it with values', () => {
     expect(startOf(['--board', 'board.json', '--data', 'answers.json'], {})).toEqual({ mode: 'document', path: 'board.json', kind: 'grid', data: 'answers.json' });

@@ -159,6 +159,32 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
   }
   if (flat.length > 0) notes.push(`${flat.slice(0, 6).join(', ')}: ${flat.length === 1 ? 'a chart' : 'charts'} pressed flat — that is the height left between title and axis to draw the values in, and nothing can be read off it; 100 px or more: a taller box, fewer charts, or a figure in its place`);
 
+  // ── a line pressed flat by its axis ──
+  // From zero, a value that moves by a few in a hundred is a straight line. Bars and areas are lengths and do start there.
+  const level: string[] = [];
+  const lineIn = (root: Node): { data?: unknown; mapping?: { y?: unknown }; options?: { valueAxisZero?: unknown; stack?: unknown } } | undefined => {
+    for (const child of root.childNodes) {
+      if (!(child instanceof Element)) continue;
+      const spec = 'plotArea' in child ? (child as Element & { spec?: { widget?: string } | null }).spec : undefined;
+      if (spec?.widget === 'chart.line') return spec as ReturnType<typeof lineIn>;
+      const inside = (child.shadowRoot && lineIn(child.shadowRoot)) || lineIn(child);
+      if (inside) return inside;
+    }
+    return undefined;
+  };
+  for (const { name, frame } of parts) {
+    const line = args.placed.some(p => p.name === name && p.chart) ? lineIn(frame) : undefined;
+    if (!line || !Array.isArray(line.data) || line.options?.valueAxisZero === false || line.options?.stack) continue;
+    const fields = [line.mapping?.y].flat().filter((f): f is string => typeof f === 'string');
+    const values = line.data.flatMap(row => fields.map(f => (row as Record<string, unknown> | null)?.[f])).filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+    if (values.length < 3) continue;
+    const [low, high] = values.reduce(([l, h], v) => [Math.min(l, v), Math.max(h, v)], [Infinity, -Infinity]);
+    // As far from zero on either side: below it, the axis reaches up to zero in the same way.
+    const reach = Math.max(Math.abs(low), Math.abs(high));
+    if (low * high > 0 && high > low && (high - low) / reach < 0.15) level.push(`"${name}" (${+low.toPrecision(4)} to ${+high.toPrecision(4)})`);
+  }
+  if (level.length > 0) notes.push(`${level.slice(0, 4).join(', ')}: ${level.length === 1 ? 'a line' : 'lines'} drawn nearly straight, for the axis starts at zero, far from the values — "valueAxisZero": false on the part spans what they do`);
+
   // ── rows nobody will scroll to ──
   // A board on a screen is looked at: what a table or a list keeps under its own edge is not seen.
   if (args.canvas) {

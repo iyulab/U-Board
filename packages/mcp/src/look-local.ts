@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { pictureOf, readerOf, type Board } from '@iyulab/u-board/domain';
 import type { ViewDocument } from '@iyulab/u-board/picture';
 import type { Looker, LookRequest, LookResult } from './look.js';
-import { drawBoard } from './render.js';
+import { drawBoard, type RenderBoardOptions } from './render.js';
 import { snapshotAdapters } from './render-cli.js';
 import type { BoardStore } from './store.js';
 
@@ -31,6 +31,9 @@ export function pictureWith(answers: Answers): (board: Board) => Promise<ViewDoc
   return board => pictureOf(board, readerOf(snapshotAdapters(answers, Date.now())));
 }
 
+/** How the picture is drawn, so that it is the one the board's viewers have: each as `renderBoard` takes it. */
+export type LocalLookerOptions = Pick<RenderBoardOptions, 'locale' | 'now' | 'browser'>;
+
 /**
  * Draws the board of a store that is a file, as its viewers see it, in a browser on this computer — no server: the same drawing and
  * report `renderBoard` makes, with the sources read from `answers`. What `look` is when `u-board-mcp` is given `--board`.
@@ -39,19 +42,22 @@ export class LocalLooker implements Looker {
   constructor(
     private readonly store: Pick<BoardStore, 'getBoard'>,
     private readonly answers: Answers = {},
-    private readonly browser?: string
+    private readonly options: LocalLookerOptions = {}
   ) {}
 
   async look(request: LookRequest, _picture: ViewDocument): Promise<LookResult> {
     const { document } = await this.store.getBoard(request.board);
+    const { now, locale, browser } = this.options;
     return drawBoard({
       board: document,
-      adapters: snapshotAdapters(this.answers, Date.now()),
+      adapters: snapshotAdapters(this.answers, now === undefined ? Date.now() : Number(now)),
       width: request.width,
       height: request.height,
       ...(request.appearance && { appearance: request.appearance }),
       ...(request.focus && { focus: request.focus }),
-      ...(this.browser && { browser: this.browser }),
+      ...(now !== undefined && { now }),
+      ...(locale && { locale }),
+      ...(browser && { browser }),
     });
   }
 }

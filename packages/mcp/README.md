@@ -88,10 +88,11 @@ The page is one file of about 2 MB (the viewer with its chart and form parts ins
 
 ### A board in a file
 
-`u-board-mcp --board board.json [--kind grid|canvas] [--data answers.json]` works on one board kept in a file, with no server and no data
+`u-board-mcp --board board.json [--kind grid|canvas] [--data answers.json] [--locale en|ko]` works on one board kept in a file, with no server and no data
 sources (the file is made when it is not there). `look` draws the board in a browser on this computer. A board that reads values draws them
 from `--data`, the answers of its sources: `{ "<source id>": { "<path>": <the body that source answered> } }`, the file `u-board-render --data`
-takes; without it a part made per item of a list draws no item, and a value is drawn as not read. `--data` is for a file, not a server.
+takes; without it a part made per item of a list draws no item, and a value is drawn as not read. `--locale` is the language dates, numbers
+and notices are drawn in. `--data` is for a file, not a server.
 
 ## In your own app
 

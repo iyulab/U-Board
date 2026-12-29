@@ -7,7 +7,7 @@ import type { WorkspaceStore } from './store.js';
 export class UBoardApiError extends Error {
   constructor(
     readonly status: number,
-    readonly body: { code?: string; issues?: BoardFinding[]; operation?: number; message?: string; revision?: number }
+    readonly body: { code?: string; issues?: BoardFinding[]; operation?: number; message?: string; revision?: number; hint?: string }
   ) {
     super(body.message ?? body.code ?? `HTTP ${status}`);
     this.name = 'UBoardApiError';

@@ -4,13 +4,17 @@ import { completePatch, overwritten } from './patch-completion.js';
 import { lintViewDocument, placedAt, type ViewDocument } from '@iyulab/u-board/picture';
 import { type Board } from '@iyulab/u-board/domain';
 import { checkBoard, sourceAdvice } from '@iyulab/u-board/check';
-import { UBoardApiError, type ResolveRef, type Saved } from './client.js';
+import { UBoardApiError, type ResolveRef, type Saved, type SavedBoard } from './client.js';
 import { isWorkspaceStore, type BoardStore, type WorkspaceStore } from './store.js';
 import { describeTopic, TOPICS } from './describe.js';
 import { shapeOf } from './shape.js';
 import { emptyProblems, placementProblems } from './placement.js';
 import { BundleError, fromBundle, toBundle, whereIs, withEdits, BOARD_FILE } from './bundle.js';
 import type { Looker } from './look.js';
+import { LEFT_OUT_NOTE, withFiles, withoutFiles } from './embedded.js';
+
+/** How many new pieces of layout advice a change is answered with, one by one. */
+const LAYOUT_ADVICE_LIMIT = 30;
 
 /** What a tool answers: compact JSON text, and for `look` a picture with it — the shape an MCP tool result takes. */
 export type ToolResult = { content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }>; isError?: boolean };
@@ -24,6 +28,7 @@ function ok(value: unknown): ToolResult {
 function failed(error: unknown): ToolResult {
   if (error instanceof UBoardApiError) {
     const hint =
+      error.body.hint !== undefined ? error.body.hint :
       error.status === 412 ? 'The board was saved since that revision — get_board again and redo the change.' :
       error.status === 401 ? 'The API token is not valid — ask for a new one (console → workspace settings → API 토큰).' :
       error.status === 403 && error.body.code === 'READ_ONLY_TOKEN' ? 'This token may only read — ask for a write token.' :
@@ -33,7 +38,7 @@ function failed(error: unknown): ToolResult {
       error.status === 404 ? 'Nothing in this workspace has that id — list_boards and list_sources give the ids.' :
       error.body.code === 'INVALID_DOCUMENT' ? 'Fix each issue at its path; describe("rules") says what goes there, describe("kind:<name>") what a kind takes.' :
       undefined;
-    return { content: [{ type: 'text', text: JSON.stringify({ status: error.status, ...error.body, ...(hint && { hint }) }) }], isError: true };
+    return { content: [{ type: 'text', text: JSON.stringify({ status: error.status, ...withoutFiles(error.body).value, ...(hint && { hint }) }) }], isError: true };
   }
   if (error instanceof BundleError) return { content: [{ type: 'text', text: JSON.stringify({ code: 'INVALID_BUNDLE', message: error.message, hint: 'get_bundle lists the files; board.json marks each moved file with { "$file": path }.' }) }], isError: true };
   if (error instanceof JsonPatchError) return { content: [{ type: 'text', text: JSON.stringify({ code: 'INVALID_PATCH', operation: error.index, message: error.message, hint: 'Nothing was saved. Call patch_board again with the whole patch corrected — a patch written into your answer changes nothing.' }) }], isError: true };
@@ -106,6 +111,20 @@ function inPicture(picture: ViewDocument, focus: string): string {
   return drawn.at;
 }
 
+/** Refuses a pointer that starts at the answer of `get_board` rather than at the board in it: `document` is that answer's word, not the board's. */
+function atBoard(pointer: string | undefined, where: string): void {
+  if (pointer === undefined || !/^\/document(\/|$)/.test(pointer)) return;
+  throw new Error(`${where}: a path starts at the board itself — write "${pointer.slice('/document'.length) || '/'}", without "/document" (that is only the name get_board answers the board under)`);
+}
+
+/** Refuses a patch with such a path in it. */
+function patchAtBoard(patch: ReadonlyArray<{ path: string; from?: string }>): void {
+  patch.forEach((operation, i) => {
+    atBoard(operation.path, `operation ${i}`);
+    atBoard(operation.from, `operation ${i}, from`);
+  });
+}
+
 const pointerKey = (key: string) => key.replace(/~/g, '~0').replace(/\//g, '~1');
 
 /** A board with nothing on it yet, of a kind. */
@@ -149,7 +168,7 @@ const WRAPPED = (key: string, shape: string) => (issue: { input?: unknown }) =>
     : undefined;
 const operation = z.object({
   op: z.enum(['add', 'remove', 'replace', 'move', 'copy', 'test'], { error: WRAPPED('op', '{ "op": "add", "path": "/…", "value": … }') }),
-  path: z.string().describe('A JSON Pointer: "/parts/pump" is a part, "/layout/items/-" appends to a grid.'),
+  path: z.string().describe('A JSON Pointer from the board itself: "/parts/pump" is a part, "/layout/items/-" appends to a grid.'),
   value: z.unknown().optional().describe('For add, replace and test.'),
   from: z.string().optional().describe('For move and copy.'),
 });
@@ -257,16 +276,48 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
    * What a change that was saved is answered with: the advice saving gave, and the advice about the layout `look` gives — parts
    * drawn over one another, a text under a part. That is read from the board's picture and needs no drawing, so the writer learns
    * of an overlap in the answer of the change that made it, not a turn later in a picture. A read that fails after the save leaves
-   * the answer as saving gave it: the change is kept either way.
+   * the answer as saving gave it: the change is kept either way. What the board was already advised of `before` the change is counted
+   * and not said again: a drawing with things placed over it on purpose would otherwise be told so in the answer of every change.
    */
-  const withLayoutAdvice = async (id: string, saved: Saved): Promise<Saved> => {
+  const withLayoutAdvice = async (id: string, saved: Saved, before: SavedBoard | undefined): Promise<Saved & { standing?: string }> => {
     try {
-      const { document: kept, picture } = await store.getBoard(id);
-      const known = new Set(saved.advice.map(a => `${a.path}\n${a.message}`));
-      const layout = lintViewDocument(picture).map(a => inBoard(kept, picture, a)).filter(a => !known.has(`${a.path}\n${a.message}`));
-      return layout.length > 0 ? { ...saved, advice: [...saved.advice, ...layout] } : saved;
+      const word = (a: { path?: string; message: string }) => `${a.path}\n${a.message}`;
+      const adviceOn = ({ document, picture }: SavedBoard) => lintViewDocument(picture, { geometryLimit: Infinity }).map(a => inBoard(document, picture, a));
+      const known = new Set(saved.advice.map(word));
+      const stood = new Set(before === undefined ? [] : adviceOn(before).map(word));
+      const layout = adviceOn(await store.getBoard(id)).filter(a => !known.has(word(a)));
+      const fresh = layout.filter(a => !stood.has(word(a)));
+      const more = fresh.length - LAYOUT_ADVICE_LIMIT;
+      const standing = layout.length - fresh.length;
+      return {
+        ...saved,
+        ...(fresh.length > 0 && { advice: [...saved.advice, ...fresh.slice(0, LAYOUT_ADVICE_LIMIT), ...(more > 0 ? [{ path: '/layout', message: `and ${more} more like these — look says what stands` }] : [])] }),
+        ...(standing > 0 && { standing: `${standing} ${standing === 1 ? 'piece' : 'pieces'} of layout advice from before this change still ${standing === 1 ? 'stands' : 'stand'} — look says ${standing === 1 ? 'it' : 'them'}` }),
+      };
     } catch {
       return saved;
+    }
+  };
+  // The revisions these tools made of each board: a change refused because the board moved on may have been overtaken by the writer's own.
+  const made = new Map<string, Set<number>>();
+  const keep = (id: string, saved: Saved): Saved => {
+    made.set(id, (made.get(id) ?? new Set()).add(saved.revision));
+    return saved;
+  };
+  /** One change on `revision`. Refused because the board was saved since, and only by changes made here, it says so and which revision to send it on:
+   *  a writer that sent two changes at once has nothing to read again. */
+  const change = async (id: string, revision: number | undefined, run: () => Promise<Saved>): Promise<Saved> => {
+    try {
+      return keep(id, await run());
+    } catch (error) {
+      if (error instanceof UBoardApiError && error.status === 412 && revision !== undefined && error.body.revision !== undefined && error.body.revision > revision) {
+        const now = error.body.revision;
+        const own = made.get(id);
+        if (own && Array.from({ length: now - revision }, (_, i) => revision + 1 + i).every(r => own.has(r))) {
+          error.body.hint = `Nobody else changed it: your own change just before this one made it revision ${now}. If the two are about different places, send this one again as it is on revision ${now}; send changes one after another, each on the revision the last one answered.`;
+        }
+      }
+      throw error;
     }
   };
   const tools: BoardTool[] = [];
@@ -307,14 +358,19 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
     },
     async ({ board, pointer }) =>
       tool(async () => {
+        atBoard(pointer, 'pointer');
         const found = await store.getBoard(which(board));
         const read = found.document;
+        const asked = pointer ? getByPointer(read, pointer) : read;
+        // One string asked for by its own pointer is given as it is: that is how an embedded file is read.
+        const { value, leftOut } = typeof asked === 'string' ? { value: asked, leftOut: 0 } : withoutFiles(asked);
         return {
           id: found.id,
           name: found.name,
           revision: found.revision,
           kind: read.layout.kind,
-          ...(pointer ? { pointer, value: getByPointer(read, pointer) } : { document: read }),
+          ...(pointer ? { pointer, value } : { document: value }),
+          ...(leftOut > 0 && { note: LEFT_OUT_NOTE }),
         };
       })
   );
@@ -338,12 +394,14 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           const wanted = files ?? [BOARD_FILE];
           const unknown = wanted.filter(path => !(path in all));
           if (unknown.length > 0) throw new Error(`no such file in this board's bundle: ${unknown.join(', ')} — the files are ${Object.keys(all).join(', ')}`);
+          const contents = withoutFiles(Object.fromEntries(wanted.map(path => [path, all[path]])));
           return {
             id: found.id,
             name: found.name,
             revision: found.revision,
             files: Object.entries(all).map(([path, text]) => ({ path, bytes: new TextEncoder().encode(text).length })),
-            contents: Object.fromEntries(wanted.map(path => [path, all[path]])),
+            contents: contents.value,
+            ...(contents.leftOut > 0 && { note: LEFT_OUT_NOTE }),
           };
         })
     );
@@ -370,10 +428,11 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
         tool(async () => {
           const id = which(board);
           const found = await store.getBoard(id);
-          const next = fromBundle(withEdits({ ...toBundle(found.document), ...files }, edits ?? []));
+          const all = toBundle(found.document);
+          const next = fromBundle(withEdits({ ...all, ...withFiles(files, all) }, withFiles(edits ?? [], all)));
           try {
             // on the revision the files were read at, unless the caller names one: the merge is of what was there
-            return await withLayoutAdvice(id, await store.putDocument(id, next, revision ?? found.revision));
+            return await withLayoutAdvice(id, await change(id, revision, () => store.putDocument(id, next, revision ?? found.revision)), found);
           } catch (error) {
             if (error instanceof UBoardApiError && error.body.issues) error.body.issues = error.body.issues.map(issue => ({ ...issue, file: whereIs(next, issue.path).file }));
             throw error;
@@ -411,7 +470,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
       tool(async () => {
         // A refused first board makes no board: checked here first, as the server would — and should the server still
         // refuse it, the board just made is taken away again, so a retry never leaves empty boards behind.
-        const first = (document as unknown as Board | undefined) ?? emptyBoard(kind);
+        const first = (withFiles(document, undefined) as unknown as Board | undefined) ?? emptyBoard(kind);
         const { issues } = checkBoard(first);
         const laidOut = (first as { layout?: { kind?: unknown } }).layout?.kind;
         if (laidOut !== undefined && laidOut !== kind) issues.unshift({ path: '/layout/kind', message: `expected "${kind}", the kind asked for — got "${String(laidOut)}"` });
@@ -486,7 +545,8 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           const found = await store.getBoard(id);
           // the strings as they are after each edit, so two edits in one string find their words in what the first left
           const changed = new Map<string, string>();
-          edits.forEach(({ pointer, old, new: replacement }, i) => {
+          withFiles(edits, found.document).forEach(({ pointer, old, new: replacement }, i) => {
+            atBoard(pointer, `edits[${i}]`);
             const text = changed.get(pointer) ?? getByPointer(found.document, pointer);
             if (typeof text !== 'string') throw new Error(`edits[${i}]: ${pointer} is not a string — edit_text changes text inside a string; patch_board changes the rest`);
             const first = text.indexOf(old);
@@ -495,7 +555,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
             changed.set(pointer, text.slice(0, first) + replacement + text.slice(first + old.length));
           });
           const patch = [...changed].map(([path, value]) => ({ op: 'replace' as const, path, value }));
-          return withLayoutAdvice(id, await store.patchDocument(id, patch, revision ?? found.revision));
+          return withLayoutAdvice(id, await change(id, revision, () => store.patchDocument(id, patch, revision ?? found.revision)), found);
         })
     );
   }
@@ -540,12 +600,15 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
     async ({ board, revision, patch, look }) => {
       try {
         const id = which(board);
+        patchAtBoard(patch);
         // A board that cannot be read is patched as sent: reading it only makes the answer better, and saving has the last word.
-        const read = () => store.getBoard(id).then(found => found.document, () => undefined);
-        const before = await read();
-        const kept = await store.patchDocument(id, before === undefined ? patch : completePatch(before, patch) as typeof patch, revision);
-        const gone = before === undefined ? [] : overwritten(before, await read(), patch);
-        const saved = await withLayoutAdvice(id, gone.length > 0 ? { ...kept, advice: [...gone, ...kept.advice] } : kept);
+        const read = () => store.getBoard(id).catch(() => undefined);
+        const found = await read();
+        const before = found?.document;
+        const whole = withFiles(patch, before);
+        const kept = await change(id, revision, () => store.patchDocument(id, before === undefined ? whole : completePatch(before, whole) as typeof patch, revision));
+        const gone = before === undefined ? [] : overwritten(before, (await read())?.document, patch);
+        const saved = await withLayoutAdvice(id, gone.length > 0 ? { ...kept, advice: [...gone, ...kept.advice] } : kept, found);
         if (!look || !draw) return ok(saved);
         // The change is kept either way: a picture that could not be taken leaves the answer as saving gave it, and says so.
         try {
@@ -570,16 +633,19 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
     },
     async ({ document, board, patch }) =>
       tool(async () => {
-        let candidate: unknown = document;
+        if (patch) patchAtBoard(patch);
+        // Marks in a document the writer sends stand for the files of the board it is written for, when that is known.
+        const target = document !== undefined && (board !== undefined || store.soleBoard !== undefined) ? await store.getBoard(which(board)).then(found => found.document, () => undefined) : undefined;
+        let candidate: unknown = withFiles(document, target);
         let revision: number | undefined;
         if (candidate === undefined) {
           if (!board && store.soleBoard === undefined) throw new Error('give a document, or say which board: its id, from list_boards');
           const current = await store.getBoard(which(board));
           // No patch: the board as it is saved, nothing changes — so there is no revision to send a change on.
           if (patch) revision = current.revision;
-          candidate = patch ? applyJsonPatch(current.document, completePatch(current.document, patch)) : current.document;
+          candidate = patch ? applyJsonPatch(current.document, completePatch(current.document, withFiles(patch, current.document)) as typeof patch) : current.document;
         }
-        const { issues, advice } = checkBoard(candidate);
+        const { issues, advice } = withoutFiles(checkBoard(candidate)).value;
         // As saving advises: a read whose source is not one of the workspace's. A board in a file has no workspace, so no source is
         // unknown to it — advising there would only call every read wrong.
         if (issues.length === 0 && isWorkspaceStore(store)) advice.push(...sourceAdvice(candidate as Board, await store.listSources()));
