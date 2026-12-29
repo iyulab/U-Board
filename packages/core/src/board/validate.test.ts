@@ -430,6 +430,17 @@ describe('validateBoard', () => {
     for (const settled of [{ y: 'load' }, { y: ['load', 'temp'], unit: 'kW' }, { y: ['load', 'temp'], series: [{}, { yAxisIndex: 1 }] }]) expect(advice(settled)).toEqual([]);
   });
 
+  it('advises on a stack of one series, and not where a field splits the rows or several are named', () => {
+    const at = (part: object) => validateBoard({
+      data: { d: { from: 'plant', path: '/d', list: '/items' } },
+      parts: { c: { as: 'chart.bar', of: 'd', x: 'month', stack: true, ...part } },
+      layout: { kind: 'grid', items: ['c'] },
+    }).map(i => `${i.at}${i.hint ? '' : ' refused'}`);
+    expect(at({ y: 'sales' })).toEqual(['/parts/c/stack']);
+    expect(at({ y: ['sales'] })).toEqual(['/parts/c/stack']);
+    for (const fine of [{ y: 'sales', color: 'region' }, { y: ['sales', 'cost'] }, { y: 'sales', stack: false }]) expect(at(fine)).toEqual([]);
+  });
+
   it('advises leaving out a % unit on a field the percent format writes — the value would show the sign twice', () => {
     const board = { ...canvas({}), data: { line: { from: 'plant', path: '/line', fields: { oee: { format: 'percent', unit: '%' }, load: { format: 'number:1', unit: '%' } } } } };
     expect(validateBoard(board).filter(i => i.hint).map(i => `${i.at}: ${i.message}`)).toEqual([

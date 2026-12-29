@@ -6,6 +6,18 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `empty` takes words: a chart, a `table`, a `list`, a `bar-list` or a `status-grid` shows them in its place while the list it reads has no
+  items (`true`: the usual ones in the viewer's language). A list that could not be read is not said to be empty. `false` still leaves the part out.
+- From `@iyulab/u-widgets` 0.60: `color` on a `chart.bar`, `chart.line` or `chart.area` draws a series for each value of that field, so rows of
+  one value per category and group are stacked and coloured as they come; and a line of `referenceLines` across an axis of times stands at its time.
+- The check advises on a chart that is told to `stack` and has one series.
+
+### Changed
+
+- Requires `@iyulab/u-widgets` `^0.60.0`. An app that names the widget library itself raises it with this one, so that a page has one copy.
+
 ## [0.60.0] - 2026-12-30
 
 ### Added

@@ -10,7 +10,7 @@ export function wordKeys(kind: string, options: Readonly<Record<string, unknown>
   if (kind === 'chart.gantt') return ['y', 'label', 'color'];
   if (kind === 'chart.heatmap') return ['x', 'y'];
   if (kind === 'chart.radar') return ['axis'];
-  return options.xAxisType === 'value' ? [] : ['x', 'name', 'label'];
+  return options.xAxisType === 'value' ? ['color'] : ['x', 'name', 'label', 'color'];
 }
 
 /** The word `names` gives a raw value — the value itself when it gives none. */
@@ -40,12 +40,12 @@ const agreed = <T>(values: readonly T[]): T | undefined => (values.every(v => v 
 
 /**
  * The options a chart takes from the fields its `y` names, where the part does not say them itself: each series its
- * field's `label`; the value axis, the value labels and the tooltip the fields' format and unit. The axis is written one
+ * field's `label` — unless a field splits the rows (`color`), which names the series itself; the value axis, the value labels and the tooltip the fields' format and unit. The axis is written one
  * way, so fields that do not agree leave it plain.
  */
-export function valueAxisOptions(fields: readonly ValueField[], options: Readonly<Record<string, unknown>>): Record<string, unknown> {
+export function valueAxisOptions(fields: readonly ValueField[], options: Readonly<Record<string, unknown>>, split = false): Record<string, unknown> {
   const taken: Record<string, unknown> = {};
-  if (fields.some(f => f.label !== undefined)) {
+  if (!split && fields.some(f => f.label !== undefined)) {
     const own = Array.isArray(options.series) ? (options.series as Record<string, unknown>[]) : [];
     const labelled = fields.map((f, i) => ({ ...(f.label !== undefined ? { label: f.label } : {}), ...own[i] }));
     taken.series = [...labelled, ...own.slice(fields.length)];

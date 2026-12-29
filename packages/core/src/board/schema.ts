@@ -194,7 +194,7 @@ export function boardSchema(): Schema {
           show: { oneOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] },
           highlight: { type: 'string', description: 'A boolean field of the item the part reads: while it is true, a ring marks this one out from the others, apart from its status.' },
           dim: { type: 'string', description: 'A boolean field of the item the part reads: while it is true, this one is drawn faded — the others stand out, apart from its status.' },
-          empty: { const: false, description: 'false: the part is left out while the list it reads has no items. A list that could not be read is not empty — the part stays, marked.' },
+          empty: { oneOf: [{ const: false }, { const: true }, { type: 'string', minLength: 1 }], description: 'While the list the part reads has no items — false: the part is left out; words (a chart, table, list, bar-list or status-grid): they stand in its place, true for the usual ones. A list that could not be read is not empty — the part stays, marked.' },
           size,
           parts: map(ref('part')),
           place: map(ref('place')),

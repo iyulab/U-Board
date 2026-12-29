@@ -81,7 +81,7 @@ function sideFreeOfLinks(nodes: Node[], connectors: Connector[], auto: ReadonlyS
   }
 }
 import { formatOf, VALUE_AXIS_KINDS, valueAxisOptions, wordKeys, wordOf } from './chart-values.js';
-import { chartMapping, partKind } from './kinds.js';
+import { chartMapping, partKind, saysEmpty } from './kinds.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 import { TONES } from './types.js';
 import { groupReach } from './group-reach.js';
@@ -618,7 +618,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     const kind = partKind(as!)!;
     // The line under the title is read here for every part a widget draws, wherever the kind puts it.
     const { subtitle, ...unlined } = rawOptions as { subtitle?: string } & Record<string, unknown>;
-    const options: Record<string, unknown> = kind.widget !== undefined ? unlined : rawOptions;
+    const options: Record<string, unknown> = { ...(kind.widget !== undefined ? unlined : rawOptions), ...(empty !== undefined && empty !== false ? { empty } : {}) };
     // What styles the part (`scale`, `ink`, …) is read here, not handed to the widget as an option of its own.
     const partStyle = takeStyle(options, kind.kind);
     const query = reads?.query;
@@ -653,10 +653,11 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       if (typeof dim !== 'string' || item === undefined) throw new PictureError(`${at}/dim`, '"dim" names a boolean field of one item — the part reads one: "of": "<data>[<key>]", or "each"');
       bind('$dim', dim);
     }
-    // `empty: false` leaves the part out while the list it reads has no items: the list itself, read beside the widget's own.
+    // `empty` says what the part is while the list it reads has no items: left out (false) — the list itself is read beside the widget's own —
+    // or words in its place, an option of the widget.
     if (empty !== undefined) {
-      if (empty !== false || query === undefined || item !== undefined || data[query]?.list === undefined) throw new PictureError(`${at}/empty`, '"empty": false leaves a part out while its list has no items — the part reads a list: "of": "<data>"');
-      bind('$rows', undefined);
+      if ((empty !== false && !saysEmpty(kind)) || query === undefined || item !== undefined || data[query]?.list === undefined) throw new PictureError(`${at}/empty`, '"empty" is about a list with no items — the part reads one: "of": "<data>"; words are for a chart, a table, a list, a bar list or a status grid');
+      if (empty === false) bind('$rows', undefined);
     }
     /** A field's value bound at `key`, in its words when it names them. It is a text or a number the widget shows (`scalar`), unless the prop
      *  takes a structure: a trend's series, the data of a template element. */
@@ -1013,7 +1014,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           if (Array.isArray(rest['referenceLines'])) {
             rest['referenceLines'] = rest['referenceLines'].map((line, n) => lineOf(line as Record<string, unknown>, `options.referenceLines.${n}`, `${at}/referenceLines/${n}`, bindings));
           }
-          if (VALUE_AXIS_KINDS.has(kind.widget)) Object.assign(rest, valueAxisOptions([mapping['y']].flat().filter(y => typeof y === 'string').map(y => field(y)), rest));
+          if (VALUE_AXIS_KINDS.has(kind.widget)) Object.assign(rest, valueAxisOptions([mapping['y']].flat().filter(y => typeof y === 'string').map(y => field(y)), rest, mapping['color'] !== undefined));
           return {
             type: kind.widget,
             props: {

@@ -7,7 +7,7 @@
 import { matchesOf } from '../portable.js';
 import { unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
-import { PART_KINDS, boardWordFor, partKind, type PartKind } from './kinds.js';
+import { PART_KINDS, boardWordFor, partKind, saysEmpty, type PartKind } from './kinds.js';
 import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
 import { ELEMENT_THEME, accentTokens, skinTokens } from '../renderer/element-template.js';
 import { EMPHASES, FRAMES, NUMERAL_FACES, NUMERAL_SCALES, TONES } from './types.js';
@@ -657,7 +657,10 @@ export function validateBoard(input: unknown): BoardIssue[] {
     if (kind.kind === 'header') checkHeaderOptions(part, at, reads);
     checkOptions(raw, part, kind, at);
     checkKeyAsField(part, kind.kind, at, reads);
-    if (VALUE_AXIS_KINDS.has(kind.kind)) checkChartValues(part, at, reads);
+    if (VALUE_AXIS_KINDS.has(kind.kind)) {
+      checkChartValues(part, at, reads);
+      checkStack(part, at);
+    }
     if (kind.kind === 'status-card' && part.meter !== undefined) checkMeter(part.meter, `${at}/meter`);
     // `highlight` marks one item out from the others like it, apart from its status: a boolean field of the item the part reads.
     // `dim` is its opposite — the same field, and while it is true the part is drawn faded.
@@ -668,13 +671,16 @@ export function validateBoard(input: unknown): BoardIssue[] {
       else if (kind.of === 'no' || kind.kind === 'group') fail(`${at}/${word}`, `a ${kind.kind} marks no item — "${word}" is for a part that reads one item`);
       else if (wholeList || reads === null) fail(`${at}/${word}`, `"${word}" marks one item — the part reads one: "of": "<data>[<key>]", or "each"`);
     }
-    // `empty: false` leaves the part out while the list it reads has no items — it says nothing on a part that reads one item.
+    // `empty` is about a list with no items: false leaves the part out, words stand in its place. It says nothing on a part that reads one item.
     if (part.empty !== undefined) {
       const read = typeof reads === 'string' ? readOf(reads) : undefined;
-      if (part.empty !== false) fail(`${at}/empty`, '"empty" is false — the part is left out while its list has no items; without it the part is always drawn');
-      else if (kind.kind === 'group') fail(`${at}/empty`, 'a group reads for the parts in it — give "empty": false to the part that shows the list');
+      const words = part.empty === true || (typeof part.empty === 'string' && part.empty.trim() !== '');
+      if (part.empty !== false && !words) fail(`${at}/empty`, '"empty" is what the part is while its list has no items — false (left out), words to show in its place ("No alarms"), or true (the usual words)');
+      else if (kind.kind === 'group') fail(`${at}/empty`, 'a group reads for the parts in it — give "empty" to the part that shows the list');
       else if (part.each !== undefined) fail(`${at}/empty`, 'a part made per item is not made where there is none — leave "empty" out');
-      else if (one !== undefined || !isObj(read) || read.list === undefined || read.pivot !== undefined) fail(`${at}/empty`, '"empty": false is about a list with no items — the part reads one: "of": "<data>"');
+      else if (one !== undefined || !isObj(read) || read.list === undefined || read.pivot !== undefined) fail(`${at}/empty`, '"empty" is about a list with no items — the part reads one: "of": "<data>"');
+      else if (words && !saysEmpty(kind)) fail(`${at}/empty`, `a ${kind.kind} shows no words for a list with no items — "empty": false leaves it out then`);
+      else if (typeof part.empty === 'string' && /\{\{/.test(part.empty)) fail(`${at}/empty`, 'the words for a list with no items read no field — there is no item to read one from; a text takes {{$variable}} only');
     }
     if (kind.kind === 'marker' && part.labelAt !== undefined && !MARKER_SIDES.includes(part.labelAt as string)) fail(`${at}/labelAt`, `"labelAt" is the side of the point its words go — ${MARKER_SIDES.join(' · ')} (auto: the side its links leave free)`);
     // A marker that draws a symbol puts its words under the symbol; the side a point's words go (`labelAt`) is for the others.
@@ -970,6 +976,13 @@ export function validateBoard(input: unknown): BoardIssue[] {
         issues.push({ at: `${at}/${option}`, message: `"key" is not a field — "${option}" names a field of each item, and the items of "${reads}" are named by their "${keyField}" field: write "${keyField}"`, hint: true });
       }
     }
+  };
+
+  /** A chart stacks its series. One that has a single one draws the rows side by side, a category repeated for each of its groups — advice. */
+  const checkStack = (part: Obj, at: string) => {
+    const y = typeof part.y === 'string' ? [part.y] : part.y;
+    if (part.stack !== true || part.color !== undefined || !Array.isArray(y) || y.length !== 1) return;
+    issues.push({ at: `${at}/stack`, message: '"stack" piles one series on another, and this chart has one — for a list with a row per category and group, "color" names the field of the groups ("color": "region"); else name several fields in "y", or leave "stack" out', hint: true });
   };
 
   /**

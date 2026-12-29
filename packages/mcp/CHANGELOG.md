@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Follows `@iyulab/u-board` with words for an empty list (`empty`) and a chart split by a field (`color`), and `@iyulab/u-widgets` 0.60.
+
+### Fixed
+
+- `look` no longer reports low contrast for a chart's values that are there for a screen reader only.
+
 ## [0.45.0] - 2026-12-30
 
 ### Added

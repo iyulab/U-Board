@@ -333,6 +333,10 @@ about a list the source answered with: one that could not be read, or is only th
 its mark. (A read whose answer holds `null` where the list should be has no items either.) An `each` part needs no such word — it is made
 per item.
 
+A chart, a `table`, a `list`, a `bar-list` or a `status-grid` can say so instead: `"empty": "No alarms"` shows those words in its place
+while the list has no items, and `true` the usual ones in the viewer's language. A list that could not be read is not said to be empty;
+one last known to be empty is, with the part's mark. The words read no field — a `{{$variable}}` they do.
+
 `subtitle` is a second line, smaller and quieter, under the title of any part a widget draws: what the figures are of, their span, their
 source. A `stat` writes it under its figure, and a `gauge` that has one draws its title over the dial instead of in it. The board's own
 kinds (`marker`, `label`, `legend`, `group`, `element`) take none.
@@ -358,7 +362,9 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
   and `unit`. A line of its `referenceLines` has its value written in it, or reads it: `{ "of": "limits[A]", "value": { "field": "max" },
   "label": "Upper {{max}}" }` is one line, `"of": "limits"` one per item of the list, and a field computed over a list (`derive`) one of the
   whole list; `axis`, `color` and `style` are written as on any line. Until its value is read the line is not drawn, and the chart carries
-  the mark of a read that failed. `colors` is a list, one colour per series or slice in turn, or an object that pairs each with its own —
+  the mark of a read that failed. On an axis of times (`axis: "x"`) its value is a time as the rows write one. Rows that hold one value
+  for each category *and* group — `{ month, region, sales }`, as a grouped query answers — are drawn with `color`, the field of the groups:
+  `"x": "month", "y": "sales", "color": "region"` is one series per region, stacked with `stack`. `colors` is a list, one colour per series or slice in turn, or an object that pairs each with its own —
   `{ "run": "#0b6e99", "stop": "#c2410c" }`, by the value the source gives (or the word drawn for it), or by a series's field — so a colour
   stays with its value whatever the order. `showLabel: "total"` writes a stacked `chart.bar`'s sum at the end of each bar. A chart always
   carries a table of its values for a screen reader; `viewAsTable: true` adds a button that shows it in place of the drawing. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.

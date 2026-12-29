@@ -147,7 +147,7 @@ export async function resolveWidgetReadings(
   now: number = Date.now()
 ): Promise<{ widget: ResolvedWidget; readings: Record<string, unknown>; live: ReadonlySet<string> }> {
   const { values: props, quality, reasons, messages, observedAt, unchangedSince, meta, readings, live } = await resolveBindings({ ...widget.props }, widget.bindings, adapters, undefined, now);
-  const resolved: ResolvedWidget = { type: widget.type, props, quality };
+  const resolved: ResolvedWidget = { type: widget.type, props: withoutUnknownEmpty(widget, props, readings), quality };
   if (widget.tokens !== undefined) resolved.tokens = widget.tokens;
   if (Object.keys(reasons).length > 0) resolved.reasons = reasons;
   if (Object.keys(messages).length > 0) resolved.messages = messages;
@@ -155,6 +155,17 @@ export async function resolveWidgetReadings(
   if (Object.keys(unchangedSince).length > 0) resolved.unchangedSince = unchangedSince;
   if (Object.keys(meta).length > 0) resolved.meta = meta;
   return { widget: resolved, readings, live };
+}
+
+/**
+ * A chart or a list says its words for a list with no items (`options.empty`) of the rows it is given — and a widget whose list could not
+ * be read still holds the static rows it was written with, often none. The words are left out then: not known is not empty.
+ */
+function withoutUnknownEmpty(widget: Widget, props: Record<string, unknown>, readings: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const options = props['options'];
+  if (widget.bindings?.['data'] === undefined || Object.hasOwn(readings, 'data') || typeof options !== 'object' || options === null || !('empty' in options)) return props;
+  const { empty: _empty, ...rest } = options;
+  return { ...props, options: rest };
 }
 
 /** What `resolveBindings` gives back: `values` with every readable binding written in, and per path how it read. */

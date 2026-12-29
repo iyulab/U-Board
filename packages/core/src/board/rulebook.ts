@@ -67,30 +67,30 @@ ${keys('query')}
 A field (\`{ at?, label?, unit?, digits?, format?, names?, state? }\`) reads \`/<its name>\` of the item unless \`at\`
 says where. \`format\` is a word — \`number:1\`, \`compact\`, \`percent\` (writes 73 as 73%), \`time\`, \`date:weekday\` …; a \`chart.bar\` · \`line\` · \`area\` takes its \`y\` fields' \`label\`, \`format\` and \`unit\`. \`state\` says how the value is doing, as a status: \`"raw"\` (the value is a status name), a map
 (\`{ "trip": "down", "*": "off" }\`, \`*\` for the rest) or bands (\`["ok", 1, "warn", 5, "alarm"]\` — the status below the
-first number, then from each number up); a time's \`state\` can follow the clock: \`{ "relative": ["past", -2700, "now", 1, "next", 2700, "later"] }\` — bands over the seconds from now to it. \`names\` takes the same two forms for what a value is shown as. A field can be computed over the list: \`derive: { op: count | sum | min | max | avg, field?, where? }\` — shown by a part that reads the list, not an item. A field that holds a list of objects says what its items' fields mean with \`items\`.`,
+first number, then from each number up); a time's \`state\` can follow the clock: \`{ "relative": ["past", -2700, "now", 1, "next", 2700, "later"] }\` — bands over the seconds from now to it. \`names\` takes the same two forms for what a value is shown as. A field can be computed over the list: \`derive: { op: count | sum | min | max | avg, field?, where? }\` — shown by a part that reads the list, not an item. A field holding a list of objects describes their fields in \`items\`.`,
 
     `## statuses — how each status looks
 
-Tones (always there): ${code(TONES)}. A board names its own statuses, each with a \`tone\`, a \`label\`, and optionally a
+Tones (always there): ${code(TONES)}. A board names its own statuses, each with a \`tone\`, a \`label\` and maybe a
 \`glyph\` and an \`emphasis\` (${code(EMPHASES)}; \`strike\`: cancelled, withdrawn). Anything showing a field with a \`state\` takes its status's look. Never write colours for statuses.`,
 
     `## parts — what, of what, which fields
 
-\`{ "as": <kind>, "of": "<data>" | "<data>[<key>]", "show": "<field>" | ["<field>", …], "title"?, "subtitle"? (a line under it), …options }\`. \`{{field}}\`
+\`{ "as": <kind>, "of": "<data>" | "<data>[<key>]", "show": "<field>" | ["<field>", …], "title"?, "subtitle"?, …options }\`. \`{{field}}\`
 in a title, a subtitle or a label reads a field of \`of\` (a status card's \`note\` and a header's \`kicker\` too; a header's \`clock\` is \`true\` — now; its \`time\` · \`date\` name a date-time field, \`since\` one written as how long ago); \`{{key}}\` is the item's key. \`presets\` hold shared settings a part takes
 with \`use\`; \`each: "<data>"\` makes one part per item (ids \`<part>/<key>\`) — it takes no \`of\`, and is placed once. A \`group\` is several parts on a small
-canvas of their own (\`size\` [w, h], or the reach of their boxes); they read the group's \`of\` unless they name their own.
+canvas (\`size\` [w, h], or the reach of their boxes); they read the group's \`of\` unless they name their own.
 
 Options that name fields: a \`status-card\`'s \`meter\` is \`"<field>"\` or
 \`{ "field", "min"?, "max"? (a number, or a field of the item), "form"?: "bar" | "segments" | "ring" }\`, its \`state\` (and a \`stat-list\`'s) the field whose status colours
 it, a \`stat\`'s \`trend\` a field holding its recent values and \`change\` how much it moved (coloured by \`polarity\`), a \`list\`'s \`primary\` · \`secondary\` · \`trailing\` ·
-\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. A part that reads a list takes \`empty: false\`: left out while it has no items. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for its figures.
+\`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true; \`dim\` fades it. Where a list has no items, \`empty: false\` leaves its part out; a text stands in a chart, table or list. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for its figures.
 
 | kind | shows | reads data | options
 |-|-|-|-
 ${PART_KINDS.map(kindRow).join('\n')}
 
-Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenceLines\` may read its value: \`{ "of": "limits", "value": { "field": "max" }, "label": "{{name}}" }\` — one per item, or one of \`limits[A]\`. A \`chart.gantt\`'s \`texture\` names a field that says how its interval is drawn: \`hatch\`, \`dashed\`, or both. \`colors\` is a list, or \`{ "<value or field>": "#…" }\`; a stacked bar's \`showLabel\` may be \`"total"\`.`,
+Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenceLines\` may read its value: \`{ "of": "limits", "value": { "field": "max" }, "label": "{{name}}" }\` — one per item, or one of \`limits[A]\`. A \`chart.gantt\`'s \`texture\` names a field holding \`hatch\`, \`dashed\` or both. A bar's, line's or area's \`color\` makes a series per value of that field. \`colors\` is a list, or \`{ "<value or field>": "#…" }\`; a stacked bar's \`showLabel\` may be \`"total"\`.`,
 
     `## layout — where, per view kind
 
@@ -139,7 +139,7 @@ another board (\`go-to-board\`, its \`variables\` by name) or, on a press, sets 
 
     `## Rules
 
-- Every part is placed by the layout: a patch that adds a part places it too.
+- A patch that adds a part places it in the layout too.
 
 ## Example
 

@@ -66,9 +66,32 @@ describe('a part left out while its list has no items', () => {
     expect(seen).toEqual([0, 1]);
   });
 
+  it('shows words in its place, while the list is known to have no items', async () => {
+    const words = async (part: Record<string, unknown>, answer: ResolvedBinding) => {
+      const doc = await resolveDocument(toViewDocument(board(part), { keysOf: () => [] }) as GridView, [plant(answer)]) as ResolvedGridView;
+      const item = doc.items[0] as { hidden?: true; widget: { props: { data?: unknown; options?: { empty?: unknown } } } };
+      expect(item.hidden).toBeUndefined();
+      return item.widget.props.options?.empty;
+    };
+    const kinds: Record<string, unknown>[] = [{ as: 'table' }, { as: 'list' }, { as: 'bar-list', label: 'id', value: 'id' }, { as: 'status-grid', label: 'id', value: 'id' }, { as: 'chart.line', x: 'id', y: 'id' }];
+    for (const kind of kinds) {
+      expect(errors(board({ ...kind, empty: 'No alarms' }))).toEqual([]);
+      expect(await words({ ...kind, empty: 'No alarms' }, { value: [], quality: 'live' })).toBe('No alarms');
+      // the list last known had none: the words stand, and the part's mark says the source is away
+      expect(await words({ ...kind, empty: true }, { value: [], quality: 'stale', reason: 'transport' })).toBe(true);
+      // not known is not empty
+      expect(await words({ ...kind, empty: 'No alarms' }, { value: null, quality: 'disconnected', reason: 'transport' })).toBeUndefined();
+    }
+  });
+
+  it('takes no words on a part that shows none', () => {
+    const own = { ...board({ as: 'element', element: 'e', bind: { rows: 'id' }, empty: 'none' }), elements: { e: { template: '<div></div>', props: { rows: 'list' } } } } as unknown as Board;
+    expect(validateBoard(own).filter(i => i.at === '/parts/t/empty').map(i => i.message).join()).toMatch(/shows no words/);
+  });
+
   it('is refused where there is no list to be empty', () => {
     expect(errors(board({ empty: false }))).toEqual([]);
-    for (const part of [{ empty: true }, { empty: 'none' }, { empty: false, as: 'stat', of: 'alarms[A]', show: 'id' }, { empty: false, as: 'stat', of: 'site', show: 'name' }, { empty: false, as: 'label', of: undefined, title: 'x' }]) {
+    for (const part of [{ empty: '' }, { empty: 0 }, { empty: 'No {{id}}' }, { empty: false, as: 'stat', of: 'alarms[A]', show: 'id' }, { empty: false, as: 'stat', of: 'site', show: 'name' }, { empty: false, as: 'label', of: undefined, title: 'x' }]) {
       expect(errors(board(part))).toContain('/parts/t/empty');
     }
     expect(errors(board({ empty: false, as: 'label', of: undefined, each: 'alarms', title: '{{id}}' }))).toContain('/parts/t/empty');

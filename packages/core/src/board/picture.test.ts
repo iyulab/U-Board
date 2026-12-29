@@ -279,6 +279,10 @@ describe('the picture model of a v2 board', () => {
     expect(drawnAs({ as: 'chart.pie', label: 'kind', value: 'count', colors: { plan: '#0b6e99', other: '#999999' } }, { kind: { names } }).options).toEqual({ colors: { Planned: '#0b6e99', other: '#999999' } });
     expect(drawnAs({ as: 'chart.pie', label: 'kind', value: 'count' }, { kind: { names } })).toMatchObject({ mapping: { label: 'kind$name', value: 'count' } });
     expect(drawnAs({ as: 'chart.scatter', x: 'hour', y: 'count', color: 'kind' }, { hour: { names }, kind: { names } })).toMatchObject({ mapping: { x: 'hour', y: 'count', color: 'kind$name' } });
+    expect(drawnAs({ as: 'chart.bar', x: 'hour', y: 'count', color: 'kind' }, { hour: { names }, kind: { names } })).toMatchObject({ mapping: { x: 'hour$name', y: 'count', color: 'kind$name' } });
+    // The series are the groups: the label of the value they hold names none of them.
+    expect(drawnAs({ as: 'chart.bar', x: 'hour', y: 'count', color: 'kind' }, { kind: { names }, count: { label: 'Count', unit: 'kg' } }).options).toEqual({ unit: 'kg' });
+    expect(drawnAs({ as: 'chart.bar', x: 'hour', y: 'count' }, { count: { label: 'Count', unit: 'kg' } }).options).toEqual({ unit: 'kg', series: [{ label: 'Count' }] });
   });
 
   it('draws a chart of fields the source holds under another name, or deeper in the item', () => {

@@ -71,6 +71,13 @@ const BOARD_KINDS: readonly PartKind[] = [
  *  written on a part they would change what a press looks like and nothing else. */
 const UNHEARD: ReadonlySet<string> = new Set(['selectable', 'selected']);
 
+/** The widget's words for a list with no items: a part's own `empty`, which every part that reads a list has. */
+const EMPTY = 'empty';
+
+/** Whether a part of this kind can show words where its list has no items (`empty`) — its widget takes them. */
+export const saysEmpty = (kind: PartKind): boolean =>
+  WIDGET_CATALOG.some(c => c.widget === kind.widget && c.options.includes(EMPTY));
+
 /** What a board's kind shows where the widget's own line says it otherwise: a board's stat list reads the fields `show` names of
  *  what it reads — it is not handed the widget's array of rows. */
 const BOARD_SHOWS: Readonly<Record<string, string>> = {
@@ -92,7 +99,7 @@ function generate(): PartKind[] {
       widget,
       shows: BOARD_SHOWS[kind] ?? entry(widget).description,
       of,
-      options: entry(widget).options.filter(option => !replaced.has(option) && !UNHEARD.has(option)),
+      options: entry(widget).options.filter(option => !replaced.has(option) && option !== EMPTY && !UNHEARD.has(option)),
       ...(choices.length > 0 ? { choices: Object.fromEntries(choices.map(([option, words]) => [option, [...words]])) } : {}),
       ...(entry(widget).lists !== undefined
         ? { lists: Object.fromEntries(Object.entries(entry(widget).lists!).map(([option, fields]) => [option, Object.fromEntries(Object.entries(fields).map(([field, { type, enum: words }]) => [field, { type, ...(words !== undefined ? { enum: [...words] } : {}) }]))])) }
