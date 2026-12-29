@@ -338,6 +338,15 @@ export async function findLowContrast(args: { picture: string; ratio: number; pl
     const [key] = [...counts].sort((a, b) => b[1] - a[1])[0];
     return [((key >> 10) & 31) * 8 + 4, ((key >> 5) & 31) * 8 + 4, (key & 31) * 8 + 4];
   };
+  /** Whether a text stands in a box of a pixel, its own or one around it that clips: words for assistive technology alone, such as a
+   *  chart's values as a table, whose cells have a size of their own. */
+  const forReaderOnly = (owner: Element): boolean => {
+    for (let box: Element | null = owner; box; box = box.parentElement) {
+      const { width, height } = box.getBoundingClientRect();
+      if (width <= 1 && height <= 1 && (box === owner || ['hidden', 'clip'].includes(getComputedStyle(box).overflowY))) return true;
+    }
+    return false;
+  };
   const texts = (root: Node, out: Text[]) => {
     for (const child of root.childNodes) {
       if (child.nodeType === Node.TEXT_NODE && (child.textContent ?? '').trim()) out.push(child as Text);
@@ -360,8 +369,7 @@ export async function findLowContrast(args: { picture: string; ratio: number; pl
       // Text inside a definition (a <symbol> drawn where a <use> points, <defs>, a pattern) is not where it is drawn;
       // hidden text is not drawn at all, nor is text kept in a box of a pixel for assistive technology alone.
       if (!owner || owner.closest('symbol, defs, pattern, marker, mask, clipPath') || !owner.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
-      const box = owner.getBoundingClientRect();
-      if (box.width <= 1 && box.height <= 1) continue;
+      if (forReaderOnly(owner)) continue;
       const ink = owner ? parse(owner instanceof SVGElement ? getComputedStyle(owner).fill : getComputedStyle(owner).color) : undefined;
       if (!ink) continue;
       const range = document.createRange();

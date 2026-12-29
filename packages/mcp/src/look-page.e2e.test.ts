@@ -312,6 +312,14 @@ describe('findLowContrast', () => {
     expect(found.find(f => f.path === '/nodes/html')?.message).toMatch(/^its text "faint" reads at 1\.\d:1 against what is drawn behind it — under 3:1/);
   });
 
+  it('does not read a table kept for a screen reader in a box of a pixel, whose cells reach over what is drawn there', async () => {
+    await show(`
+      <div data-node-id="chart" style="position:relative;width:300px;height:80px;background:#4f46e5">
+        <div style="position:absolute;top:0;left:0;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap"><table><tr><td style="color:#443;font-size:24px">21</td></tr></table></div>
+      </div>`);
+    expect(await lowContrast([node('chart')])).toEqual([]);
+  });
+
   it('reads the paper off the picture, so light text on a dark panel painted behind it passes', async () => {
     await show(`
       <div style="position:absolute;left:0;top:0;width:300px;height:60px;background:#1a1a1a"></div>
