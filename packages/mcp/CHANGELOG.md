@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-29
+
 ### Added
 
 - `look` says when a `chart.line` is drawn nearly straight because its axis starts at zero, far from its values.
@@ -13,6 +15,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Requires `@iyulab/u-board` `^0.59.0`.
 - A change is answered with the layout advice it brings; advice the board already had is counted in `standing` and not said again. `look` still says all that stands.
 - `LocalLooker`'s third argument is an object — `new LocalLooker(store, answers, { browser })` where it was the browser's path.
 

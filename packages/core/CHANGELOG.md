@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.59.0] - 2026-12-29
+
 ### Changed
 
 - While a polling board is not updating — nothing has arrived for two intervals, which the line above it says with the time — its parts no longer say so each: a last known value stays drained of colour, without a dashed frame and a tag of its own. A part with no value keeps its frame. A board where only some parts are held is drawn as before. For a host that draws parts itself, `GridBoard` and `toCanvasKit` take `notUpdating`.
