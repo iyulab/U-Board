@@ -2,6 +2,7 @@ import { applyJsonPatch, toViewDocument, type Board } from '@iyulab/u-board/doma
 import { checkBoard, emptyBoard } from '@iyulab/u-board/check';
 import type { ViewDocument, ViewKind } from '@iyulab/u-board/picture';
 import { UBoardApiError, type Saved, type SavedBoard } from './client.js';
+import { REVISION_LIMIT, type BoardRevision } from './history.js';
 import type { BoardStore } from './store.js';
 
 /** The id the one board of a document goes by — a tool that is given none means it. */
@@ -17,8 +18,12 @@ export interface DocumentBoardOptions {
    *  has moved past is refused, as a server refuses it. */
   revision?: number;
   /** Writes the board a change produced — to a database, a file, wherever the host keeps it. A change is answered only once
-   *  this has resolved, and is undone when it rejects, so the store never says "saved" for what the host did not keep. */
-  save?: (document: Board) => Promise<void>;
+   *  this has resolved, and is undone when it rejects, so the store never says "saved" for what the host did not keep. The second argument
+   *  is the revision that was made — its number, when, and why: kept by the host, it is what `revisions` takes back. */
+  save?: (document: Board, revision: BoardRevision) => Promise<void>;
+  /** Revisions made before this store was opened, as `save` handed them over, so an assistant can say what changed and go back past the
+   *  start of a conversation. Left out, the store knows those made while it is open. It holds the last 50. */
+  revisions?: readonly BoardRevision[];
   /** Draws a board from the values the host can read — what its `picture` is when the host holds data for it (a snapshot of what its
    *  sources answer), so a part made per item of a list has its items. Left out, a board is drawn with no data. */
   pictureOf?: (board: Board) => Promise<ViewDocument>;
@@ -36,7 +41,9 @@ export class DocumentBoardStore implements BoardStore {
   private revision: number;
   private updatedAt = new Date().toISOString();
   private readonly name: string;
-  private readonly save: (document: Board) => Promise<void>;
+  private readonly save: (document: Board, revision: BoardRevision) => Promise<void>;
+  /** The revisions held, oldest first; the last is the board as it is. */
+  private held: readonly BoardRevision[];
   private readonly pictureOf: ((board: Board) => Promise<ViewDocument>) | undefined;
   /** Changes go one after another: two arriving together never read the same revision. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -49,6 +56,10 @@ export class DocumentBoardStore implements BoardStore {
     this.revision = options.revision ?? 1;
     this.save = options.save ?? (async () => {});
     this.pictureOf = options.pictureOf;
+    const past = (options.revisions ?? []).filter(kept => kept.revision < this.revision).sort((a, b) => a.revision - b.revision);
+    // The board as it is may be among those handed over, with when and why it was made.
+    const now = options.revisions?.find(kept => kept.revision === this.revision);
+    this.held = [...past, { savedAt: this.updatedAt, ...now, revision: this.revision, document }].slice(-REVISION_LIMIT);
   }
 
   /** An empty board of `kind` — what a new board starts as. */
@@ -69,28 +80,35 @@ export class DocumentBoardStore implements BoardStore {
     };
   }
 
-  putDocument(boardId: string, document: unknown, revision?: number): Promise<Saved> {
-    return this.change(boardId, revision, () => document);
+  putDocument(boardId: string, document: unknown, revision?: number, reason?: string): Promise<Saved> {
+    return this.change(boardId, revision, () => document, reason);
   }
 
-  patchDocument(boardId: string, patch: unknown, revision?: number): Promise<Saved> {
-    return this.change(boardId, revision, current => applyJsonPatch(current, patch as never));
+  patchDocument(boardId: string, patch: unknown, revision?: number, reason?: string): Promise<Saved> {
+    return this.change(boardId, revision, current => applyJsonPatch(current, patch as never), reason);
+  }
+
+  async revisions(boardId: string): Promise<BoardRevision[]> {
+    this.only(boardId);
+    return [...this.held];
   }
 
   /** One change: on the revision asked for, to a board that passes its check, kept by the host before it is answered. */
-  private change(boardId: string, revision: number | undefined, next: (current: Board) => unknown): Promise<Saved> {
+  private change(boardId: string, revision: number | undefined, next: (current: Board) => unknown, reason: string | undefined): Promise<Saved> {
     const run = this.queue.then(async (): Promise<Saved> => {
       this.only(boardId);
       if (revision !== undefined && revision !== this.revision) throw new UBoardApiError(412, { code: 'BOARD_CHANGED', revision: this.revision });
       const candidate = next(this.document);
       const { issues, advice } = checkBoard(candidate);
       if (issues.length > 0) throw new UBoardApiError(400, { code: 'INVALID_DOCUMENT', issues: issues.slice(0, 50), message: 'the board is not valid — nothing was saved' });
-      const before = { document: this.document, revision: this.revision, updatedAt: this.updatedAt };
+      const before = { document: this.document, revision: this.revision, updatedAt: this.updatedAt, held: this.held };
       this.document = candidate as Board;
       this.revision += 1;
       this.updatedAt = new Date().toISOString();
+      const made: BoardRevision = { revision: this.revision, savedAt: this.updatedAt, ...(reason !== undefined && { reason }), document: this.document };
+      this.held = [...this.held, made].slice(-REVISION_LIMIT);
       try {
-        await this.save(this.document);
+        await this.save(this.document, made);
       } catch (error) {
         Object.assign(this, before);
         throw error;

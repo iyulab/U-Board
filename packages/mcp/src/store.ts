@@ -10,6 +10,7 @@ import type {
   TokenInfo,
 } from './client.js';
 import type { ViewKind } from '@iyulab/u-board/picture';
+import type { BoardRevision } from './history.js';
 
 /**
  * Where the boards an assistant works on are kept — what the board tools need to read a board and change it. A U-Board
@@ -21,10 +22,14 @@ export interface BoardStore {
   /** The id of the one board a store holds, when it holds only one: a tool then needs no board named. */
   readonly soleBoard?: string;
   getBoard(boardId: string): Promise<SavedBoard>;
-  /** Replaces a board's document — on `revision` when given (a store refuses a save made since). */
-  putDocument(boardId: string, document: unknown, revision?: number): Promise<Saved>;
-  /** Changes part of a board's document with a JSON Patch — on `revision` when given. */
-  patchDocument(boardId: string, patch: unknown, revision?: number): Promise<Saved>;
+  /** Replaces a board's document — on `revision` when given (a store refuses a save made since). `reason` is kept with the revision by a
+   *  store that holds them. */
+  putDocument(boardId: string, document: unknown, revision?: number, reason?: string): Promise<Saved>;
+  /** Changes part of a board's document with a JSON Patch — on `revision` when given; `reason` as `putDocument` takes it. */
+  patchDocument(boardId: string, patch: unknown, revision?: number, reason?: string): Promise<Saved>;
+  /** The revisions the store still holds, oldest first; the last is the board as it is. A store that has this is offered the tools that say
+   *  what changed and go back. */
+  revisions?(boardId: string): Promise<BoardRevision[]>;
 }
 
 /**

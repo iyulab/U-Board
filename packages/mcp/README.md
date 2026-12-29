@@ -44,6 +44,8 @@ In a client's JSON configuration:
 | `create_board` | A new board of a kind (`grid` or `canvas`), empty or with a first board. |
 | `patch_board` | Changes part of a board with a JSON Patch (RFC 6902) on a revision; answers the new revision and advice. With `look: true` (where `look` is offered) it also draws the saved board and answers what `look` answers. |
 | `edit_text` | Changes words inside strings of a board — an element's CSS or markup, a title — without sending the whole string: each edit names the string by JSON Pointer and the text to replace, which stands once in it; all are made or none; answers the new revision and advice. `UBOARD_EDIT_TEXT=0` leaves it out. |
+| `board_history` | What changed, newest first: each revision with when, why and the places it changed; with `since`, everything that differs from that revision as one list. Offered by a store that holds the board's revisions (`DocumentBoardStore`, a board in a file). |
+| `revert_board` | Puts the board back as it was at a revision, whole, as a new revision — the undo of every change since. Offered where `board_history` is. |
 | `rename_board` | Renames a board; its id, share links and history stay. |
 | `delete_board` | Deletes a board for good (marked destructive, so a client can ask first). A data source is removed in the console. |
 | `validate` | Checks a board, a board with a patch, or — with neither — the board as it is saved, without saving. |
@@ -57,8 +59,8 @@ revision — the document is never sent back. Every answer is compact JSON.
 
 Every tool states its [MCP tool annotations](https://modelcontextprotocol.io/specification/2025-06-18/server/tools#tool), so a client can run a read without asking
 and ask before a change: the tools that only read (`describe`, `list_boards`, `get_board`, `get_bundle`, `board_state`, `validate`, `look`,
-`list_sources`, `describe_source`, `sample_source`) are `readOnlyHint`; the ones that may overwrite or remove what stands there (`patch_board`,
-`edit_text`, `put_bundle`, `delete_board`) are `destructiveHint`; the ones that only add (`create_board`, `create_source`) or only rename (`rename_board`)
+`board_history`, `list_sources`, `describe_source`, `sample_source`) are `readOnlyHint`; the ones that may overwrite or remove what stands there (`patch_board`,
+`edit_text`, `put_bundle`, `revert_board`, `delete_board`) are `destructiveHint`; the ones that only add (`create_board`, `create_source`) or only rename (`rename_board`)
 say `destructiveHint: false`. `openWorldHint` is `false` for the tools that read or write only the workspace's own records, and `true` where the
 answer comes from a data source or from drawing a board from its data.
 
@@ -106,11 +108,16 @@ import { boardTools, DocumentBoardStore, functionTool } from '@iyulab/u-board-mc
 const store = new DocumentBoardStore(await loadBoardFromMyDatabase(), {
   name: 'Line 3',
   revision: row.revision,
-  save: document => saveBoardToMyDatabase(document), // rejects → the change is undone and the model is told
+  save: (document, revision) => saveBoardToMyDatabase(document, revision), // rejects → the change is undone and the model is told
+  revisions: await loadRevisionsFromMyDatabase(), // optional: what `save` was handed before, so an undo reaches past this conversation
 });
 const tools = boardTools(store); // get_board, patch_board, edit_text, validate, describe …
 const forYourModel = tools.map(functionTool); // chat-completions `tools`; call `tool.run(args)` for each call the model makes
 ```
+
+The store holds the last 50 revisions. `save` is handed each one — its number, when, the `reason` the model gave (the words of whoever asked) and the
+board — and `revisions` takes back what your app kept of them. With these the model answers «what did you change?» with `board_history` and
+«undo that» with `revert_board`: one step back over every change since a revision, saved as a new one, so an undo can be undone.
 
 A store that holds one board is offered the tools about that board; a store that is a whole workspace on a U-Board server
 (`UBoardClient`) is offered the ones about lists and data sources too. Draw the saved board with `@iyulab/u-board/viewer` for the people who

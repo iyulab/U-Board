@@ -10,6 +10,7 @@ import { describeTopic, TOPICS } from './describe.js';
 import { shapeOf } from './shape.js';
 import { emptyProblems, placementProblems } from './placement.js';
 import { BundleError, fromBundle, toBundle, whereIs, withEdits, BOARD_FILE } from './bundle.js';
+import { boardChanges, type BoardChange, type BoardRevision } from './history.js';
 import type { Looker } from './look.js';
 import { LEFT_OUT_NOTE, withFiles, withoutFiles } from './embedded.js';
 
@@ -213,9 +214,13 @@ const READS_RECORDS: ToolHints = { readOnlyHint: true, openWorldHint: false };
 /** A tool that only reads, and whose answer may come from beyond the workspace's records: the server draws a board from its
  *  data sources, and a source's description or a request to it is read from where the source lives. */
 const READS_BEYOND: ToolHints = { readOnlyHint: true, openWorldHint: true };
-/** A tool that changes a board by what it names, and may overwrite or remove what stands there (a board keeps its revisions,
- *  but no tool here restores one). */
+/** A tool that changes a board by what it names, and may overwrite or remove what stands there (a store that holds
+ *  a board's revisions is offered `revert_board`; a server keeps them for the console). */
 const CHANGES_BOARD: ToolHints = { destructiveHint: true };
+
+/** How many changed places one answer names, and how many revisions `board_history` lists. */
+const CHANGES_SAID = 30;
+const REVISIONS_SAID = 20;
 
 /** The tools that need a store that is a whole workspace: the boards' list and lifecycle, what a board shows now, and the
  *  data sources. A document on its own has one board and no sources, so it offers the rest. */
@@ -320,6 +325,10 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
       throw error;
     }
   };
+  // Kept with the revision a change makes, by a store that holds them. (Typed as if every store did: with one that does not, no `reason` is
+  // taken, so none arrives.)
+  const reason = z.string().trim().min(1).max(300).optional().describe('Why, in the words of whoever asked: kept with the revision, for board_history.');
+  const reasonOf = (store.revisions === undefined ? {} : { reason }) as { reason: typeof reason };
   const tools: BoardTool[] = [];
   // The names of the tools this store is offered, known once all are defined — `describe` tells the assistant only of those.
   let offered: ReadonlySet<string> = new Set();
@@ -421,10 +430,11 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
             .max(50)
             .optional()
             .describe('Changes made inside a file: `old` stands exactly once in it, `new` replaces it.'),
+          ...reasonOf,
         }).refine(({ files, edits }) => (files !== undefined && Object.keys(files).length > 0) || edits !== undefined, { error: 'give files, edits, or both' }),
         annotations: CHANGES_BOARD,
       },
-      async ({ board, revision, files, edits }) =>
+      async ({ board, revision, files, edits, reason }) =>
         tool(async () => {
           const id = which(board);
           const found = await store.getBoard(id);
@@ -432,7 +442,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           const next = fromBundle(withEdits({ ...all, ...withFiles(files, all) }, withFiles(edits ?? [], all)));
           try {
             // on the revision the files were read at, unless the caller names one: the merge is of what was there
-            return await withLayoutAdvice(id, await change(id, revision, () => store.putDocument(id, next, revision ?? found.revision)), found);
+            return await withLayoutAdvice(id, await change(id, revision, () => store.putDocument(id, next, revision ?? found.revision, reason)), found);
           } catch (error) {
             if (error instanceof UBoardApiError && error.body.issues) error.body.issues = error.body.issues.map(issue => ({ ...issue, file: whereIs(next, issue.path).file }));
             throw error;
@@ -536,10 +546,11 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
             )
             .min(1)
             .max(50),
+          ...reasonOf,
         }),
         annotations: CHANGES_BOARD,
       },
-      async ({ board, revision, edits }) =>
+      async ({ board, revision, edits, reason }) =>
         tool(async () => {
           const id = which(board);
           const found = await store.getBoard(id);
@@ -555,7 +566,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
             changed.set(pointer, text.slice(0, first) + replacement + text.slice(first + old.length));
           });
           const patch = [...changed].map(([path, value]) => ({ op: 'replace' as const, path, value }));
-          return withLayoutAdvice(id, await change(id, revision, () => store.patchDocument(id, patch, revision ?? found.revision)), found);
+          return withLayoutAdvice(id, await change(id, revision, () => store.patchDocument(id, patch, revision ?? found.revision, reason)), found);
         })
     );
   }
@@ -594,10 +605,10 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
     'patch_board',
     {
       description: 'Changes part of a board with a JSON Patch, applied entirely or not at all, and saves it. Answers the new revision and advice.',
-      inputSchema: z.strictObject({ board: boardId, revision, patch, ...(draw ? { look: z.boolean().optional().describe('Also draw it: the answer of look.') } : {}) }),
+      inputSchema: z.strictObject({ board: boardId, revision, patch, ...reasonOf, ...(draw ? { look: z.boolean().optional().describe('Also draw it: the answer of look.') } : {}) }),
       annotations: CHANGES_BOARD,
     },
-    async ({ board, revision, patch, look }) => {
+    async ({ board, revision, patch, look, reason }) => {
       try {
         const id = which(board);
         patchAtBoard(patch);
@@ -606,7 +617,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
         const found = await read();
         const before = found?.document;
         const whole = withFiles(patch, before);
-        const kept = await change(id, revision, () => store.patchDocument(id, before === undefined ? whole : completePatch(before, whole) as typeof patch, revision));
+        const kept = await change(id, revision, () => store.patchDocument(id, before === undefined ? whole : completePatch(before, whole) as typeof patch, revision, reason));
         const gone = before === undefined ? [] : overwritten(before, (await read())?.document, patch);
         const saved = await withLayoutAdvice(id, gone.length > 0 ? { ...kept, advice: [...gone, ...kept.advice] } : kept, found);
         if (!look || !draw) return ok(saved);
@@ -623,6 +634,55 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
       }
     }
   );
+
+  if (store.revisions) {
+    const heldOf = (id: string) => store.revisions!(id);
+    const said = (changes: BoardChange[]) => ({ changes: changes.slice(0, CHANGES_SAID), ...(changes.length > CHANGES_SAID && { more: changes.length - CHANGES_SAID }) });
+    const heldAt = (held: BoardRevision[], wanted: number): BoardRevision => {
+      const found = held.find(kept => kept.revision === wanted);
+      if (!found) throw new Error(`revision ${wanted} is not held — those that are: ${held.map(kept => kept.revision).join(', ')}`);
+      return found;
+    };
+
+    define(
+      'board_history',
+      {
+        description:
+          'What changed in the board, newest first: each revision with when, why (the reason given with it) and the places it changed — not their values. With `since`, everything that differs between that revision and the board now, as one list: what to tell a person who asks what was changed.',
+        inputSchema: z.strictObject({ board: boardId, since: z.number().int().positive().optional().describe('A revision: compare the board now with it.') }),
+        annotations: READS_RECORDS,
+      },
+      async ({ board, since }) =>
+        tool(async () => {
+          const held = await heldOf(which(board));
+          const now = held.at(-1)!;
+          if (since !== undefined) return { revision: now.revision, since, ...said(boardChanges(heldAt(held, since).document, now.document)) };
+          const revisions = held.map(({ document, ...kept }, i) => ({ ...kept, ...(i > 0 && said(boardChanges(held[i - 1]!.document, document))) })).reverse();
+          return { revision: now.revision, revisions: revisions.slice(0, REVISIONS_SAID), ...(revisions.length > REVISIONS_SAID && { older: `${revisions.length - REVISIONS_SAID} more are held, back to revision ${held[0]!.revision}` }) };
+        })
+    );
+
+    define(
+      'revert_board',
+      {
+        description:
+          'Puts the board back as it was at a revision, whole, and saves that as a new revision — one step back over every change made since, and it can itself be gone back on. Use it when asked to undo, rather than writing old values again. Answers the new revision and the places that changed.',
+        inputSchema: z.strictObject({ board: boardId, to: z.number().int().positive().describe('The revision to go back to: the one before the change to undo — board_history lists them.'), revision, ...reasonOf }),
+        annotations: CHANGES_BOARD,
+      },
+      async ({ board, to, revision, reason }) =>
+        tool(async () => {
+          const id = which(board);
+          const held = await heldOf(id);
+          const now = held.at(-1)!;
+          const { document } = heldAt(held, to);
+          const changes = boardChanges(now.document, document);
+          if (changes.length === 0) throw new Error(`the board is already as it was at revision ${to} — nothing was saved`);
+          const saved = await change(id, revision, () => store.putDocument(id, document, revision ?? now.revision, reason ?? `Back to revision ${to}`));
+          return { ...saved, ...said(changes) };
+        })
+    );
+  }
 
   define(
     'validate',

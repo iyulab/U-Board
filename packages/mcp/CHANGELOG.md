@@ -10,6 +10,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
+- `board_history` and `revert_board`: what changed in a board and why, and one step back over every change since a revision, saved as a new one. A `DocumentBoardStore` (and a board in a file) holds the last 50 revisions; its `save` is handed each as a second argument, and its `revisions` option takes back those the host kept. Changes take a `reason`, kept with the revision. With a U-Board server neither is offered.
 - `look` says when a `chart.line` is drawn nearly straight because its axis starts at zero, far from its values.
 - `LocalLooker` takes `locale` and `now` (as `renderBoard` does), and `u-board-mcp --board` takes `--locale en|ko`: the picture an assistant judges by is in the language of the board's viewers.
 
