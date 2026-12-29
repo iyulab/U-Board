@@ -6,9 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-30
+
 ### Changed
 
-- Follows `@iyulab/u-board` with words for an empty list (`empty`) and a chart split by a field (`color`), and `@iyulab/u-widgets` 0.60.
+- Follows `@iyulab/u-board` 0.61 with words for an empty list (`empty`) and a chart split by a field (`color`), and `@iyulab/u-widgets` 0.60.
 
 ### Fixed
 

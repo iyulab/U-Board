@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.61.0] - 2026-12-30
+
 ### Added
 
 - `empty` takes words: a chart, a `table`, a `list`, a `bar-list` or a `status-grid` shows them in its place while the list it reads has no
