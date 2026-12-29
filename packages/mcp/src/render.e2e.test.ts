@@ -165,6 +165,47 @@ describe('renderBoard', () => {
     expect(said[0]!.message).toContain('1 item of "zone" is not drawn');
   }, 60_000);
 
+  // A list no source answered for has no items, so nothing on the picture is marked: the report alone can tell it from an empty list.
+  describe('a part made per item of a list that was not answered', () => {
+    const listed: Board = {
+      data: {
+        level: { from: 'x', ref: 'level', fields: { value: { at: '', label: 'Level' } } },
+        things: { from: 'y', ref: 'things', list: '', key: 'id', fields: { id: {}, px: {}, py: {} } },
+      },
+      parts: { level: { as: 'stat', of: 'level', title: 'Level', value: 'value' }, m: { as: 'stat', each: 'things', title: '{{id}}', value: 'px' } },
+      layout: { kind: 'canvas', size: [720, 360], place: { level: [10, 10, 120, 80], m: { at: ['px', 'py'], frame: [0, 0, 720, 360], size: [80, 60] } } },
+    };
+    const answering = (id: string, value: unknown): Adapter => ({ id, resolve: async () => ({ value, quality: 'live' }) });
+    const x = answering('x', 7);
+
+    it('is reported when no adapter has the id its source names', async () => {
+      const { report } = await renderBoard({ board: listed, adapters: [x], width: 720, height: 360 });
+      const said = report.problems.filter(p => p.message.includes('"y"'));
+      expect(said).toHaveLength(1);
+      expect(said[0]!.message).toMatch(/^adapter "y" answered disconnected \(address\) on \d+ reads? of things: "no adapter has this id"/);
+      expect(report.quality).toEqual({ disconnected: 1 });
+    }, 60_000);
+
+    it('is counted as disconnected when its adapter does not hold the list', async () => {
+      const y: Adapter = { id: 'y', resolve: async () => ({ value: undefined, quality: 'disconnected', reason: 'address' }) };
+      const { report } = await renderBoard({ board: listed, adapters: [x, y], width: 720, height: 360 });
+      expect(report.problems.filter(p => p.message.includes('adapter "y" answered disconnected (address)'))).toHaveLength(1);
+      expect(report.quality).toEqual({ disconnected: 1 });
+    }, 60_000);
+
+    it('is neither when the list was answered and is empty', async () => {
+      const { report } = await renderBoard({ board: listed, adapters: [x, answering('y', [])], width: 720, height: 360 });
+      expect(report.problems.filter(p => p.message.includes('answered'))).toEqual([]);
+      expect(report.quality).toEqual({});
+    }, 60_000);
+
+    it('is counted once when its items are placed by key and drawn without their values', async () => {
+      const keyed: Board = { ...listed, layout: { kind: 'canvas', size: [720, 360], place: { level: [10, 10, 120, 80], m: { a: [200, 10, 80, 60], b: [300, 10, 80, 60] } } } };
+      const { report } = await renderBoard({ board: keyed, adapters: [x], width: 720, height: 360 });
+      expect(report.quality).toEqual({ disconnected: 2 });
+    }, 60_000);
+  });
+
   it('says in its report that a board with no part draws nothing, instead of reading as clean over blank paper', async () => {
     const blank: Board = { parts: {}, layout: { kind: 'grid', items: [] } };
     const { report } = await renderBoard({ board: blank, width: 480, height: 320 });

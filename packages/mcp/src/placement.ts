@@ -1,4 +1,6 @@
+import type { Board } from '@iyulab/u-board/domain';
 import type { ViewDocument } from '@iyulab/u-board/picture';
+import { placedParts } from './look-parts.js';
 
 /** What a board's picture left out that no check could see: items a canvas places by their fields that fell off it, and data a
  *  part is made per item of whose answer is no list. Both read as problems of the report — a part declared and not drawn is the
@@ -16,6 +18,15 @@ export function placementProblems(unplaced: Record<string, number> | undefined, 
       message: `"${data}" is read as an object keyed by names, not a list, so a part made per item of it ("each") makes none — read its members as the items: "members": true (or { "value": "<field>" } when they are plain values), with "key" the field their names go in`,
     })),
   ];
+}
+
+/** How many of the board's parts are made per item of a list that gave no answer (`unread`) and so have nothing on the picture: a
+ *  page that is asked how current its parts are cannot count them. One whose items are placed by key is drawn all the same — as
+ *  disconnected — and is not among these. */
+export function undrawnParts(board: Pick<Board, 'parts'>, unread: readonly string[], picture: ViewDocument): number {
+  if (unread.length === 0) return 0;
+  const drawn = placedParts(picture).map(({ id }) => id);
+  return Object.entries(board.parts ?? {}).filter(([id, part]) => part.each !== undefined && unread.includes(part.each) && !drawn.some(d => d.startsWith(`${id}/`))).length;
 }
 
 /** A picture with nothing in it — a board whose parts are none, or none placed: the photograph is blank paper, and a blank paper

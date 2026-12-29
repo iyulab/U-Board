@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A picture's report (`renderBoard`, `u-board-render`, `look` of a board in a file) says when a list was not answered. A part made per item of it (`each`) draws nothing, and the report read as if the list were empty: a source with no adapter — an id `--data` does not hold — is now named in `problems`, and the part is counted in `quality.disconnected`.
+
 ## [0.43.0] - 2026-12-28
 
 ### Changed
