@@ -45,6 +45,57 @@ describe('BoardView', () => {
     await waitFor(() => expect(document.querySelectorAll('[data-item-id], [data-node-id]').length).toBeGreaterThan(1));
   });
 
+  describe('a list that changes while the board is open', () => {
+    const drawnItems = () => [...document.querySelectorAll<HTMLElement>('[data-item-id^="pump/"]')].map(item => item.dataset.itemId);
+    const listing = (answer: () => string[] | undefined): Adapter => ({
+      id: 'plant',
+      resolve: async () => { const ids = answer(); return ids ? { value: ids.map(id => ({ id, flow: 1 })), quality: 'live' } : { value: undefined, quality: 'disconnected', reason: 'transport' }; },
+    });
+
+    it('draws an item that comes and takes away one that goes, on a board that polls', async () => {
+      let ids = ['A', 'B'];
+      const adapters = [listing(() => ids)];
+      render(<BoardView board={board} adapters={adapters} pollIntervalMs={30} ariaLabel="Pumps" />);
+      await waitFor(() => expect(drawnItems()).toEqual(['pump/A', 'pump/B']));
+      const kept = document.querySelector('[data-item-id="pump/B"]');
+      ids = ['B', 'C', 'D'];
+      await waitFor(() => expect(drawnItems()).toEqual(['pump/B', 'pump/C', 'pump/D']));
+      expect(document.querySelector('[data-item-id="pump/B"]')).toBe(kept);
+      ids = [];
+      await waitFor(() => expect(drawnItems()).toEqual([]));
+    });
+
+    it('keeps the items while the source does not answer, and follows it once it does', async () => {
+      let ids: string[] | undefined = ['A', 'B'];
+      let refused = 0;
+      const adapters = [listing(() => { if (!ids) refused += 1; return ids; })];
+      render(<BoardView board={board} adapters={adapters} pollIntervalMs={30} ariaLabel="Pumps" />);
+      await waitFor(() => expect(drawnItems()).toEqual(['pump/A', 'pump/B']));
+      ids = undefined;
+      await waitFor(() => expect(refused).toBeGreaterThan(6));
+      expect(drawnItems()).toEqual(['pump/A', 'pump/B']);
+      expect(document.querySelector('[data-unread]')).toBeNull();
+      ids = ['A'];
+      await waitFor(() => expect(drawnItems()).toEqual(['pump/A']));
+    });
+
+    it('is not drawn again while the list has the same items, whatever their values', async () => {
+      let flow = 0;
+      const source: Adapter = { id: 'plant', resolve: async () => ({ value: [{ id: 'A', flow: (flow += 1) }], quality: 'live' }) };
+      const adapters = [source];
+      let reads = 0;
+      const counted: Adapter = { id: 'other', resolve: async () => ({ value: (reads += 1), quality: 'live' }) };
+      const both: Board = { ...board, data: { ...board.data, once: { from: 'other', path: '/x' } }, parts: { ...board.parts, once: { as: 'stat', of: 'once', show: 'v' } }, layout: { kind: 'grid', items: ['pump', 'once'] } };
+      const all = [...adapters, counted];
+      render(<BoardView board={both} adapters={all} pollIntervalMs={100} ariaLabel="Pumps" />);
+      await waitFor(() => expect(drawnItems()).toEqual(['pump/A']));
+      reads = 0;
+      await new Promise(resolve => setTimeout(resolve, 450));
+      // One read a poll: a picture made anew would have read every part once more.
+      expect(reads).toBeLessThanOrEqual(5);
+    });
+  });
+
   it('reads again when the host passes other adapters, and not when it passes the same ones — the way a host carries a value it chose to the source', async () => {
     let reads = 0;
     // An adapter bound to what the host chose (a point in time, say): another choice is another adapter.

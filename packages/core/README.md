@@ -95,7 +95,7 @@ import { BoardView } from '@iyulab/u-board/viewer';
 </div>;
 ```
 
-It draws the board through its picture, reading which items each list has when the board opens and whenever the board
+It draws the board through its picture, reading which items each list has when the board opens, on each poll (`pollIntervalMs`) and whenever the board
 changes; pass the same board object until it changes. `pictureOf(board, readerOf(adapters))` (from
 `@iyulab/u-board/domain`) makes that picture on its own. `ViewerPage` draws a picture made elsewhere as given — the one
 a U-Board server answers with a board — and takes the same props as `BoardView` otherwise.

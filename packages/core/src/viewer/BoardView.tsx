@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Adapter, QualityReason } from '../adapter.js';
 import { placedIn, type ViewDocument } from '../view-document.js';
 import type { Board } from '../board/types.js';
-import { drawBoard, readerOf } from '../board/draw.js';
+import { drawBoard, readerOf, type ValueReader } from '../board/draw.js';
 import { toViewDocument } from '../board/picture.js';
 import { ViewerPage, type ViewerPageProps } from './ViewerPage.js';
 import { PENDING_AGAIN_MS } from './useResolvedDocument.js';
@@ -18,6 +18,24 @@ function withChoices(given: Record<string, string>, chosen: Readonly<Record<stri
 
 /** How long (ms) a list that lays the board out may take before the board is drawn without it. */
 const DRAW_WAITING_AFTER_MS = 200;
+
+/** `read`, giving the last answer again when there is none now: a source that stops answering has not taken its items away — the
+ *  parts made of them stay and say themselves that their values are not current. `asked` is whether anything has been read. */
+function remembering(read: ValueReader): { read: ValueReader; asked: () => boolean } {
+  const last = new Map<string, Awaited<ReturnType<ValueReader>>>();
+  let asked = false;
+  return {
+    asked: () => asked,
+    read: async (adapter, ref) => {
+      asked = true;
+      const key = JSON.stringify([adapter, ref]);
+      const answer = await read(adapter, ref);
+      if (answer.value === undefined) return last.get(key) ?? answer;
+      last.set(key, answer);
+      return answer;
+    },
+  };
+}
 
 /** What stands for the items of a list that has not answered. */
 const UNKNOWN_ITEM = '…';
@@ -41,8 +59,9 @@ function pictureWaiting(board: Board, variables: Record<string, string>): ViewDo
 }
 
 export interface BoardViewProps extends Omit<ViewerPageProps, 'document' | 'onVariable'> {
-  /** The board to show, drawn from its picture, made here with `adapters`: a grid laying out a part per item of a list reads which items the
-   *  list has when the board opens. A list that gives no answer then is said above the board and, with `pollIntervalMs`, asked for again — within seconds, with or without it, while its source is still being read. Pass the same object until the board changes: each new one is drawn again,
+  /** The board to show, drawn from its picture, made here with `adapters`: a part made per item of a list
+   *  (`each`) stands for the items the list has when the board opens and, with `pollIntervalMs`, follows it: an item that comes is drawn, one that goes is taken away,
+   *  and the choices made on the board stay. While the list's source does not answer, the items it last had stay. A list that has given no answer yet is said above the board and, with `pollIntervalMs`, asked for again — within seconds, with or without it, while its source is still being read. Pass the same object until the board changes: each new one is drawn again,
    *  the one before it on screen until then — give another board another `key`, so that it does not stand in for it. Until its first values come, a board shows its parts waiting in their places.
    *  `adapters` (see `ViewerPageProps`) is read the same way: another array reads again, the same one does not. */
   board: Board;
@@ -74,21 +93,34 @@ export function BoardView({ board, adapters, variables, onVariable, ...rest }: B
     setChosen(now => ({ board, values: { ...(now.board === board ? now.values : {}), [variable]: { value, over: variables?.[variable] } } }));
     onVariable?.(choice);
   };
-  const { pollIntervalMs } = rest;
+  const { pollIntervalMs, onBoardState } = rest;
+  // Whether the picture on screen has had its values.
+  const valued = useRef(false);
   useEffect(() => {
     let current = true;
     let again: ReturnType<typeof setTimeout> | undefined;
-    const draw = (before?: string): Promise<void> => drawBoard(board, read, { variables: given }).then(
+    const lists = remembering(read);
+    const draw = (before?: { picture: string; unread: string }): Promise<void> => drawBoard(board, lists.read, { variables: given }).then(
       ({ picture, unread }) => {
         if (!current) return;
-        // While the same lists give no answer the board on screen stays: a picture made again would be the same one, read from the start.
-        const waiting = JSON.stringify(Object.entries(unread));
-        if (waiting !== before) setDrawn({ board, picture, unread });
+        // The board on screen stays while its lists have the items they had: the same picture made again would be read from the start.
+        const made = { picture: JSON.stringify(picture), unread: JSON.stringify(Object.entries(unread)) };
+        // One that only follows its lists waits for the values of the one before it — replaced faster than its sources answer, a board would never show any.
+        const next = made.unread !== before?.unread || (made.picture !== before.picture && valued.current) ? made : before;
+        if (next !== before) {
+          valued.current = false;
+          setDrawn({ board, picture, unread });
+        }
         const reading = Object.values(unread).includes('pending');
         const after = reading ? Math.min(PENDING_AGAIN_MS, pollIntervalMs ?? PENDING_AGAIN_MS) : pollIntervalMs;
-        if (Object.keys(unread).length > 0 && after) again = setTimeout(() => void draw(waiting), after);
+        if (lists.asked() && after) again = setTimeout(() => void draw(next), after);
       },
-      (e: unknown) => { if (current) setDrawn({ board, error: e instanceof Error ? e.message : String(e) }); }
+      (e: unknown) => {
+        if (!current) return;
+        // Items a board cannot be drawn with leave the one on screen, and are asked for again.
+        if (before === undefined) setDrawn({ board, error: e instanceof Error ? e.message : String(e) });
+        else if (pollIntervalMs) again = setTimeout(() => void draw(before), pollIntervalMs);
+      }
     );
     void draw();
     return () => {
@@ -115,7 +147,7 @@ export function BoardView({ board, adapters, variables, onVariable, ...rest }: B
   return (
     <>
       {missing.length > 0 && <p role="status" data-unread={Object.keys(drawn!.unread!).join(' ')} style={ABOVE_BOARD_STYLE}>{missing.join(' · ')}</p>}
-      <ViewerPage document={picture} adapters={waiting?.adapters ?? adapters} {...rest} onVariable={choose} />
+      <ViewerPage document={picture} adapters={waiting?.adapters ?? adapters} {...rest} onBoardState={state => { valued.current = true; onBoardState?.(state); }} onVariable={choose} />
     </>
   );
 }

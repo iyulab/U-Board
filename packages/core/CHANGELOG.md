@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With `pollIntervalMs`, `BoardView` follows the lists its parts are made from (`each`) while the board is open: an item that comes is drawn, one that goes is taken away, and a place read from an item's fields moves with them. It read each list once, so a new item was never drawn and one the source no longer had stayed as `disconnected`. The choices made on the board stay, and so do the items while the source does not answer.
+
 ## [0.58.0] - 2026-12-28
 
 ### Added

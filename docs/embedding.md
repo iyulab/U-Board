@@ -144,8 +144,9 @@ Whoever may call `save` may change the board; put your own permission check in f
 ## An open board: staying current and moving around
 
 `ViewerPage` reads a board's data once, when the board opens. Give it `pollIntervalMs` and it reads again on that interval, so the values and
-their connection quality stay current. A read that has not finished within twice the interval shows the board as not updating, so no value
-claims to be current; a page that was hidden and is shown again reads again at once, after a random wait of up to three seconds (or the
+their connection quality stay current — and `BoardView` follows its lists: a part made per item (`each`) is drawn for an item that comes and
+taken away with one that goes. A read that has not finished within twice the interval shows the board as not updating, so no value
+claims to be current: the board says so once, with the time, and its parts show their last values drained of colour. A page that was hidden and is shown again reads again at once, after a random wait of up to three seconds (or the
 interval, if that is shorter) so a screenful of pages coming back together does not ask a source in the same instant. A refresh leaves the
 reader's pan and zoom where they are.
 
