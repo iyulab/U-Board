@@ -59,6 +59,8 @@ export interface SourceSummary {
   attribution?: { text: string; url?: string };
   /** The paths it answers and what each holds, as its owner wrote them. */
   description?: string;
+  /** The paths it answers, when a host lists them. */
+  paths?: string[];
   /** Where it says, in an answer it gives with success, that it failed. */
   sourceError?: SourceError;
   /** The document it publishes about itself, which `describe_source` reads: its kind, and where it is under the base URL. */

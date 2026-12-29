@@ -1,8 +1,9 @@
-import { applyJsonPatch, toViewDocument, type Board } from '@iyulab/u-board/domain';
+import { applyJsonPatch, pictureOf, readerOf, toViewDocument, type Board } from '@iyulab/u-board/domain';
 import { checkBoard, emptyBoard } from '@iyulab/u-board/check';
 import type { ViewDocument, ViewKind } from '@iyulab/u-board/picture';
 import { UBoardApiError, type Saved, type SavedBoard } from './client.js';
 import { REVISION_LIMIT, type BoardRevision } from './history.js';
+import { storeSources, type BoardSource, type StoreSources } from './sources.js';
 import type { BoardStore } from './store.js';
 
 /** The id the one board of a document goes by — a tool that is given none means it. */
@@ -24,8 +25,11 @@ export interface DocumentBoardOptions {
   /** Revisions made before this store was opened, as `save` handed them over, so an assistant can say what changed and go back past the
    *  start of a conversation. Left out, the store knows those made while it is open. It holds the last 50. */
   revisions?: readonly BoardRevision[];
+  /** The data the board can read: the adapters the host's viewer is given, each with what to call it. With them the tools list and sample
+   *  the sources, a change is answered with the names it reads by that the data does not have, and the board's picture has its items. */
+  sources?: readonly BoardSource[];
   /** Draws a board from the values the host can read — what its `picture` is when the host holds data for it (a snapshot of what its
-   *  sources answer), so a part made per item of a list has its items. Left out, a board is drawn with no data. */
+   *  sources answer), so a part made per item of a list has its items. Left out, it is drawn from `sources`, and without them with no data. */
   pictureOf?: (board: Board) => Promise<ViewDocument>;
 }
 
@@ -33,8 +37,9 @@ export interface DocumentBoardOptions {
  * One board the host keeps, offered to the board tools as a store: what an app that has no U-Board server hands an
  * assistant to draw a board in. Every change is checked as a server would check it before it is kept — a refused change
  * leaves the board as it was, with the issues at their paths — and answered with the new revision and advice. It holds
- * one board, so a tool needs none named. There are no data sources and no data: the assistant lays a board out and checks
- * it, and what the board reads is the business of whoever draws it with real data. Nothing here needs Node.
+ * one board, so a tool needs none named. Given `sources`, the assistant can see what data there is and is told of a name the data does not
+ * have; without them it lays a board out and checks it, and what the board reads is the business of whoever draws it with real data.
+ * Nothing here needs Node.
  */
 export class DocumentBoardStore implements BoardStore {
   readonly soleBoard = DOCUMENT_BOARD_ID;
@@ -44,6 +49,8 @@ export class DocumentBoardStore implements BoardStore {
   private readonly save: (document: Board, revision: BoardRevision) => Promise<void>;
   /** The revisions held, oldest first; the last is the board as it is. */
   private held: readonly BoardRevision[];
+  readonly listSources?: StoreSources['listSources'];
+  readonly resolve?: StoreSources['resolve'];
   private readonly pictureOf: ((board: Board) => Promise<ViewDocument>) | undefined;
   /** Changes go one after another: two arriving together never read the same revision. */
   private queue: Promise<unknown> = Promise.resolve();
@@ -55,7 +62,9 @@ export class DocumentBoardStore implements BoardStore {
     this.name = options.name ?? DOCUMENT_BOARD_ID;
     this.revision = options.revision ?? 1;
     this.save = options.save ?? (async () => {});
-    this.pictureOf = options.pictureOf;
+    const { sources } = options;
+    if (sources) Object.assign(this, storeSources(sources));
+    this.pictureOf = options.pictureOf ?? (sources && (board => pictureOf(board, readerOf(sources.map(source => source.adapter)))));
     const past = (options.revisions ?? []).filter(kept => kept.revision < this.revision).sort((a, b) => a.revision - b.revision);
     // The board as it is may be among those handed over, with when and why it was made.
     const now = options.revisions?.find(kept => kept.revision === this.revision);

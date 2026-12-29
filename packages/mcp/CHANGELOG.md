@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `DocumentBoardStore` takes `sources`: the adapters the host's viewer reads through, each with a name, a description and the paths it answers. With them `list_sources` and `sample_source` are offered, the board's picture has its items without a `pictureOf`, and a changed or checked board is advised of the names it reads by that the data does not have — a source, a path, a list, a key, a `where`, a field, a table's column, an item — each at the place it is written. It is advice, never a refusal: an item may come later. A field only some items have, an empty list and a source that cannot be reached are not spoken of.
+- `u-board-mcp --board` with `--data` gives the assistant those answers as sources, so a board in a file has the same.
+
+### Changed
+
+- `standing`, in the answer of a change, counts the advice about data that stood before it as well.
+
 ## [0.44.0] - 2026-12-29
 
 ### Added

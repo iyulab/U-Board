@@ -4,6 +4,7 @@ import type { ViewDocument } from '@iyulab/u-board/picture';
 import type { Looker, LookRequest, LookResult } from './look.js';
 import { drawBoard, type RenderBoardOptions } from './render.js';
 import { snapshotAdapters } from './render-cli.js';
+import type { BoardSource } from './sources.js';
 import type { BoardStore } from './store.js';
 
 /** What the sources of a board answer, kept in a file: `{ "<source id>": { "<path>": <the body that source answered> } }` — the
@@ -29,6 +30,11 @@ export async function readAnswers(path: string): Promise<Answers> {
  *  part made per item of a list has its items. */
 export function pictureWith(answers: Answers): (board: Board) => Promise<ViewDocument> {
   return board => pictureOf(board, readerOf(snapshotAdapters(answers, Date.now())));
+}
+
+/** The sources `answers` stands for, for the tools that list and sample them: each with the paths it holds an answer for. */
+export function sourcesFrom(answers: Answers): BoardSource[] {
+  return snapshotAdapters(answers, Date.now()).map(adapter => ({ adapter, paths: Object.keys(answers[adapter.id]!) }));
 }
 
 /** How the picture is drawn, so that it is the one the board's viewers have: each as `renderBoard` takes it. */

@@ -4,7 +4,7 @@ import { UBoardClient } from './client.js';
 import { DocumentStore } from './document-store.js';
 import { createServer } from './server.js';
 import { BrowserLooker } from './look.js';
-import { LocalLooker, pictureWith, readAnswers } from './look-local.js';
+import { LocalLooker, pictureWith, readAnswers, sourcesFrom } from './look-local.js';
 import { startOf } from './start.js';
 
 // Against a U-Board server — where it is, and the workspace API token to reach it with (console → workspace settings →
@@ -28,7 +28,7 @@ if (start.mode === 'server') {
   let answers: Awaited<ReturnType<typeof readAnswers>> | undefined;
   try {
     answers = start.data !== undefined ? await readAnswers(start.data) : undefined;
-    store = await DocumentStore.open(start.path, start.kind, answers ? { pictureOf: pictureWith(answers) } : {});
+    store = await DocumentStore.open(start.path, start.kind, answers ? { pictureOf: pictureWith(answers), sources: sourcesFrom(answers) } : {});
   } catch (error) {
     console.error(`u-board-mcp: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);

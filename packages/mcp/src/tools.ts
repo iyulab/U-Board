@@ -5,7 +5,8 @@ import { lintViewDocument, placedAt, type ViewDocument } from '@iyulab/u-board/p
 import { type Board } from '@iyulab/u-board/domain';
 import { checkBoard, sourceAdvice } from '@iyulab/u-board/check';
 import { UBoardApiError, type ResolveRef, type Saved, type SavedBoard } from './client.js';
-import { isWorkspaceStore, type BoardStore, type WorkspaceStore } from './store.js';
+import { dataAdvice, type Answered } from './sources.js';
+import { isWorkspaceStore, sourcesOf, type BoardStore, type WorkspaceStore } from './store.js';
 import { describeTopic, TOPICS } from './describe.js';
 import { shapeOf } from './shape.js';
 import { emptyProblems, placementProblems } from './placement.js';
@@ -14,8 +15,8 @@ import { boardChanges, type BoardChange, type BoardRevision } from './history.js
 import type { Looker } from './look.js';
 import { LEFT_OUT_NOTE, withFiles, withoutFiles } from './embedded.js';
 
-/** How many new pieces of layout advice a change is answered with, one by one. */
-const LAYOUT_ADVICE_LIMIT = 30;
+/** How many new pieces of advice of a sort — on the layout, on the data — a change is answered with, one by one. */
+const ADVICE_LIMIT = 30;
 
 /** What a tool answers: compact JSON text, and for `look` a picture with it — the shape an MCP tool result takes. */
 export type ToolResult = { content: Array<{ type: 'text'; text: string } | { type: 'image'; data: string; mimeType: string }>; isError?: boolean };
@@ -36,7 +37,7 @@ function failed(error: unknown): ToolResult {
       error.status === 403 && error.body.code === 'CREDENTIALS_IN_CONSOLE' ? 'Credentials are entered by a person in the console, never here.' :
       error.body.code === 'NO_DESCRIPTION_DOCUMENT' ? 'This source names no description document, so it has no catalog. Its owner can name one in the console; until then its own description (list_sources) and sample_source say what it answers.' :
       error.body.code === 'DESCRIPTION_UNREADABLE' ? 'The source did not give its description document — the message says why. Its owner fixes the document’s path or the source’s credential in the console.' :
-      error.status === 404 ? 'Nothing in this workspace has that id — list_boards and list_sources give the ids.' :
+      error.status === 404 && error.body.message === undefined ? 'Nothing in this workspace has that id — list_boards and list_sources give the ids.' :
       error.body.code === 'INVALID_DOCUMENT' ? 'Fix each issue at its path; describe("rules") says what goes there, describe("kind:<name>") what a kind takes.' :
       undefined;
     return { content: [{ type: 'text', text: JSON.stringify({ status: error.status, ...withoutFiles(error.body).value, ...(hint && { hint }) }) }], isError: true };
@@ -222,11 +223,13 @@ const CHANGES_BOARD: ToolHints = { destructiveHint: true };
 const CHANGES_SAID = 30;
 const REVISIONS_SAID = 20;
 
-/** The tools that need a store that is a whole workspace: the boards' list and lifecycle, what a board shows now, and the
- *  data sources. A document on its own has one board and no sources, so it offers the rest. */
+/** The tools that need a store that is a whole workspace: the boards' list and lifecycle, what a board shows now, and the making and
+ *  describing of data sources. A document on its own has one board, so it offers the rest. */
 const WORKSPACE_TOOLS: ReadonlySet<string> = new Set([
-  'list_boards', 'board_state', 'create_board', 'delete_board', 'rename_board', 'list_sources', 'sample_source', 'describe_source', 'create_source',
+  'list_boards', 'board_state', 'create_board', 'delete_board', 'rename_board', 'describe_source', 'create_source',
 ]);
+/** The tools that need a store with data sources to read: a workspace, or a document whose host gave it some. */
+const SOURCE_TOOLS: ReadonlySet<string> = new Set(['list_sources', 'sample_source']);
 
 /** What an assistant does about a connection reason that names no cause of its own — said once beside the parts, for the
  *  reasons that appear. The server says why a part is disconnected in a word; these say where to look. */
@@ -269,6 +272,11 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
   // The tools in WORKSPACE_TOOLS are offered only with a store that is a whole workspace on a server (the filter at the
   // end) — so in them `client` is one.
   const client = store as WorkspaceStore;
+  const sources = sourcesOf(store);
+  // A document's own host answers from what it holds; a workspace's sources are requests to elsewhere, not made for the sake of advice.
+  const heldData = isWorkspaceStore(store) ? undefined : sources;
+  /** The names a valid board reads by that its data does not have. Never in the way: what cannot be found out is not said. */
+  const adviceOnData = async (board: unknown, answered?: Answered) => (heldData ? await dataAdvice(board as Board, heldData, answered).catch(() => []) : []);
   // A store with one board needs none named. (Typed as it is for a workspace: the tools that read it as required are not
   // offered with a store of one board — `which` gives the id to the ones that are.)
   const boardId = (store.soleBoard === undefined ? boardIdSchema : boardIdSchema.optional().describe('The board id — leave it out: there is one board.')) as typeof boardIdSchema;
@@ -278,26 +286,36 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
     return id;
   };
   /**
-   * What a change that was saved is answered with: the advice saving gave, and the advice about the layout `look` gives — parts
-   * drawn over one another, a text under a part. That is read from the board's picture and needs no drawing, so the writer learns
+   * What a change that was saved is answered with: the advice saving gave, the names it reads by that the data does not have, and the
+   * advice about the layout `look` gives — parts drawn over one another, a text under a part. That is read from the board's picture and needs no drawing, so the writer learns
    * of an overlap in the answer of the change that made it, not a turn later in a picture. A read that fails after the save leaves
    * the answer as saving gave it: the change is kept either way. What the board was already advised of `before` the change is counted
    * and not said again: a drawing with things placed over it on purpose would otherwise be told so in the answer of every change.
    */
-  const withLayoutAdvice = async (id: string, saved: Saved, before: SavedBoard | undefined): Promise<Saved & { standing?: string }> => {
+  const withAdvice = async (id: string, saved: Saved, before: SavedBoard | undefined): Promise<Saved & { standing?: string }> => {
     try {
       const word = (a: { path?: string; message: string }) => `${a.path}\n${a.message}`;
       const adviceOn = ({ document, picture }: SavedBoard) => lintViewDocument(picture, { geometryLimit: Infinity }).map(a => inBoard(document, picture, a));
       const known = new Set(saved.advice.map(word));
       const stood = new Set(before === undefined ? [] : adviceOn(before).map(word));
-      const layout = adviceOn(await store.getBoard(id)).filter(a => !known.has(word(a)));
-      const fresh = layout.filter(a => !stood.has(word(a)));
-      const more = fresh.length - LAYOUT_ADVICE_LIMIT;
-      const standing = layout.length - fresh.length;
+      const now = await store.getBoard(id);
+      // Both readings are of what the sources answer now, asked once: a name is new when the change wrote it, not when a value moved.
+      const answered: Answered = new Map();
+      const [data, dataBefore] = await Promise.all([adviceOnData(now.document, answered), before && adviceOnData(before.document, answered)]);
+      for (const a of dataBefore ?? []) stood.add(word(a));
+      const layout = adviceOn(now);
+      const fresh = (all: typeof layout, path: string) => {
+        const said = all.filter(a => !known.has(word(a)) && !stood.has(word(a)));
+        const more = said.length - ADVICE_LIMIT;
+        return [...said.slice(0, ADVICE_LIMIT), ...(more > 0 ? [{ path, message: `and ${more} more like these — ${looker ? 'look' : 'validate'} says what stands` }] : [])];
+      };
+      const added = [...fresh(data, '/data'), ...fresh(layout, '/layout')];
+      const standing = [...data, ...layout].filter(a => !known.has(word(a)) && stood.has(word(a))).length;
+      const about = data.some(a => stood.has(word(a))) ? 'advice' : 'layout advice';
       return {
         ...saved,
-        ...(fresh.length > 0 && { advice: [...saved.advice, ...fresh.slice(0, LAYOUT_ADVICE_LIMIT), ...(more > 0 ? [{ path: '/layout', message: `and ${more} more like these — look says what stands` }] : [])] }),
-        ...(standing > 0 && { standing: `${standing} ${standing === 1 ? 'piece' : 'pieces'} of layout advice from before this change still ${standing === 1 ? 'stands' : 'stand'} — look says ${standing === 1 ? 'it' : 'them'}` }),
+        ...(added.length > 0 && { advice: [...saved.advice, ...added] }),
+        ...(standing > 0 && { standing: `${standing} ${standing === 1 ? 'piece' : 'pieces'} of ${about} from before this change still ${standing === 1 ? 'stands' : 'stand'} — look says ${standing === 1 ? 'it' : 'them'}` }),
       };
     } catch {
       return saved;
@@ -442,7 +460,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           const next = fromBundle(withEdits({ ...all, ...withFiles(files, all) }, withFiles(edits ?? [], all)));
           try {
             // on the revision the files were read at, unless the caller names one: the merge is of what was there
-            return await withLayoutAdvice(id, await change(id, revision, () => store.putDocument(id, next, revision ?? found.revision, reason)), found);
+            return await withAdvice(id, await change(id, revision, () => store.putDocument(id, next, revision ?? found.revision, reason)), found);
           } catch (error) {
             if (error instanceof UBoardApiError && error.body.issues) error.body.issues = error.body.issues.map(issue => ({ ...issue, file: whereIs(next, issue.path).file }));
             throw error;
@@ -566,7 +584,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
             changed.set(pointer, text.slice(0, first) + replacement + text.slice(first + old.length));
           });
           const patch = [...changed].map(([path, value]) => ({ op: 'replace' as const, path, value }));
-          return withLayoutAdvice(id, await change(id, revision, () => store.patchDocument(id, patch, revision ?? found.revision, reason)), found);
+          return withAdvice(id, await change(id, revision, () => store.patchDocument(id, patch, revision ?? found.revision, reason)), found);
         })
     );
   }
@@ -586,7 +604,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
       // What saving advised stands until it is fixed: the picture's last word must not read as «nothing wrong» over it.
       // Up close, every layout finding is read before keeping the part's own — a fold past the limit would hide some.
       const layout = lintViewDocument(picture, focus ? { geometryLimit: Infinity } : {}).map(a => inBoard(read, picture, a));
-      const advice = [...checkBoard(read).advice, ...layout].filter(a => !focus || concerns(a, focus));
+      const advice = [...checkBoard(read).advice, ...(await adviceOnData(read)), ...layout].filter(a => !focus || concerns(a, focus));
       // A folded line stands for the findings it counts.
       const left = advice.reduce((n, a) => n + ((a as { count?: number }).count ?? 1), 0);
       // What went wrong while drawing is the whole board's; up close, only the part's — as its advice is.
@@ -619,7 +637,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
         const whole = withFiles(patch, before);
         const kept = await change(id, revision, () => store.patchDocument(id, before === undefined ? whole : completePatch(before, whole) as typeof patch, revision, reason));
         const gone = before === undefined ? [] : overwritten(before, (await read())?.document, patch);
-        const saved = await withLayoutAdvice(id, gone.length > 0 ? { ...kept, advice: [...gone, ...kept.advice] } : kept, found);
+        const saved = await withAdvice(id, gone.length > 0 ? { ...kept, advice: [...gone, ...kept.advice] } : kept, found);
         if (!look || !draw) return ok(saved);
         // The change is kept either way: a picture that could not be taken leaves the answer as saving gave it, and says so.
         try {
@@ -706,9 +724,10 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           candidate = patch ? applyJsonPatch(current.document, completePatch(current.document, withFiles(patch, current.document)) as typeof patch) : current.document;
         }
         const { issues, advice } = withoutFiles(checkBoard(candidate)).value;
-        // As saving advises: a read whose source is not one of the workspace's. A board in a file has no workspace, so no source is
-        // unknown to it — advising there would only call every read wrong.
+        // As saving advises: a read whose source is not one of the workspace's, or a name the data a host holds does not have. A board with
+        // no sources has none unknown to it — advising there would only call every read wrong.
         if (issues.length === 0 && isWorkspaceStore(store)) advice.push(...sourceAdvice(candidate as Board, await store.listSources()));
+        if (issues.length === 0) advice.push(...(await adviceOnData(candidate)));
         // A check of a change to a board saves nothing: say so, with the revision the change is to be sent on — a
         // writer that took the check for the save sends the next patch on a revision the board never reached.
         const unsaved = revision !== undefined && issues.length === 0 && { next: `nothing is saved yet — send this patch with patch_board, on revision ${revision}` };
@@ -749,8 +768,9 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
   define(
     'list_sources',
     {
-      description:
-        "The workspace's data sources: id (a data read's `from`), name, the description its owner wrote — the paths it answers and what each holds — and, for one called over HTTP, its base URL and how it authenticates; for one that answers what is stored (`static`), the paths it has answers at and whether they are example data (`sample`). Never a credential.",
+      description: heldData
+        ? "The data sources this board can read: id (a data read's `from`), name, what each answers in words, and the paths it answers where they are listed. sample_source shows an answer's shape."
+        : "The workspace's data sources: id (a data read's `from`), name, the description its owner wrote — the paths it answers and what each holds — and, for one called over HTTP, its base URL and how it authenticates; for one that answers what is stored (`static`), the paths it has answers at and whether they are example data (`sample`). Never a credential.",
       inputSchema: z.strictObject({}),
       annotations: READS_RECORDS,
     },
@@ -892,7 +912,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
       })
   );
 
-  const offeredTools = isWorkspaceStore(store) ? tools : tools.filter(tool => !WORKSPACE_TOOLS.has(tool.name));
+  const offeredTools = isWorkspaceStore(store) ? tools : tools.filter(tool => !WORKSPACE_TOOLS.has(tool.name) && (sources !== undefined || !SOURCE_TOOLS.has(tool.name)));
   offered = new Set(offeredTools.map(tool => tool.name));
   return offeredTools;
 }

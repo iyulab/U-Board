@@ -50,7 +50,7 @@ In a client's JSON configuration:
 | `delete_board` | Deletes a board for good (marked destructive, so a client can ask first). A data source is removed in the console. |
 | `validate` | Checks a board, a board with a patch, or — with neither — the board as it is saved, without saving. |
 | `look` | A picture of a saved board as its viewers see it, with what went wrong while drawing and notes on its design; `focus` one part (`/parts/<id>`), or `appearance` the other paper. Needs Chrome or Edge on this computer, or `UBOARD_BROWSER`. Against a file (`--board`) it draws that board here, with no server. |
-| `list_sources` | The workspace's data sources — never a credential; a static one with the paths it answers and whether its answers are example data. |
+| `list_sources` | The workspace's data sources — never a credential; a static one with the paths it answers and whether its answers are example data. Offered for one board too when its host gives it `sources`, or `--data`. |
 | `sample_source` | What a source's response looks like: each value's JSON Pointer, type and example, and the fields that tell a list's items apart. |
 | `create_source` | A data source that needs no credential — an API, or one that answers what is stored in it by path (example values when no source has them yet); one that needs a credential is made by a person in the console. |
 
@@ -90,10 +90,10 @@ The page is one file of about 2 MB (the viewer with its chart and form parts ins
 
 ### A board in a file
 
-`u-board-mcp --board board.json [--kind grid|canvas] [--data answers.json] [--locale en|ko]` works on one board kept in a file, with no server and no data
-sources (the file is made when it is not there). `look` draws the board in a browser on this computer. A board that reads values draws them
+`u-board-mcp --board board.json [--kind grid|canvas] [--data answers.json] [--locale en|ko]` works on one board kept in a file, with no server
+(the file is made when it is not there). `look` draws the board in a browser on this computer. A board that reads values draws them
 from `--data`, the answers of its sources: `{ "<source id>": { "<path>": <the body that source answered> } }`, the file `u-board-render --data`
-takes; without it a part made per item of a list draws no item, and a value is drawn as not read. `--locale` is the language dates, numbers
+takes. The assistant can then list and sample those sources, and is told of a name the board reads by that they do not have. Without it a part made per item of a list draws no item, and a value is drawn as not read. `--locale` is the language dates, numbers
 and notices are drawn in. `--data` is for a file, not a server.
 
 ## In your own app
@@ -109,6 +109,7 @@ const store = new DocumentBoardStore(await loadBoardFromMyDatabase(), {
   name: 'Line 3',
   revision: row.revision,
   save: (document, revision) => saveBoardToMyDatabase(document, revision), // rejects → the change is undone and the model is told
+  sources: [{ adapter: myAdapter, name: 'Plant', description: 'GET /pumps — one row per pump, by id', paths: ['/pumps'] }], // optional: the data it may read
   revisions: await loadRevisionsFromMyDatabase(), // optional: what `save` was handed before, so an undo reaches past this conversation
 });
 const tools = boardTools(store); // get_board, patch_board, edit_text, validate, describe …
@@ -119,8 +120,13 @@ The store holds the last 50 revisions. `save` is handed each one — its number,
 board — and `revisions` takes back what your app kept of them. With these the model answers «what did you change?» with `board_history` and
 «undo that» with `revert_board`: one step back over every change since a revision, saved as a new one, so an undo can be undone.
 
+`sources` are the adapters you give the viewer, each with what to call it; a data read's `from` is the adapter's `id`. The model lists them with
+`list_sources` and sees what a path answers with `sample_source` (your adapter is asked for `{ path }` alone and answers the whole response), and
+the picture has its items. A name the board reads by that the data does not have — a source, a path, a list, a field, a column, an item — comes back as
+advice at the place it is written; the change is kept, since an item may come later. A source that cannot be reached is not advised of.
+
 A store that holds one board is offered the tools about that board; a store that is a whole workspace on a U-Board server
-(`UBoardClient`) is offered the ones about lists and data sources too. Draw the saved board with `@iyulab/u-board/viewer` for the people who
+(`UBoardClient`) is offered the ones about lists of boards and making data sources too. Draw the saved board with `@iyulab/u-board/viewer` for the people who
 only read it, and write the board's data side — what each `of` reads — as an adapter of your own.
 
 ### A board as a picture

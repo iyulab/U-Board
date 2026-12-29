@@ -63,9 +63,10 @@ ${JSON_PATCH}
 
 /** The workflow for one board kept in a file: no list of boards, no sources; a picture of it when the tools can draw one. */
 function documentWorkflow(offered: ReadonlySet<string>): string {
+  const sources = offered.has('list_sources');
   return `# Changing the board with these tools
 
-This is one board, kept in a file — no U-Board server, so no list of boards and no data sources: the board is laid out and checked here${offered.has('look') ? ', and look draws it' : ', not drawn'}. Tools that need a server are not offered.
+This is one board, kept ${sources ? 'by its host — no U-Board server, so no list of boards; list_sources says what data it can read' : 'in a file — no U-Board server, so no list of boards and no data sources'}: the board is laid out and checked here${offered.has('look') ? ', and look draws it' : ', not drawn'}. Tools that need a server are not offered.
 
 ## Workflow
 1. get_board({ pointer }) — read only the part you need ("/parts/pump", "/layout"); note its revision. A new board is empty: no parts, an empty layout.
@@ -74,16 +75,23 @@ This is one board, kept in a file — no U-Board server, so no list of boards an
    Each save is a new revision. Only a save changes the board: one written out in your answer is not on it.
 4. Read the answer: the new revision and advice — act on it. A 412: someone saved since — get_board, patch again.
 5. validate({ document } | { patch }) checks without saving, exactly as saving does; validate({}) checks the board as it is saved.
-${offered.has('look') ? '6. After a change, patch_board with look: true — saved and drawn in one call: a picture as viewers see it, what went wrong while drawing, and the advice that still stands: parts over one another, a part past the edge, a part that drew nothing. Fix what you see, then judge the picture as a strict art director (rules, "The look") and fix its three weakest things — a clean report is not yet a good board; look({ focus }) shows one part up close (a refused patch leaves the last revision, and draws nothing). Values are drawn only if the person gave the answers of the sources when starting; with none, a part made per item of a list draws no item.\n' : ''}
+${offered.has('look') ? '6. After a change, patch_board with look: true — saved and drawn in one call: a picture as viewers see it, what went wrong while drawing, and the advice that still stands: parts over one another, a part past the edge, a part that drew nothing. Fix what you see, then judge the picture as a strict art director (rules, "The look") and fix its three weakest things — a clean report is not yet a good board; look({ focus }) shows one part up close (a refused patch leaves the last revision, and draws nothing).' + (sources ? '' : ' Values are drawn only if the person gave the answers of the sources when starting; with none, a part made per item of a list draws no item.') + '\n' : ''}
 ${JSON_PATCH}
 
 ## Sources
-- A data read's \`from\` names the source the board will read through once it is on a U-Board server, and its \`path\` is the request
+${sources ? HELD_SOURCES : NO_SOURCES}`;
+}
+
+const HELD_SOURCES = `- list_sources first: a data read's \`from\` is the id of one of them, its \`path\` a request it answers. sample_source({ source, path }) shows
+  what an answer holds — its lists, their fields, the values that tell items apart. Write the names it shows; do not guess them.
+- Advice names what a board reads by that the data does not have now: a source, a path, a list, a field, an item. Fix the name — unless the
+  board is written ahead of its data, which is allowed. Do not write values into the board: values live in a source, never in the board.`;
+
+const NO_SOURCES = `- A data read's \`from\` names the source the board will read through once it is on a U-Board server, and its \`path\` is the request
   there. Nothing here knows that source, so nothing checks it and no value comes back: write the reads the board needs, with the fields
   you expect, and tell the person which source to connect and which paths to point it at.
 - The person who wants to see the board with example values puts it on a U-Board server — a sample source makes the values there.
   Do not invent a source and do not write values into the board: values live in a source, never in the board.`;
-}
 
 /** The rules: how the tools change a board, then the board language itself — generated from its schema and kinds. */
 function rules(offered: ReadonlySet<string>): string {
