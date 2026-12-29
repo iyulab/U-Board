@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { firedBy, actionsForRow, clickableNow, rowsClickableNow, stateChanges, linkFor, dataLinkFor, triggersThatAct, FiringLimit, type ElementPress, type FiredEvent } from '../triggers.js';
 import { EVENT_VALUE, placedIn, type TriggerAction, type ViewDocument } from '../view-document.js';
-import type { ResolvedViewDocument } from '../resolve-document.js';
+import type { ResolvedCanvasView, ResolvedViewDocument } from '../resolve-document.js';
 import { sizedNodes } from '../node-size.js';
 import { revealInCell } from '../renderer/reveal-in-cell.js';
 import type { DocumentRect } from './document-extent.js';
@@ -150,6 +150,15 @@ function carryOut(action: TriggerAction, from: { node?: string; state?: string }
       if (pressed) on.onVariable?.({ variable: action.variable, value: action.value });
       return;
   }
+}
+
+/** The box that holds all of `parts` on a canvas, or null when it draws none of them. */
+export function partsRect(doc: ResolvedCanvasView, parts: readonly string[]): DocumentRect | null {
+  const boxes = sizedNodes(doc).filter(n => parts.includes(n.id));
+  if (boxes.length === 0) return null;
+  const x = Math.min(...boxes.map(b => b.x));
+  const y = Math.min(...boxes.map(b => b.y));
+  return { x, y, width: Math.max(...boxes.map(b => b.x + b.width)) - x, height: Math.max(...boxes.map(b => b.y + b.height)) - y };
 }
 
 /** Brings a part a trigger points at (`focus`) into view: on a canvas, its box (`focusOn`); in a grid, its cell, scrolled

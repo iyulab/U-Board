@@ -3,7 +3,7 @@ import type { ResolvedGridItem, ResolvedGridView } from '../resolve-document.js'
 import { GRID_COLUMNS, GRID_COLUMNS_MEDIUM, GRID_DEFAULT_SPAN, isCanvasItem } from '../view-document.js';
 import type { QualityText } from '../quality-text.js';
 import { isChartType, useChartEntryComing } from './chart-entry.js';
-import { NodeFrame } from './node-frame.js';
+import { BoardPart } from './node-frame.js';
 import { CanvasCell } from './canvas-cell.js';
 import type { UBoardLabels } from '../labels.js';
 import { elementNameOf } from '../elements/element-type.js';
@@ -246,7 +246,7 @@ export function GridBoard({ doc, ariaLabel, qualityText, notUpdating, now, local
             <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>
               {(renderCell ?? ((_item, frame) => frame))(
                 item,
-                isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} notUpdating={notUpdating} now={now} locale={locale} labels={labels} activatable={activatable} rowActivatable={rowActivatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <NodeFrame widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} notUpdating={notUpdating} now={now} locale={locale} elements={doc.elements} itemId={item.id} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} chosen={item.chosen} dimmed={item.dimmed} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onRowActivate={onItemActivate && rowActivatable?.has(item.id) ? row => onItemActivate(item.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(item.id, name, press))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,
+                isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} notUpdating={notUpdating} now={now} locale={locale} labels={labels} activatable={activatable} rowActivatable={rowActivatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <BoardPart widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} notUpdating={notUpdating} now={now} locale={locale} elements={doc.elements} itemId={item.id} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} chosen={item.chosen} dimmed={item.dimmed} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onRowActivate={onItemActivate && rowActivatable?.has(item.id) ? row => onItemActivate(item.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(item.id, name, press))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,
                 index
               )}
             </div>

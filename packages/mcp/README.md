@@ -50,6 +50,7 @@ In a client's JSON configuration:
 | `delete_board` | Deletes a board for good (marked destructive, so a client can ask first). A data source is removed in the console. |
 | `validate` | Checks a board, a board with a patch, or — with neither — the board as it is saved, without saving. |
 | `look` | A picture of a saved board as its viewers see it, with what went wrong while drawing and notes on its design; `focus` one part (`/parts/<id>`), or `appearance` the other paper. Needs Chrome or Edge on this computer, or `UBOARD_BROWSER`. Against a file (`--board`) it draws that board here, with no server. |
+| `point_at` | Points at parts of the board on the person's screen while the assistant answers — a ring, a short label, the others faded. Changes nothing. Offered in your own app, where `onPoint` is given. |
 | `list_sources` | The workspace's data sources — never a credential; a static one with the paths it answers and whether its answers are example data. Offered for one board too when its host gives it `sources`, or `--data`. |
 | `sample_source` | What a source's response looks like: each value's JSON Pointer, type and example, and the fields that tell a list's items apart. |
 | `create_source` | A data source that needs no credential — an API, or one that answers what is stored in it by path (example values when no source has them yet); one that needs a credential is made by a person in the console. |
@@ -119,6 +120,16 @@ const forYourModel = tools.map(functionTool); // chat-completions `tools`; call 
 The store holds the last 50 revisions. `save` is handed each one — its number, when, the `reason` the model gave (the words of whoever asked) and the
 board — and `revisions` takes back what your app kept of them. With these the model answers «what did you change?» with `board_history` and
 «undo that» with `revert_board`: one step back over every change since a revision, saved as a new one, so an undo can be undone.
+
+A person who asks «what needs a look?» wants the answer shown, not the board changed. Give `boardTools` an `onPoint` and the model has `point_at`:
+it names parts of the board and a short label for each, and you hand that to the viewer until the next words come.
+
+```tsx
+const [pointAt, setPointAt] = useState<BoardPointing | null>(null);
+const tools = useMemo(() => boardTools(store, { onPoint: setPointAt }), [store]);
+// when the person writes again: setPointAt(null)
+<BoardView board={board} adapters={adapters} pointAt={pointAt} />
+```
 
 `sources` are the adapters you give the viewer, each with what to call it; a data read's `from` is the adapter's `id`. The model lists them with
 `list_sources` and sees what a path answers with `sample_source` (your adapter is asked for `{ path }` alone and answers the whole response), and

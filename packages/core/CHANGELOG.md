@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `BoardView` and `ViewerPage` take `pointAt`: parts to point at for now, by id, each with a ring and an optional short label, the others faded and the view moved to them — for an answer given beside the board. It works on any board, prepared widgets and elements alike, and nothing of it is in the document. On a canvas nobody has moved meanwhile the view goes back when it ends; `dim: false` and `reveal: false` leave out the fading and the moving.
+
 ## [0.59.0] - 2026-12-29
 
 ### Changed

@@ -7,6 +7,7 @@ import { useFittedView } from '../viewer/use-fitted-view.js';
 import { ViewControls } from '../viewer/ViewControls.js';
 import { useViewMenu } from '../viewer/ViewMenu.js';
 import { DEFAULT_LABELS, type UBoardLabels } from '../labels.js';
+import { VIEW_SCALE } from './pointing.js';
 import { ScrolledCanvas } from './scrolled-canvas.js';
 import { toCanvasKit } from './to-canvas-kit.js';
 import type { PartInput } from '../board-input.js';
@@ -92,7 +93,7 @@ export function CanvasCell({ doc, item, qualityText, notUpdating, now, locale, l
           <ViewControls view={fitted} onFit={fitView} labels={labels} />
         </span>
       )}
-      <div style={VIEWER_STYLE}>
+      <div style={{ ...VIEWER_STYLE, [VIEW_SCALE]: fitted.transform.scale } as CSSProperties}>
         <Viewer
           scene={drawn.scene}
           overlays={drawn.overlays}

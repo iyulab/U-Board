@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type FocusEvent, type WheelEvent } from 'react';
 import { Viewer } from '@canvas-kit/viewer';
+import { VIEW_SCALE } from './pointing.js';
 import type { Transform } from '@canvas-kit/core';
 import type { ResolvedCanvasView } from '../resolve-document.js';
 import type { GridCanvasItem } from '../view-document.js';
@@ -68,7 +69,7 @@ export function ScrolledCanvas({ view, drawn, scroll: { along, fixed = 0 }, aria
     if (part) revealInCell(event.target === part || !part.contains(event.target) ? part : event.target);
   }, []);
 
-  const bare = { '--ck-viewer-border': 'none', touchAction: down ? 'pan-y' : 'pan-x' } as CSSProperties;
+  const bare = { '--ck-viewer-border': 'none', [VIEW_SCALE]: scale, touchAction: down ? 'pan-y' : 'pan-x' } as CSSProperties;
   const strip = held * scale;
   return (
     <>

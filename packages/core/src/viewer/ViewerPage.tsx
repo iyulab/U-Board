@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Viewer } from '@canvas-kit/viewer';
 import { useResolvedDocument } from './useResolvedDocument.js';
 import { documentExtent, documentPadding } from './document-extent.js';
@@ -12,6 +12,7 @@ import { GridBoard } from '../renderer/grid-board.js';
 import type { Adapter, ResolvedWidget } from '../adapter.js';
 import { isCanvasItem, placedIn, type ViewDocument } from '../view-document.js';
 import { needChartEntry } from '../renderer/chart-entry.js';
+import { PointingContext, VIEW_SCALE, pointedAs, type Pointing } from '../renderer/pointing.js';
 import type { UBoardLabels } from '../labels.js';
 import type { ResolvedGridView, ResolvedViewDocument } from '../resolve-document.js';
 import { useLabels } from '../use-labels.js';
@@ -23,7 +24,7 @@ import { AttributionLine, boardAttributions, showsExampleData } from './attribut
 import { ElementHost } from '../renderer/element-view.js';
 import { boardStateOf, type BoardState } from '../board-state.js';
 import type { BoardInput, PartInput } from '../board-input.js';
-import { focusPart, useTriggers, type BoardEvent, type BoardTarget, type VariableChoice } from './use-triggers.js';
+import { focusPart, partsRect, useTriggers, type BoardEvent, type BoardTarget, type VariableChoice } from './use-triggers.js';
 
 export interface ViewerPageProps {
   /** Where the values come from. The page reads again when this is another array (by identity) and not when it is the same one — so a host
@@ -97,6 +98,9 @@ export interface ViewerPageProps {
    *  values it was made with, so the host answers with the document for the new one; `BoardView` does that itself.
    *  Without it, nothing happens. */
   onVariable?: (choice: VariableChoice) => void;
+  /** Parts to point at for now — those an answer beside the board is about: each with a ring and, given one, a short label, the others faded,
+   *  and the view moved to them. Any board and any part, with nothing written into the board; leave it out (or `null`) and the board is as it was. */
+  pointAt?: Pointing | null;
   /** The origins a trigger's link may open (`open-link`), besides paths on this installation. Left out: any `https`
    *  address the board's author wrote, and none that came from the data. */
   linkOrigins?: readonly string[];
@@ -142,6 +146,7 @@ export function ViewerPage({
   onTrigger,
   onNavigate,
   onVariable,
+  pointAt = null,
   linkOrigins,
   contextMenu = true,
   zoomButtons = false,
@@ -186,7 +191,7 @@ export function ViewerPage({
   // Example data is said whatever the host shows itself: it is not a credit but what the figures are.
   const example = useMemo(() => showsExampleData(document, adapters), [document, adapters]);
   const view = useFittedView();
-  const { fitTo, focusOn } = view;
+  const { fitTo, focusOn, glanceAt, release } = view;
   const fitView = useMemo(() => (extent ? () => fitTo(extent, padding) : undefined), [fitTo, extent, padding]);
   const viewMenu = useViewMenu({ enabled: contextMenu && drawn?.kind === 'canvas', view, onFit: fitView, labels });
   const showsButtons = drawn?.kind === 'canvas' && zoomButtons;
@@ -228,7 +233,37 @@ export function ViewerPage({
     focusPart(drawn.doc, node, focusOn, surface.current);
   }, [drawn, focusOn]);
 
+  // What is pointed at, by what it says: a host that writes the object in its render makes a new one every time.
+  const pointedKey = JSON.stringify(pointAt && pointAt.parts.length > 0 ? pointAt : null);
+  const pointing = useMemo(() => JSON.parse(pointedKey) as Pointing | null, [pointedKey]);
+  // Moved to once, when the parts are there: values that come later leave the view to its user.
+  const revealed = useRef('null');
+  useEffect(() => {
+    if (revealed.current === pointedKey) return;
+    if (!pointing || pointing.reveal === false) {
+      revealed.current = pointedKey;
+      release();
+      return;
+    }
+    if (!drawn || !shown) return;
+    const ids = pointableParts(shown).filter(id => pointedAs(pointing, id));
+    if (ids.length === 0) return;
+    revealed.current = pointedKey;
+    if (shown.kind === 'canvas') {
+      const rect = partsRect(shown, ids);
+      if (rect) glanceAt(rect);
+    } else {
+      // The one the host names first, not the first on the board.
+      const first = pointing.parts.flatMap(({ id }) => ids.find(part => pointedAs({ parts: [{ id }] }, part)) ?? [])[0];
+      if (first !== undefined) focusPart(shown, first, focusOn, surface.current);
+    }
+  }, [pointedKey, pointing, drawn, shown, glanceAt, release, focusOn]);
+  // A marker pointed at is drawn as a part of the page however many are in view: a point has no ring and no label.
+  const canvasOverlays = drawn?.kind === 'canvas' ? drawn.preview.overlays : undefined;
+  const overlays = useMemo(() => (pointing && canvasOverlays ? canvasOverlays.map(item => (item.summary && pointedAs(pointing, item.id) ? { ...item, summary: undefined } : item)) : canvasOverlays), [pointing, canvasOverlays]);
+
   return (
+    <PointingContext.Provider value={pointing}>
     <ElementHost origins={elementOrigins} frames={elementFrames}>
       <div className="ub-viewer" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
         {drawn && (showsButtons || (drawn.kind === 'canvas' && drawn.preview.backgroundBlocked) || pollIntervalMs !== undefined) && (
@@ -240,13 +275,13 @@ export function ViewerPage({
         )}
         {drawn && waiting && <p role="status" className="ub-viewer__status" style={VISUALLY_HIDDEN_STYLE}>{labels.resolving}</p>}
         {drawn ? (
-          <div ref={surface} className="ub-viewer__surface" aria-busy={waiting || undefined} data-appearance={document.appearance ?? 'light'} {...viewMenu.props} style={{ flex: 1, minHeight: 0, position: 'relative', ...(isSkinColor(document.skin?.palette?.backdrop) && { background: document.skin.palette.backdrop }), ...(drawn.kind === 'grid' && { width, height }) }}>
+          <div ref={surface} className="ub-viewer__surface" aria-busy={waiting || undefined} data-appearance={document.appearance ?? 'light'} {...viewMenu.props} style={{ flex: 1, minHeight: 0, position: 'relative', ...(drawn.kind === 'canvas' && ({ [VIEW_SCALE]: view.transform.scale } as CSSProperties)), ...(isSkinColor(document.skin?.palette?.backdrop) && { background: document.skin.palette.backdrop }), ...(drawn.kind === 'grid' && { width, height }) }}>
             {drawn.kind === 'canvas' ? (
               <Viewer
                 width={width}
                 height={height}
                 scene={drawn.preview.scene}
-                overlays={drawn.preview.overlays}
+                overlays={overlays ?? drawn.preview.overlays}
                 cullOverlays={cullsParts(drawn.preview.overlays.length, cullParts)}
                 summarizeOverlays={summarizesParts(summarizeParts)}
                 summaryLabel={count => labels.partsSummarized.replace('{count}', String(count))}
@@ -281,7 +316,14 @@ export function ViewerPage({
         {drawn && <AttributionLine attributions={attributions} example={example} labels={labels} />}
       </div>
     </ElementHost>
+    </PointingContext.Provider>
   );
+}
+
+/** The ids of what a resolved board draws: its nodes, or its items and the nodes of its canvas cells. */
+function pointableParts(doc: ResolvedViewDocument): string[] {
+  if (doc.kind === 'canvas') return doc.nodes.filter(node => !node.hidden).map(node => node.id);
+  return doc.items.flatMap(item => (isCanvasItem(item) ? item.canvas.nodes.filter(node => !node.hidden).map(node => node.id) : item.hidden ? [] : [item.id]));
 }
 
 /** A board has more parts than this before its parts outside the view are left out (`cullParts`). */

@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, it, expect } from 'vitest';
 import type { ReactElement } from 'react';
 import { toCanvasKit } from './to-canvas-kit';
-import { NodeFrame, type NodeFrameProps } from './node-frame';
+import { BoardPart, NodeFrame, type NodeFrameProps } from './node-frame';
 import type { ResolvedCanvasView, ResolvedConnector } from '../resolve-document';
 import type { ResolvedWidget } from '../adapter';
 import type { Connector, ViewSkin } from '../view-document';
@@ -12,7 +12,7 @@ import { THEME_PALETTE } from '../theme-colors';
 /** What a node's overlay draws: its `NodeFrame`, expanded one level so the frame's own elements can be read. */
 function frameOf(content: React.ReactNode): ReactElement {
   const element = content as ReactElement<NodeFrameProps>;
-  expect(element.type).toBe(NodeFrame);
+  expect(element.type).toBe(BoardPart);
   return NodeFrame(element.props);
 }
 

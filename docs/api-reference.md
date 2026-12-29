@@ -619,6 +619,21 @@ The viewer runs them; `BoardAuthoring` runs them in View only. Both take the hos
 | `onVariable({ variable, value })` | A `set-variable`. `BoardView` has already drawn the board at the value, and holds it until the host's `variables` give that variable another; a host listens to keep the choice — in its address, say. `ViewerPage` draws a document made at given values, so there the host answers with the document for the new ones; without it nothing happens. |
 | `linkOrigins` | The origins an `open-link` may open besides this installation's paths, each a scheme, a host and a port when it has one, with nothing after (`https://records.example.com`). Left out: any `https` address the board's author wrote, and none that came from the data (`"url": "{{field}}"`). One list holds for both. |
 
+A host points at parts for a moment — those an answer beside the board is about — with `pointAt`, on `BoardView` or `ViewerPage`:
+
+```tsx
+<BoardView board={board} adapters={adapters} pointAt={{ parts: [{ id: 'chip/AHU-3', label: '1' }, { id: 'valve' }] }} />
+```
+
+| `pointAt` | |
+|---|---|
+| `parts` | The parts by id — `chip/AHU-3` for one a part makes per item, `chip` for all of them — each with an optional `label`, a few characters shown at its corner in the same size at any zoom. One the board does not draw is passed over. |
+| `dim` | Fade the other parts. Default `true`. |
+| `reveal` | Move the view to them: a canvas to all of them at once, a grid to the first named. Default `true`. A canvas goes back to where it was when the pointing ends, unless the reader has moved it since. |
+
+It is this screen's alone: the board is not changed, and `null` (or leaving it out) ends it. A canvas's lines and background are not faded. Say in words
+what is pointed at — a screen reader is not told of the ring.
+
 The view of a canvas board has two more `ViewerPage` options:
 
 | Prop | |

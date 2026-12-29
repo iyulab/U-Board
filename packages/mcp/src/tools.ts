@@ -248,7 +248,16 @@ function withReasonHints(state: unknown): unknown {
   return Object.keys(hints).length > 0 ? { ...(state as object), hints } : state;
 }
 
+/** Parts an assistant points at while it answers, by id, each with a few characters to refer to it by — what `BoardView` takes as `pointAt`. */
+export interface BoardPointing {
+  parts: { id: string; label?: string }[];
+  dim?: boolean;
+}
+
 export interface BoardToolsOptions {
+  /** Shows the person the parts the assistant points at — a host gives it to its viewer as `pointAt` and takes it away with the next words
+   *  (`null`: the assistant points at nothing any more). Without one there is no `point_at`. */
+  onPoint?: (pointing: BoardPointing | null, board: string) => void | Promise<void>;
   /** Draws a saved board as a picture; without one there is no `look`. */
   looker?: Looker;
   /** Whether `board_state` is offered — it reads through the share route, which takes an API token, not a console
@@ -268,7 +277,7 @@ export interface BoardToolsOptions {
  * and advice — never the document again. Nothing here needs Node: the MCP server registers them, and a browser can
  * hand them to a model as they are.
  */
-export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardState = true, bundle = false, editText = true }: BoardToolsOptions = {}): BoardTool[] {
+export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint, boardState = true, bundle = false, editText = true }: BoardToolsOptions = {}): BoardTool[] {
   // The tools in WORKSPACE_TOOLS are offered only with a store that is a whole workspace on a server (the filter at the
   // end) — so in them `client` is one.
   const client = store as WorkspaceStore;
@@ -762,6 +771,44 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, boardSt
           return failed(error);
         }
       }
+    );
+  }
+
+  if (onPoint) {
+    define(
+      'point_at',
+      {
+        description:
+          'Points at parts of the board on the person’s screen while you answer: each is ringed, with a short label your words can refer to, the others fade and the view moves there. Nothing is written — the board stays as it is, for everyone. Use it when a question is about what the board shows; change the board (patch_board) only when asked to. An empty `parts` ends it.',
+        inputSchema: z.strictObject({
+          board: boardId,
+          parts: z
+            .array(
+              z.strictObject({
+                part: z.string().min(1).max(200).describe('The part: its id ("pump"), one of those it makes per item ("pump/P1"), or its path ("/parts/pump").'),
+                label: z.string().min(1).max(24).optional().describe('A few characters shown at it: "1", "Check first".'),
+              })
+            )
+            .max(20),
+          dim: z.boolean().optional().describe('Fade the other parts (true).'),
+        }),
+        annotations: READS_BEYOND,
+      },
+      async ({ board, parts, dim }) =>
+        tool(async () => {
+          const id = which(board);
+          if (parts.length === 0) {
+            await onPoint(null, id);
+            return { pointing: [] };
+          }
+          const { picture } = await store.getBoard(id);
+          const drawn = placedAt(picture).map(({ placed }) => placed.id);
+          const named = parts.map(({ part, label }) => ({ id: part.startsWith('/parts/') ? part.slice('/parts/'.length).replace(/~1/g, '/').replace(/~0/g, '~') : part, ...(label !== undefined && { label }) }));
+          const unknown = named.filter(({ id }) => !drawn.some(part => part === id || part.startsWith(`${id}/`)));
+          if (unknown.length > 0) throw new Error(`the board draws no part ${unknown.map(({ id }) => `"${id}"`).join(', ')} — it draws: ${drawn.slice(0, 60).join(', ')}${drawn.length > 60 ? `, … ${drawn.length - 60} more` : ''}. Nothing was pointed at`);
+          await onPoint({ parts: named, ...(dim !== undefined && { dim }) }, id);
+          return { pointing: named.map(({ id }) => id), next: 'say in your answer what each label is; the board itself is unchanged' };
+        })
     );
   }
 

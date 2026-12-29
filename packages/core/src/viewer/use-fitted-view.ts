@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { fitTransform, zoomAt } from '@canvas-kit/core';
 import type { Transform, Size } from '@canvas-kit/core';
 import { DOCUMENT_FIT_OPTIONS, type DocumentRect } from './document-extent.js';
@@ -18,6 +18,9 @@ export interface FittedView {
   fitTo(rect: DocumentRect | null, padding?: number): void;
   /** Brings `rect` into view, magnified up to twice — a part a board points at. Ends following, like a user move. */
   focusOn(rect: DocumentRect): void;
+  /** Brings `rect` into view for a while, as `focusOn` does: `release` puts the view back as it was — unless the user has moved it since. */
+  glanceAt(rect: DocumentRect): void;
+  release(): void;
   /** Wire to the canvas's `onViewportResize`. */
   onViewportResize(size: Size): void;
   /** Wire to the canvas's `onTransformChange` — a pan or zoom by the user, which ends following. */
@@ -46,6 +49,13 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
   // that shows it has been measured. It is brought into view as soon as the size is known, and a later fit drops it.
   const focusedRef = useRef<DocumentRect | null>(null);
 
+  // The view a glance left, to be put back: what it was fitted to, or where the user had it.
+  const heldRef = useRef<{ target: DocumentRect | null; transform: Transform } | null>(null);
+  const transformRef = useRef(transform);
+  useEffect(() => {
+    transformRef.current = transform;
+  });
+
   const applyFit = useCallback(() => {
     const viewport = viewportRef.current;
     const target = targetRef.current;
@@ -57,6 +67,7 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
     targetRef.current = rect;
     paddingRef.current = padding;
     focusedRef.current = null;
+    heldRef.current = null;
     applyFit();
   }, [applyFit]);
 
@@ -66,11 +77,31 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
     setTransform(fitTransform(viewport, rect, { padding: 48, maxScale: 2, minScale: MIN_SCALE }));
   }, []);
 
-  const focusOn = useCallback((rect: DocumentRect) => {
+  const show = useCallback((rect: DocumentRect) => {
     const viewport = viewportRef.current;
     if (viewport) focusIn(viewport, rect);
     else focusedRef.current = rect;
   }, [focusIn]);
+
+  const focusOn = useCallback((rect: DocumentRect) => {
+    heldRef.current = null;
+    show(rect);
+  }, [show]);
+
+  const glanceAt = useCallback((rect: DocumentRect) => {
+    heldRef.current ??= { target: targetRef.current, transform: transformRef.current };
+    show(rect);
+  }, [show]);
+
+  const release = useCallback(() => {
+    const held = heldRef.current;
+    if (!held) return;
+    heldRef.current = null;
+    focusedRef.current = null;
+    targetRef.current = held.target;
+    if (held.target) applyFit();
+    else setTransform(held.transform);
+  }, [applyFit]);
 
   const onViewportResize = useCallback((size: Size) => {
     viewportRef.current = size;
@@ -81,6 +112,7 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
 
   const onUserTransform = useCallback((next: Transform) => {
     targetRef.current = null;
+    heldRef.current = null;
     setTransform(next);
   }, []);
 
@@ -88,6 +120,7 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
     const viewport = viewportRef.current;
     if (!viewport) return;
     targetRef.current = null;
+    heldRef.current = null;
     setTransform(current =>
       zoomAt(current, { x: viewport.width / 2, y: viewport.height / 2 }, factor, { minScale: MIN_SCALE, maxScale: MAX_SCALE })
     );
@@ -99,6 +132,8 @@ export function useFittedView({ magnify = false }: { magnify?: boolean } = {}): 
     transform,
     fitTo,
     focusOn,
+    glanceAt,
+    release,
     onViewportResize,
     onUserTransform,
     zoomIn,

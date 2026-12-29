@@ -10,6 +10,7 @@ All notable changes to this package are documented here. The format follows
 
 - `DocumentBoardStore` takes `sources`: the adapters the host's viewer reads through, each with a name, a description and the paths it answers. With them `list_sources` and `sample_source` are offered, the board's picture has its items without a `pictureOf`, and a changed or checked board is advised of the names it reads by that the data does not have — a source, a path, a list, a key, a `where`, a field, a table's column, an item — each at the place it is written. It is advice, never a refusal: an item may come later. A field only some items have, an empty list and a source that cannot be reached are not spoken of.
 - `u-board-mcp --board` with `--data` gives the assistant those answers as sources, so a board in a file has the same.
+- `point_at`, offered where the host gives `boardTools` an `onPoint`: the assistant points at parts of the board on the person's screen while it answers, each with a short label. It is a read — the board is not changed — so a question about a board no longer has to be answered by editing it.
 
 ### Changed
 

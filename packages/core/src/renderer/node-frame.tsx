@@ -13,6 +13,7 @@ import { describeQuality, staleFor, DEFAULT_QUALITY_TEXT, type QualitySummary, t
 import { inputOf, rowOf, type PartInput } from '../board-input.js';
 import type { ElementPress, ElementRegions } from '../triggers.js';
 import { metaLines } from '../value-meta.js';
+import { PointedLabel, pointedRing, usePointed, type PointedPart } from './pointing.js';
 import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
 
 const WIDGET_FILL_STYLE: CSSProperties = { width: '100%', height: '100%' };
@@ -124,6 +125,10 @@ export interface NodeFrameProps {
   chosen?: boolean;
   /** The part is faded (`Placed.dim`) — drawn at a fraction of its strength while the rest of its kind stands out. */
   dimmed?: boolean;
+  /** The part is one the host points at now (`Pointing`), and as what — a ring and a label over whatever the board itself says of it. */
+  pointed?: PointedPart;
+  /** The host points at others: this one is faded meanwhile. */
+  faded?: boolean;
   /** What a click on the part does (a board’s `click` trigger) — the frame then is a button, Enter and Space included. */
   onActivate?: () => void;
   /** What a click on a row of the part's table or list does, with the item the row shows. The rows are then what is pressed
@@ -158,6 +163,11 @@ export function NodeFrame(props: NodeFrameProps) {
   return isTemplate(props) ? <TemplateFrame {...props} /> : drawFrame(props);
 }
 
+/** A part on a board: its frame, as the viewer's host points at it now or at others. */
+export function BoardPart(props: NodeFrameProps) {
+  return <NodeFrame {...props} {...usePointed(props.nodeId ?? props.itemId)} />;
+}
+
 /** A chart waits in its place while the entry that draws it is on its way. Whatever way a board reaches the screen, a chart
  *  drawn here has its entry loading (a viewer with the document starts it earlier, before the first reading is back). */
 function ChartFrame(props: NodeFrameProps) {
@@ -181,7 +191,7 @@ const WAITING_INK = 'rgb(127 127 127 / 16%)';
 
 /** A part whose sources have not answered, or whose chart's code is on its way: its own frame and title, over lines where its content will stand. A drawing of the board's own has
  *  neither, so its box is only tinted. */
-function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: NodeFrameProps) {
+function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId, pointed, faded }: NodeFrameProps) {
   // A single value's widget keeps its title beside the value.
   const { title: own, description, data } = widget.props as { title?: unknown; description?: unknown; data?: { title?: unknown; label?: unknown } | null };
   const title = own ?? data?.title ?? data?.label;
@@ -189,7 +199,7 @@ function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: Node
   const element = elementNameOf(widget.type) !== undefined;
   const frame = withSkinFrame({ ...widget, props: { options: { frame: (widget.props as { options?: { frame?: unknown } }).options?.frame } } }, skin);
   return (
-    <div data-waiting="" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', ...(element && { background: WAITING_INK, borderRadius: 4 }) }} {...(nodeId !== undefined && { 'data-node-id': nodeId })}>
+    <div data-waiting="" style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', ...(element && { background: WAITING_INK, borderRadius: 4 }), ...(faded && { opacity: 0.35 }), ...(pointed && pointedRing(appearance, accent)) }} {...(pointed && { 'data-pointed': '' })} {...(faded && { 'data-faded': '' })} {...(nodeId !== undefined && { 'data-node-id': nodeId })}>
       {!element && (
         <>
           <UWidget spec={{ ...frame, widget: 'markdown', data: { content: '' }, ...(typeof title === 'string' && title !== '' && { title }), ...(described && { description }) }} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens }} theme={appearance ?? 'light'} locale={locale} />
@@ -201,7 +211,7 @@ function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: Node
 }
 
 /** The frame of a part that is drawn, not waiting. */
-export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, notUpdating, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
+export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, notUpdating, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, pointed, faded, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const seen = quality && qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key]);
@@ -226,8 +236,10 @@ export function drawFrame({ widget, appearance, accent, skin, symbols, qualityTe
         position: 'relative', width: '100%', height: '100%', ...PRINT_EXACT_STYLE, ...frameStyle,
         ...(look?.outline && { boxShadow: `0 0 0 3px ${drawingColor(look.outline, appearance ?? 'light', accent)}` }),
         ...(look?.hidden && { visibility: 'hidden' as const }),
-        ...(dimmed && { opacity: 0.35 }),
+        // A part the board fades and the host points at is what the answer is about: it is seen.
+        ...(((dimmed && !pointed) || faded) && { opacity: 0.35 }),
         ...(highlighted && { outline: `3px solid ${drawingColor('accent', appearance ?? 'light', accent)}`, outlineOffset: 2, ...(skin?.radius !== undefined && { borderRadius: skin.radius }) }),
+        ...(pointed && pointedRing(appearance, accent)),
         ...(onActivate && { cursor: 'pointer' }),
       }}
       {...(onActivate && {
@@ -249,6 +261,8 @@ export function drawFrame({ widget, appearance, accent, skin, symbols, qualityTe
       {...(state !== undefined && { 'data-state': state })}
       {...(highlighted && { 'data-highlighted': '' })}
       {...(dimmed && { 'data-dimmed': '' })}
+      {...(pointed && { 'data-pointed': '' })}
+      {...(faded && { 'data-faded': '' })}
     >
       {element !== undefined ? (
         <ElementView definition={elements?.[element]} name={element} props={widget.props ?? {}} style={held} appearance={appearance} accent={accent} skin={skin} symbols={symbols} onEvent={onElementEvent} onValue={onInput && ((name, value) => onInput({ type: 'element', name, value }))} events={elementEvents} onWords={onActivate && named === undefined ? onWords : undefined} />
@@ -267,6 +281,7 @@ export function drawFrame({ widget, appearance, accent, skin, symbols, qualityTe
           {badge}
         </span>
       )}
+      {pointed?.label && <PointedLabel label={pointed.label} appearance={appearance} />}
       {/* Kept off the frame and off `UWidget`: each widget renders a role of its own in its shadow root, and a `title` or a
           border's change carries no text for `aria-live` to observe. */}
       <span role="status" aria-live="polite" style={VISUALLY_HIDDEN_STYLE}>

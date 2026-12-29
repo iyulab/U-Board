@@ -5,6 +5,7 @@ export { ViewerPage } from './viewer/ViewerPage.js';
 export type { ViewerPageProps } from './viewer/ViewerPage.js';
 export { BoardView } from './viewer/BoardView.js';
 export type { BoardViewProps } from './viewer/BoardView.js';
+export type { Pointing, PointedPart } from './renderer/pointing.js';
 export type { BoardEvent, BoardTarget, VariableChoice } from './viewer/use-triggers.js';
 export type { BoardInput } from './board-input.js';
 export { DEFAULT_LABELS, timeText } from './labels.js';
