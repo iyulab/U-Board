@@ -67,6 +67,10 @@ const BOARD_KINDS: readonly PartKind[] = [
   { kind: 'element', shows: "a drawing of the board's own, from its elements", of: 'may', options: [], own: ['element', 'props', 'bind'] },
 ];
 
+/** Widget options a board does not offer: a chart tells its host which category a reader chose, and nothing of a board listens —
+ *  written on a part they would change what a press looks like and nothing else. */
+const UNHEARD: ReadonlySet<string> = new Set(['selectable', 'selected']);
+
 /** What a board's kind shows where the widget's own line says it otherwise: a board's stat list reads the fields `show` names of
  *  what it reads — it is not handed the widget's array of rows. */
 const BOARD_SHOWS: Readonly<Record<string, string>> = {
@@ -88,7 +92,7 @@ function generate(): PartKind[] {
       widget,
       shows: BOARD_SHOWS[kind] ?? entry(widget).description,
       of,
-      options: entry(widget).options.filter(option => !replaced.has(option)),
+      options: entry(widget).options.filter(option => !replaced.has(option) && !UNHEARD.has(option)),
       ...(choices.length > 0 ? { choices: Object.fromEntries(choices.map(([option, words]) => [option, [...words]])) } : {}),
       ...(entry(widget).lists !== undefined
         ? { lists: Object.fromEntries(Object.entries(entry(widget).lists!).map(([option, fields]) => [option, Object.fromEntries(Object.entries(fields).map(([field, { type, enum: words }]) => [field, { type, ...(words !== undefined ? { enum: [...words] } : {}) }]))])) }

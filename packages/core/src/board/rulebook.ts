@@ -86,8 +86,8 @@ Options that name fields: a \`status-card\`'s \`meter\` is \`"<field>"\` or
 it, a \`stat\`'s \`trend\` a field holding its recent values and \`change\` how much it moved (coloured by \`polarity\`), a \`list\`'s \`primary\` · \`secondary\` · \`trailing\` ·
 \`badge\` · \`time\` fields of each row. A part that reads one item takes \`highlight: "<boolean field>"\` — a ring while it is true. \`dim\` fades it the same way. A part that reads a list takes \`empty: false\`: left out while it has no items. Looks are words (\`scale\`: \`small\` … \`xxlarge\`): a \`label\`'s \`scale\` · \`ink\` (\`text\` · \`muted\` · \`accent\`) · \`face\` (\`pill\`), and \`numerals: { scale?, weight?, face? }\` (\`face\`: \`mono\`) for its figures.
 
-| kind | shows | reads data | options |
-|---|---|---|---|
+| kind | shows | reads data | options
+|-|-|-|-
 ${PART_KINDS.map(kindRow).join('\n')}
 
 Every \`chart.*\` also takes ${code(sharedChartOptions())}. A line of \`referenceLines\` may read its value: \`{ "of": "limits", "value": { "field": "max" }, "label": "{{name}}" }\` — one per item, or one of \`limits[A]\`. A \`chart.gantt\`'s \`texture\` names a field that says how its interval is drawn: \`hatch\`, \`dashed\`, or both. \`colors\` is a list, or \`{ "<value or field>": "#…" }\`; a stacked bar's \`showLabel\` may be \`"total"\`.`,
@@ -139,7 +139,6 @@ another board (\`go-to-board\`, its \`variables\` by name) or, on a press, sets 
 
     `## Rules
 
-- Ids are the keys of each map, never an index.
 - Every part is placed by the layout: a patch that adds a part places it too.
 
 ## Example
@@ -179,5 +178,5 @@ function kindRow(k: PartKind): string {
   const reads = { needs: 'yes', may: 'may', no: 'no' }[k.of];
   const shared = k.kind.startsWith('chart.') ? sharedChartOptions() : [];
   const options = optionsOf(k).filter(option => !shared.includes(option));
-  return `| \`${k.kind}\` | ${k.shows.replace(/\|/g, '/')} | ${reads} | ${options.length > 0 ? options.map(o => `\`${o}\``).join(' ') : '—'} |`;
+  return `| \`${k.kind}\` | ${k.shows.replace(/\|/g, '/')} | ${reads} | ${options.length > 0 ? options.map(o => `\`${o}\``).join(' ') : '—'}`;
 }

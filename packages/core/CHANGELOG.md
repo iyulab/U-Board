@@ -9,6 +9,15 @@ All notable changes to this package are documented here. The format follows
 ### Added
 
 - `BoardView` and `ViewerPage` take `pointAt`: parts to point at for now, by id, each with a ring and an optional short label, the others faded and the view moved to them — for an answer given beside the board. It works on any board, prepared widgets and elements alike, and nothing of it is in the document. On a canvas nobody has moved meanwhile the view goes back when it ends; `dim: false` and `reveal: false` leave out the fading and the moving.
+- From `@iyulab/u-widgets` 0.59: a `chart.waterfall` that reads as a statement of profit and loss — `connectors`, `showLabel`, `unit`, `xFormat`, `yFormat`; `valueAxis: false` on a bar, line, area or waterfall chart whose marks carry their values. A chart's `selectable` and `selected` are not options of a board: a press on a category reaches nothing in one yet.
+
+### Changed
+
+- Requires `@iyulab/u-widgets` `^0.59.0`. An app that names the widget library itself raises it with this one, so that a page has one copy: two copies of it register the same elements, and the page fails. A bar, a meter or a gauge goes to a new value in a short transition instead of jumping, and not where the reader asked for less motion. In `chart.waterfall`, `colors` is increase, decrease, total.
+
+### Fixed
+
+- From `@iyulab/u-widgets` 0.59: a script address behind a control character is not linked to; a waterfall that falls below zero is drawn below it; a chart's labels, scales and gaps are drawn for a dark board.
 
 ## [0.59.0] - 2026-12-29
 

@@ -28,6 +28,14 @@ describe('part kinds', () => {
   });
 });
 
+describe('a chart part', () => {
+  it('takes the options of its widget, but none that only tells a host what was pressed', () => {
+    const options = partKind('chart.bar')!.options;
+    expect(options).toContain('valueAxis');
+    for (const kind of PART_KINDS) for (const unheard of ['selectable', 'selected']) expect(kind.options, kind.kind).not.toContain(unheard);
+  });
+});
+
 describe('chartMapping', () => {
   it('gives every chart the mapping keys the library names for it, and a gantt its texture alone', async () => {
     const { chartMapping } = await import('./kinds.js');
