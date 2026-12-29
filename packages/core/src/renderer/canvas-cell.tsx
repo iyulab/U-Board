@@ -36,6 +36,7 @@ export interface CanvasCellProps {
   doc: ResolvedGridView;
   item: ResolvedCanvasItem;
   qualityText?: QualityText;
+  notUpdating?: boolean;
   now: number;
   locale?: string;
   labels?: Pick<UBoardLabels, 'zoomIn' | 'zoomOut' | 'fitToView' | 'viewMenu' | 'canvasCell' | 'wheelZoomHint'>;
@@ -57,11 +58,11 @@ export interface CanvasCellProps {
  * only with Ctrl or ⌘ held; drag, the keys and the right-click menu work as on a canvas board. One that is scrolled (`scroll`) is
  * drawn as wide as its cell instead, and does not zoom (`ScrolledCanvas`).
  */
-export function CanvasCell({ doc, item, qualityText, now, locale, labels = DEFAULT_LABELS, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput, controls = true, buttons = false }: CanvasCellProps) {
+export function CanvasCell({ doc, item, qualityText, notUpdating, now, locale, labels = DEFAULT_LABELS, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput, controls = true, buttons = false }: CanvasCellProps) {
   const view = useMemo(() => cellCanvasView(doc, item), [doc, item]);
   const drawn = useMemo(
-    () => toCanvasKit(view, { qualityText, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }),
-    [view, qualityText, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput]
+    () => toCanvasKit(view, { qualityText, notUpdating, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }),
+    [view, qualityText, notUpdating, now, locale, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput]
   );
   const fitted = useFittedView({ magnify: true });
   const { fitTo } = fitted;

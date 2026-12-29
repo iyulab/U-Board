@@ -34,6 +34,8 @@ export interface CanvasKitRenderOutput {
 export interface ToCanvasKitOptions {
   /** Words for each node's connection-quality tooltip and announcement (English by default). */
   qualityText?: QualityText;
+  /** The board is not updating and says so itself: its parts do not each say it again (default false). */
+  notUpdating?: boolean;
   /** The time a stale value's age is measured to, in epoch milliseconds — `Date.now()` by default. */
   now?: number;
   /** The language the widgets speak (BCP 47) — the labels' `locale`. Left out, a widget follows the page's. */
@@ -78,7 +80,7 @@ function holdsState(type: string, elements: ResolvedCanvasView['elements']): boo
  * (docs/principles.md) — it depends on canvas-kit and u-widgets so the document format itself
  * doesn't have to.
  */
-export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUALITY_TEXT, now, locale, showHidden = false, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }: ToCanvasKitOptions = {}): CanvasKitRenderOutput {
+export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUALITY_TEXT, notUpdating, now, locale, showHidden = false, activatable, rowActivatable, onNodeActivate, onElementEvent, onInput }: ToCanvasKitOptions = {}): CanvasKitRenderOutput {
   const scene = new Scene();
   const nodes = sizedNodes(doc).filter(node => showHidden || !node.hidden);
   // A link to a part that is not drawn would end in nothing.
@@ -118,7 +120,7 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
     // What it is drawn as, once too many are in view to keep each as page content (`summarizeParts`): a marker's point.
     ...summaryOf(node, theme),
     // A widget takes its node's box exactly — the box the author drew is the layout.
-    content: <NodeFrame widget={node.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} now={at} locale={locale} elements={doc.elements} nodeId={node.id} state={node.state} looks={node.states?.looks} highlighted={node.highlighted} chosen={node.chosen} dimmed={node.dimmed} onActivate={onNodeActivate && activatable?.has(node.id) ? () => onNodeActivate(node.id) : undefined} onRowActivate={onNodeActivate && rowActivatable?.has(node.id) ? row => onNodeActivate(node.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(node.id, name, press))} onInput={onInput && (input => onInput(node.id, input))} elementEvents={listened?.get(node.id)} name={node.caption} />,
+    content: <NodeFrame widget={node.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} notUpdating={notUpdating} now={at} locale={locale} elements={doc.elements} nodeId={node.id} state={node.state} looks={node.states?.looks} highlighted={node.highlighted} chosen={node.chosen} dimmed={node.dimmed} onActivate={onNodeActivate && activatable?.has(node.id) ? () => onNodeActivate(node.id) : undefined} onRowActivate={onNodeActivate && rowActivatable?.has(node.id) ? row => onNodeActivate(node.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(node.id, name, press))} onInput={onInput && (input => onInput(node.id, input))} elementEvents={listened?.get(node.id)} name={node.caption} />,
   }));
   for (const placed of placeOnCanvas(nodes, connectors)) overlays.push(connectorMark(placed, qualityText, at));
 

@@ -98,6 +98,9 @@ export interface NodeFrameProps {
   symbols?: Record<string, SymbolDefinition>;
   /** Words for the connection-quality tooltip, mark and announcement (English by default). */
   qualityText?: QualityText;
+  /** The board itself says that it is not updating, and since when: the part keeps its value drained and does not say so once more — no tag,
+   *  and a frame only where there is no value to look at. */
+  notUpdating?: boolean;
   /** The time a stale value's age is measured to, in epoch milliseconds — read by the caller when it draws, so a
    *  re-render of the same values does not change what they say. */
   now: number;
@@ -198,16 +201,18 @@ function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId }: Node
 }
 
 /** The frame of a part that is drawn, not waiting. */
-export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
+export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, notUpdating, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
-  const frameStyle = quality ? QUALITY_FRAME_STYLE[qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key])] : undefined;
+  const seen = quality && qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key]);
+  // What the board says once for all its parts is not framed and tagged on each: the frames would cover the last values, which are all there is to go by.
+  const frameStyle = seen && !(notUpdating && quality === 'stale') ? QUALITY_FRAME_STYLE[seen] : undefined;
   // On the drawing itself, not the frame: the frame's edge, the tag on it and the ring of a state keep their colours.
-  const held = quality !== undefined && qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key]) === 'stale' ? HELD_STYLE : undefined;
+  const held = seen === 'stale' || (notUpdating && quality === 'stale') ? HELD_STYLE : undefined;
   const look = state !== undefined ? looks?.[state] : undefined;
   const said = describeQuality(widget, { text: qualityText, now });
   const label = state !== undefined ? (said ? `${state} — ${said}` : state) : said;
-  const badge = key === undefined ? undefined : badgeText(widget, key, qualityText, now);
+  const badge = key === undefined || notUpdating ? undefined : badgeText(widget, key, qualityText, now);
   // What the adapter said about the headline value — the one the frame's quality is read from, else the first that said something.
   const note = metaLines(widget.meta?.[key ?? ''] ?? Object.values(widget.meta ?? {})[0]);
   const noted = note.length > 0 ? note.join('\n') : undefined;

@@ -174,6 +174,8 @@ export function ViewerPage({
   // What is drawn: every value once they have all come, and until then those that have, each other part waiting in its place.
   const shown = useMemo(() => resolved ?? (soFar && stalled ? asLastKnown(soFar) : soFar), [resolved, soFar, stalled]);
   const waiting = resolved === null;
+  // Said in the line above the board (`Freshness`), with the time — so not on every part as well.
+  const notUpdating = stalled && resolvedAt !== null;
 
   // Kept while the area stays the same, so a document replaced in place leaves the view where it is. A grid
   // view has no area to fit: it lays out to the view's width.
@@ -213,11 +215,11 @@ export function ViewerPage({
     const now = readClock();
     setDrawn(
       shown.kind === 'canvas'
-        ? { kind: 'canvas', preview: toCanvasKit(shown, { qualityText: labels.qualityText, now, locale: labels.locale, activatable, rowActivatable, onNodeActivate: activate, onElementEvent: elementEvent, onInput: tellInput }), now }
+        ? { kind: 'canvas', preview: toCanvasKit(shown, { qualityText: labels.qualityText, notUpdating, now, locale: labels.locale, activatable, rowActivatable, onNodeActivate: activate, onElementEvent: elementEvent, onInput: tellInput }), now }
         : { kind: 'grid', doc: shown, now }
     );
     if (!waiting) reportState(boardStateOf(shown, { now }));
-  }, [shown, waiting, labels, activatable, rowActivatable, activate, elementEvent, tellInput]);
+  }, [shown, waiting, notUpdating, labels, activatable, rowActivatable, activate, elementEvent, tellInput]);
 
   useEffect(() => {
     const node = pendingFocus.current;
@@ -258,6 +260,7 @@ export function ViewerPage({
                 doc={drawn.doc}
                 ariaLabel={ariaLabel ?? labels.boardRegion}
                 qualityText={labels.qualityText}
+                notUpdating={notUpdating}
                 now={drawn.now}
                 locale={labels.locale}
                 labels={labels}

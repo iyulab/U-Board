@@ -169,6 +169,8 @@ export interface GridBoardProps {
   ariaLabel: string;
   /** Words for each item's connection-quality tooltip, mark and announcement (English by default). */
   qualityText?: QualityText;
+  /** The board is not updating and says so itself: its parts do not each say it again (default false). */
+  notUpdating?: boolean;
   /** The time a stale value's age is measured to, in epoch milliseconds. */
   now: number;
   /** The language the widgets speak (BCP 47). */
@@ -221,7 +223,7 @@ function drawsOwnGround(doc: ResolvedGridView, item: ResolvedGridItem): boolean 
   return doc.skin?.frame !== undefined || (!isCanvasItem(item) && elementNameOf(item.widget.type) !== undefined);
 }
 
-export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, renderCell, canvasControls, canvasButtons, showHidden = false, activatable, rowActivatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
+export function GridBoard({ doc, ariaLabel, qualityText, notUpdating, now, locale, labels, renderCell, canvasControls, canvasButtons, showHidden = false, activatable, rowActivatable, onItemActivate, onElementEvent, onInput }: GridBoardProps) {
   const chartsComing = useChartEntryComing();
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
   // An item's index stays its place in the document, whatever is left out before it.
@@ -244,7 +246,7 @@ export function GridBoard({ doc, ariaLabel, qualityText, now, locale, labels, re
             <div key={item.id} className="ub-grid__item" data-item-id={item.id} data-bare={drawsOwnGround(doc, item) || undefined} style={style}>
               {(renderCell ?? ((_item, frame) => frame))(
                 item,
-                isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} now={now} locale={locale} labels={labels} activatable={activatable} rowActivatable={rowActivatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <NodeFrame widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} now={now} locale={locale} elements={doc.elements} itemId={item.id} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} chosen={item.chosen} dimmed={item.dimmed} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onRowActivate={onItemActivate && rowActivatable?.has(item.id) ? row => onItemActivate(item.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(item.id, name, press))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,
+                isCanvasItem(item) ? <CanvasCell doc={doc} item={item} qualityText={qualityText} notUpdating={notUpdating} now={now} locale={locale} labels={labels} activatable={activatable} rowActivatable={rowActivatable} onNodeActivate={onItemActivate} onElementEvent={onElementEvent} onInput={onInput} controls={canvasControls} buttons={canvasButtons} /> : <NodeFrame widget={item.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} notUpdating={notUpdating} now={now} locale={locale} elements={doc.elements} itemId={item.id} state={item.state} looks={item.states?.looks} highlighted={item.highlighted} chosen={item.chosen} dimmed={item.dimmed} onActivate={onItemActivate && activatable?.has(item.id) ? () => onItemActivate(item.id) : undefined} onRowActivate={onItemActivate && rowActivatable?.has(item.id) ? row => onItemActivate(item.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(item.id, name, press))} onInput={onInput && (input => onInput(item.id, input))} elementEvents={listened?.get(item.id)} />,
                 index
               )}
             </div>

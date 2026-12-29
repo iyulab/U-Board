@@ -481,6 +481,36 @@ describe('ViewerPage liveness', () => {
     expect(contentTitle()).toMatch(/^stale — showing last known value/);
   });
 
+  it('says once that it is not updating: its parts keep their last values drained, with no frame or tag of their own', async () => {
+    vi.useFakeTimers({ now: new Date('2026-10-07T05:00:00Z') });
+    let answer: ResolvedBinding = { value: 'running', quality: 'live' };
+    const adapters: Adapter[] = [{ id: 'cmms', resolve: async () => answer }];
+    render(<ViewerPage adapters={adapters} document={docWithBinding()} pollIntervalMs={1000} />);
+    const after = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    const part = () => {
+      const { container, unmount } = render(<>{lastViewerProps().overlays[0].content}</>);
+      const frame = container.querySelector<HTMLElement>('[data-node-id]')!;
+      const seen = { quality: frame.dataset.quality, framed: frame.style.boxSizing === 'border-box', tag: container.querySelector('[data-quality-badge]') !== null, drained: container.querySelector<HTMLElement>('u-widget')?.style.filter === 'grayscale(1)' };
+      unmount();
+      return seen;
+    };
+    await after(0);
+    answer = { value: 'running', quality: 'stale', reason: 'transport' };
+    await after(1000);
+    // Not said for the board yet: the part says it.
+    expect(part()).toEqual({ quality: 'stale', framed: true, tag: true, drained: true });
+    await after(2000);
+    expect(screen.getByRole('status')).toHaveTextContent(/^Not updating/);
+    expect(part()).toEqual({ quality: 'stale', framed: false, tag: false, drained: true });
+    // A part with no value to look at keeps its frame.
+    answer = { value: undefined, quality: 'disconnected', reason: 'transport' };
+    await after(1000);
+    expect(part()).toMatchObject({ quality: 'disconnected', framed: true, tag: false });
+    answer = { value: 'running', quality: 'live' };
+    await after(1000);
+    expect(part()).toEqual({ quality: undefined, framed: false, tag: false, drained: false });
+  });
+
   it('writes the time in the language of the labels it is given', async () => {
     vi.useFakeTimers({ now: new Date('2026-10-07T05:00:00Z') });
     render(
