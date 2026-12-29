@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.45.0] - 2026-12-30
+
 ### Added
 
 - `DocumentBoardStore` takes `sources`: the adapters the host's viewer reads through, each with a name, a description and the paths it answers. With them `list_sources` and `sample_source` are offered, the board's picture has its items without a `pictureOf`, and a changed or checked board is advised of the names it reads by that the data does not have — a source, a path, a list, a key, a `where`, a field, a table's column, an item — each at the place it is written. It is advice, never a refusal: an item may come later. A field only some items have, an empty list and a source that cannot be reached are not spoken of.
@@ -14,6 +16,7 @@ All notable changes to this package are documented here. The format follows
 
 ### Changed
 
+- Requires `@iyulab/u-board` `^0.60.0` and `@iyulab/u-widgets` `^0.59.0`.
 - `standing`, in the answer of a change, counts the advice about data that stood before it as well.
 
 ## [0.44.0] - 2026-12-29
