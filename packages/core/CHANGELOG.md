@@ -19,6 +19,11 @@ All notable changes to this package are documented here. The format follows
 - The check advises where a canvas's boxes are written as two corners, `[left, top, right, bottom]`, and gives the first that reaches past the
   canvas as `[x, y, width, height]`.
 
+### Changed
+
+- Requires `@iyulab/u-widgets` `^0.62.0`: a table wider than its place fades the edge toward its hidden columns. An app that names the widget
+  library itself raises it with this one, so that a page has one copy.
+
 ### Fixed
 
 - An item placed by its data's fields over what is drawn under it — a dot on a plan — is not called an overlap. Two such items on each other still are.

@@ -18,6 +18,7 @@ All notable changes to this package are documented here. The format follows
   (`UBOARD_HISTORY=1`) with a board in a file. They were always there with a store that holds revisions, and a model reads every tool in every
   conversation — the list is a quarter shorter without them. The store holds its revisions either way. An app whose assistant undoes changes
   adds the option.
+- Requires `@iyulab/u-widgets` `^0.62.0`.
 
 ### Fixed
 
