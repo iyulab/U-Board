@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.62.0] - 2026-12-30
+
 ### Changed
 
 - Bars and points take the colour of their value's status. A `chart.bar`, `chart.waterfall`, `chart.line`, `chart.area` or `chart.scatter` of one
