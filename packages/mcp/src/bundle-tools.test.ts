@@ -8,6 +8,9 @@ import { DocumentStore } from './document-store.js';
 import { createServer } from './server.js';
 import { startOf } from './start.js';
 
+/** Characters of the tool list a client is given for a board in a file, without the picture tool: adding a tool means asking for it, or taking as much out. */
+const LISTED_LIMIT = 5050;
+
 let dir: string;
 let file: string;
 beforeEach(async () => {
@@ -40,6 +43,9 @@ describe('a board as files, over MCP', () => {
   it('offers the two tools only when asked for', async () => {
     const without = await connect();
     expect((await without.client.listTools()).tools.map(t => t.name)).not.toContain('get_bundle');
+    // What a client loads before every conversation: a tool most boards are drawn without is offered when asked for.
+    const listed = (await without.client.listTools()).tools.reduce((n, t) => n + JSON.stringify(t).length, 0);
+    expect(listed, 'characters of the tool list').toBeLessThanOrEqual(LISTED_LIMIT);
     const withBundle = await connect({ bundle: true });
     const names = (await withBundle.client.listTools()).tools.map(t => t.name);
     expect(names).toEqual(expect.arrayContaining(['get_bundle', 'put_bundle']));
@@ -111,6 +117,13 @@ describe('starting with the bundle tools', () => {
     expect(startOf(['--bundle'], { UBOARD_URL: 'https://b.example', UBOARD_TOKEN: 'ubt_x' })).toEqual({ mode: 'server', url: 'https://b.example', token: 'ubt_x', bundle: true });
     expect(startOf(['--board', 'a.json'], { UBOARD_BUNDLE: '1' })).toMatchObject({ bundle: true });
     expect(startOf(['--board', 'a.json'], {})).not.toHaveProperty('bundle');
+  });
+
+  it('takes the history tools the same way, for a board in a file', () => {
+    expect(startOf(['--board', 'a.json', '--history'], {})).toEqual({ mode: 'document', path: 'a.json', kind: 'grid', history: true });
+    expect(startOf(['--board', 'a.json'], { UBOARD_HISTORY: '1' })).toMatchObject({ history: true });
+    expect(startOf(['--board', 'a.json'], {})).not.toHaveProperty('history');
+    expect(startOf(['--history'], { UBOARD_URL: 'https://b.example', UBOARD_TOKEN: 'ubt_x' })).toMatchObject({ mode: 'refused', message: expect.stringContaining('--history is for a board in a file') });
   });
 
   it('says how it is used when asked — that is not a refusal', () => {

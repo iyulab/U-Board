@@ -34,5 +34,5 @@ if (start.mode === 'server') {
     process.exit(1);
   }
   // The board is drawn in a browser on this computer, from the page this package ships — with the values of `--data` when given.
-  await createServer(store, new LocalLooker(store, answers ?? {}, start.locale ? { locale: start.locale } : {}), { bundle: start.bundle === true, editText }).connect(new StdioServerTransport());
+  await createServer(store, new LocalLooker(store, answers ?? {}, start.locale ? { locale: start.locale } : {}), { bundle: start.bundle === true, history: start.history === true, editText }).connect(new StdioServerTransport());
 }

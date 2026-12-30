@@ -11,10 +11,10 @@ const { version } = createRequire(import.meta.url)('../package.json') as { versi
 export function createServer(
   store: BoardStore,
   looker?: Looker,
-  { bundle = false, editText = true, app = false, appPage }: { bundle?: boolean; editText?: boolean; app?: boolean; appPage?: () => Promise<string> } = {}
+  { bundle = false, editText = true, history = false, app = false, appPage }: { bundle?: boolean; editText?: boolean; history?: boolean; app?: boolean; appPage?: () => Promise<string> } = {}
 ): McpServer {
   const server = new McpServer({ name: 'u-board-mcp', version });
-  for (const { name, description, inputSchema, annotations, run } of boardTools(store, { looker, bundle, editText })) {
+  for (const { name, description, inputSchema, annotations, run } of boardTools(store, { looker, bundle, editText, history })) {
     server.registerTool(name, { description, inputSchema, ...(annotations && { annotations }) }, args => run(args as never));
   }
   // The board drawn in the assistant's window reads its values through the workspace's data sources, so it needs a store that is one.

@@ -44,7 +44,7 @@ In a client's JSON configuration:
 | `create_board` | A new board of a kind (`grid` or `canvas`), empty or with a first board. |
 | `patch_board` | Changes part of a board with a JSON Patch (RFC 6902) on a revision; answers the new revision and advice. With `look: true` (where `look` is offered) it also draws the saved board and answers what `look` answers. |
 | `edit_text` | Changes words inside strings of a board — an element's CSS or markup, a title — without sending the whole string: each edit names the string by JSON Pointer and the text to replace, which stands once in it; all are made or none; answers the new revision and advice. `UBOARD_EDIT_TEXT=0` leaves it out. |
-| `board_history` | What changed, newest first: each revision with when, why and the places it changed; with `since`, everything that differs from that revision as one list. Offered by a store that holds the board's revisions (`DocumentBoardStore`, a board in a file). |
+| `board_history` | What changed, newest first: each revision with when, why and the places it changed; with `since`, everything that differs from that revision as one list. Offered when asked for (`--history`, `history: true`), by a store that holds the board's revisions (`DocumentBoardStore`, a board in a file). |
 | `revert_board` | Puts the board back as it was at a revision, whole, as a new revision — the undo of every change since. Offered where `board_history` is. |
 | `rename_board` | Renames a board; its id, share links and history stay. |
 | `delete_board` | Deletes a board for good (marked destructive, so a client can ask first). A data source is removed in the console. |
@@ -64,6 +64,11 @@ and ask before a change: the tools that only read (`describe`, `list_boards`, `g
 `edit_text`, `put_bundle`, `revert_board`, `delete_board`) are `destructiveHint`; the ones that only add (`create_board`, `create_source`) or only rename (`rename_board`)
 say `destructiveHint: false`. `openWorldHint` is `false` for the tools that read or write only the workspace's own records, and `true` where the
 answer comes from a data source or from drawing a board from its data.
+
+### What changed, and going back (optional)
+
+With a board in a file, `--history` (or `UBOARD_HISTORY=1`) offers `board_history` and `revert_board`, and a change takes a `reason`. They are
+left out otherwise: a model reads every tool in every conversation, and most conversations only draw.
 
 ### A board as files (optional)
 
@@ -91,7 +96,7 @@ The page is one file of about 2 MB (the viewer with its chart and form parts ins
 
 ### A board in a file
 
-`u-board-mcp --board board.json [--kind grid|canvas] [--data answers.json] [--locale en|ko]` works on one board kept in a file, with no server
+`u-board-mcp --board board.json [--kind grid|canvas] [--data answers.json] [--locale en|ko] [--history]` works on one board kept in a file, with no server
 (the file is made when it is not there). `look` draws the board in a browser on this computer. A board that reads values draws them
 from `--data`, the answers of its sources: `{ "<source id>": { "<path>": <the body that source answered> } }`, the file `u-board-render --data`
 takes. The assistant can then list and sample those sources, and is told of a name the board reads by that they do not have. Without it a part made per item of a list draws no item, and a value is drawn as not read. `--locale` is the language dates, numbers
@@ -113,12 +118,12 @@ const store = new DocumentBoardStore(await loadBoardFromMyDatabase(), {
   sources: [{ adapter: myAdapter, name: 'Plant', description: 'GET /pumps — one row per pump, by id', paths: ['/pumps'] }], // optional: the data it may read
   revisions: await loadRevisionsFromMyDatabase(), // optional: what `save` was handed before, so an undo reaches past this conversation
 });
-const tools = boardTools(store); // get_board, patch_board, edit_text, validate, describe …
+const tools = boardTools(store, { history: true }); // get_board, patch_board, edit_text, validate, describe …
 const forYourModel = tools.map(functionTool); // chat-completions `tools`; call `tool.run(args)` for each call the model makes
 ```
 
 The store holds the last 50 revisions. `save` is handed each one — its number, when, the `reason` the model gave (the words of whoever asked) and the
-board — and `revisions` takes back what your app kept of them. With these the model answers «what did you change?» with `board_history` and
+board — and `revisions` takes back what your app kept of them. With `history: true` the model answers «what did you change?» with `board_history` and
 «undo that» with `revert_board`: one step back over every change since a revision, saved as a new one, so an undo can be undone.
 
 A person who asks «what needs a look?» wants the answer shown, not the board changed. Give `boardTools` an `onPoint` and the model has `point_at`:

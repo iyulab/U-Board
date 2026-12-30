@@ -216,7 +216,7 @@ const READS_RECORDS: ToolHints = { readOnlyHint: true, openWorldHint: false };
  *  data sources, and a source's description or a request to it is read from where the source lives. */
 const READS_BEYOND: ToolHints = { readOnlyHint: true, openWorldHint: true };
 /** A tool that changes a board by what it names, and may overwrite or remove what stands there (a store that holds
- *  a board's revisions is offered `revert_board`; a server keeps them for the console). */
+ *  a board's revisions can be offered `revert_board`; a server keeps them for the console). */
 const CHANGES_BOARD: ToolHints = { destructiveHint: true };
 
 /** How many changed places one answer names, and how many revisions `board_history` lists. */
@@ -269,6 +269,9 @@ export interface BoardToolsOptions {
   /** Whether `edit_text` is offered: a change inside one string of the board (an element's CSS, a template, a title) by the
    *  words around it, without sending the whole string. On when left out. */
   editText?: boolean;
+  /** Whether `board_history` and `revert_board` are offered, and a change takes a `reason`: for a store that holds a board's revisions.
+   *  Off when left out — every tool is read by the model in every conversation, and most only draw. */
+  history?: boolean;
 }
 
 /**
@@ -277,7 +280,7 @@ export interface BoardToolsOptions {
  * and advice — never the document again. Nothing here needs Node: the MCP server registers them, and a browser can
  * hand them to a model as they are.
  */
-export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint, boardState = true, bundle = false, editText = true }: BoardToolsOptions = {}): BoardTool[] {
+export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint, boardState = true, bundle = false, editText = true, history = false }: BoardToolsOptions = {}): BoardTool[] {
   // The tools in WORKSPACE_TOOLS are offered only with a store that is a whole workspace on a server (the filter at the
   // end) — so in them `client` is one.
   const client = store as WorkspaceStore;
@@ -352,10 +355,11 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
       throw error;
     }
   };
-  // Kept with the revision a change makes, by a store that holds them. (Typed as if every store did: with one that does not, no `reason` is
-  // taken, so none arrives.)
+  // Kept with the revision a change makes, by a store that holds them. (Typed as if it always were: where the history is not offered, no
+  // `reason` is taken, so none arrives.)
+  const heldOf = history ? store.revisions?.bind(store) : undefined;
   const reason = z.string().trim().min(1).max(300).optional().describe('Why, in the words of whoever asked: kept with the revision, for board_history.');
-  const reasonOf = (store.revisions === undefined ? {} : { reason }) as { reason: typeof reason };
+  const reasonOf = (heldOf === undefined ? {} : { reason }) as { reason: typeof reason };
   const tools: BoardTool[] = [];
   // The names of the tools this store is offered, known once all are defined — `describe` tells the assistant only of those.
   let offered: ReadonlySet<string> = new Set();
@@ -559,7 +563,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
       'edit_text',
       {
         description:
-          'Changes text inside strings of a board and saves it, as patch_board does: each of `edits` names the string by `pointer` (an element’s "/elements/<name>/style" or "/template", a title …), `old` is text that stands exactly once in it by then, `new` replaces it. All are made or none; nothing else in a string is sent or changed. Answers the new revision and advice.',
+          'Changes text inside strings of a board and saves it, as patch_board does: each of `edits` names the string by `pointer` (an element’s "/elements/<name>/style" or "/template", a title …), `old` is text that stands exactly once in it by then, `new` replaces it. All are made or none. Answers the new revision and advice.',
         inputSchema: z.strictObject({
           board: boardId,
           revision,
@@ -662,8 +666,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
     }
   );
 
-  if (store.revisions) {
-    const heldOf = (id: string) => store.revisions!(id);
+  if (heldOf) {
     const said = (changes: BoardChange[]) => ({ changes: changes.slice(0, CHANGES_SAID), ...(changes.length > CHANGES_SAID && { more: changes.length - CHANGES_SAID }) });
     const heldAt = (held: BoardRevision[], wanted: number): BoardRevision => {
       const found = held.find(kept => kept.revision === wanted);
@@ -714,7 +717,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
   define(
     'validate',
     {
-      description: 'Checks without saving: a whole board, what a board would become with a patch, or — with neither — the board as it is saved. Answers issues (each with its path) and advice.',
+      description: 'Checks without saving: a whole board, the saved board with a patch, or — with neither — the saved board. Answers issues (each with its path) and advice.',
       inputSchema: z.strictObject({ document: document.optional(), board: boardId.optional(), patch: patch.optional() }),
       annotations: READS_BEYOND,
     },

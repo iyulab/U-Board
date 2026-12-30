@@ -12,7 +12,7 @@ const plant = (): Board => ({
 /** The tools of a store over `plant`, each called by name; an answer is its JSON, a refusal its words. */
 function openPlant(options: DocumentBoardOptions = {}) {
   const store = new DocumentBoardStore(plant(), options);
-  const tools = boardTools(store, { bundle: true });
+  const tools = boardTools(store, { bundle: true, history: true });
   const call = async (name: string, args: Record<string, unknown> = {}) => {
     const tool = tools.find(t => t.name === name)!;
     const { content, isError } = await tool.run(tool.inputSchema.parse(args) as never);
@@ -89,7 +89,7 @@ describe('going back', () => {
 
     const later = new DocumentBoardStore(kept.at(-1)!.document, { revision: 3, revisions: kept });
     expect((await later.revisions('board')).map(r => r.revision)).toEqual([2, 3]);
-    const revert = boardTools(later).find(t => t.name === 'revert_board')!;
+    const revert = boardTools(later, { history: true }).find(t => t.name === 'revert_board')!;
     await revert.run({ to: 2 } as never);
     expect((await later.getBoard('board')).document.parts['name']).toMatchObject({ title: 'Works' });
   });
@@ -106,9 +106,12 @@ describe('going back', () => {
     expect(held.at(-1)!.revision).toBe(REVISION_LIMIT + 6);
   });
 
-  it('is offered only by a store that holds revisions, and so is the reason for a change', () => {
+  it('is offered only when asked for, by a store that holds revisions, and so is the reason for a change', () => {
     const { store } = openPlant();
-    const bare = boardTools({ soleBoard: 'board', getBoard: id => store.getBoard(id), putDocument: (...args) => store.putDocument(...args), patchDocument: (...args) => store.patchDocument(...args) });
+    const unasked = boardTools(store);
+    expect(unasked.map(t => t.name)).not.toContain('board_history');
+    expect(unasked.find(t => t.name === 'patch_board')!.inputSchema.safeParse({ patch: retitle('Works'), reason: 'x' }).success).toBe(false);
+    const bare = boardTools({ soleBoard: 'board', getBoard: id => store.getBoard(id), putDocument: (...args) => store.putDocument(...args), patchDocument: (...args) => store.patchDocument(...args) }, { history: true });
     expect(bare.map(t => t.name)).not.toContain('revert_board');
     expect(bare.find(t => t.name === 'patch_board')!.inputSchema.safeParse({ patch: retitle('Works'), reason: 'x' }).success).toBe(false);
   });
