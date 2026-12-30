@@ -13,6 +13,11 @@ All notable changes to this package are documented here. The format follows
   conversation — the list is a quarter shorter without them. The store holds its revisions either way. An app whose assistant undoes changes
   adds the option.
 
+### Fixed
+
+- Advice on a shape or a link names it by where the board writes it (`/layout/shapes/frame`, or in its group), not by where its picture holds
+  it (`/decorations/1`), a path the board does not have.
+
 ## [0.47.0] - 2026-12-30
 
 ### Changed

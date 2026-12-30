@@ -74,16 +74,36 @@ function concerns(finding: { path?: string; message: string }, focus: string): b
   return finding.path === focus || !!finding.path?.startsWith(`${focus}/`) || finding.message.includes(`(${focus})`);
 }
 
+/** Where the board writes the shape or the link the view document calls `id` (`shape.<id>`, `link.<id>`): in the layout, in the group whose
+ *  own it is, or — the box a rule draws around its items — at the part's place. */
+function drawingAt(board: Board, id: string): string | undefined {
+  const [, holder, kind, name] = /^(?:([^/]+)\/(?:.*\/)?)?(shape|link)\.([^/]+)$/.exec(id) ?? [];
+  if (kind === undefined || name === undefined) return undefined;
+  const home = holder === undefined ? '/layout' : `/parts/${pointerKey(holder)}`;
+  const own = (pointer: string) => {
+    try {
+      return getByPointer(board, pointer) !== undefined;
+    } catch {
+      return false;
+    }
+  };
+  const boxOf = kind === 'shape' ? /^(.+)-box-\d+$/.exec(name)?.[1] : undefined;
+  return [`${home}/${kind}s/${pointerKey(name)}`, ...(boxOf === undefined ? [] : [`${home}/place/${pointerKey(boxOf)}/boxes`])].find(own);
+}
+
 /** Where in the board a place in the view document it is drawn from is: the part drawn there (`/parts/<id>`), and the
- *  item of a part made per item. `undefined` for a place that is no part. */
+ *  item of a part made per item — or the shape or link drawn there. `undefined` for a place that is none. */
 function partAt(board: Board, picture: ViewDocument, path: string): { path: string; item?: string } | undefined {
   let id: unknown;
   try {
-    id = (getByPointer(picture, path) as { id?: unknown } | undefined)?.id;
+    // A finding may be about a member of what is drawn: a shape's label.
+    id = (getByPointer(picture, /^\/(?:nodes|decorations|connectors)\/\d+/.exec(path)?.[0] ?? path) as { id?: unknown } | undefined)?.id;
   } catch {
     return undefined;
   }
   if (typeof id !== 'string') return undefined;
+  const drawing = drawingAt(board, id);
+  if (drawing !== undefined) return { path: drawing };
   if (Object.hasOwn(board.parts, id)) return { path: `/parts/${pointerKey(id)}` };
   const cut = id.indexOf('/');
   const part = cut > 0 ? id.slice(0, cut) : undefined;
@@ -96,7 +116,7 @@ function inBoard<P extends { path?: string; message: string }>(board: Board, pic
   const message = finding.message.replace(/\((\/[^)\s]+)\)/g, (whole, path: string) => {
     const named = partAt(board, picture, path);
     return named ? `(${named.path})` : whole;
-  });
+  }).replace(/\/(?:decorations|connectors)\/\d+/g, path => partAt(board, picture, path)?.path ?? path);
   const at = finding.path ? partAt(board, picture, finding.path) : undefined;
   if (!at) return { ...finding, message };
   return { ...finding, path: at.path, message: at.item === undefined ? message : `${message} — its item "${at.item}"` };

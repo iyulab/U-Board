@@ -26,6 +26,19 @@ describe('a board an app keeps itself', () => {
     expect(advice[0]).toEqual({ path: '/elements', message: expect.stringContaining('took out what it held: "head"') });
   });
 
+  it('names a shape, a link and the box a rule draws by where the board writes them, never by where the picture holds them', async () => {
+    const shapes = { frame: { box: [10, 10, 300, 200] }, name: { text: 'Room 701', at: [280, 60] }, under: { text: 'Hall', at: [420, 40] } };
+    const inner = { as: 'group', size: [300, 200], place: {}, shapes: { frame: { box: [10, 10, 200, 100] }, name: { text: 'A long name', at: [170, 60] } }, parts: {} };
+    const board = { parts: { a: { as: 'label', title: 'A' }, g: inner }, layout: { kind: 'canvas', size: [1600, 900], shapes, place: { a: [400, 20, 200, 60], g: [700, 300, 300, 200] } } };
+    const patchBoard = boardTools(DocumentBoardStore.empty('canvas')).find(tool => tool.name === 'patch_board')!;
+    const patch = Object.entries(board).map(([key, value]) => ({ op: 'add', path: `/${key}`, value }));
+    const { advice } = JSON.parse((await patchBoard.run({ patch } as never)).content.map(c => ('text' in c ? c.text : '')).join(''));
+    const said = JSON.stringify(advice);
+    expect(advice.map((a: { path: string }) => a.path)).toEqual(expect.arrayContaining(['/layout/shapes/name', '/layout/shapes/under', '/parts/g/shapes/name']));
+    expect(said).toContain('the edge of /layout/shapes/frame runs through');
+    expect(said).not.toMatch(/\/(decorations|nodes|connectors)\//);
+  });
+
   it('refuses a document that is not a board, with the issues at their paths', () => {
     expect(() => new DocumentBoardStore({ parts: { a: { as: 'stat', of: 'nope' } }, layout: { kind: 'grid', items: ['a'] } } as unknown as Board)).toThrow(
       /the document is not a board:\n {2}\/parts\/a\/of/

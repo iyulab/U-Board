@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The check advises where a `{{field}}` stands in words that read none — a shape's `text` or `label`, the `label` of the boxes a rule draws,
+  which writes only `{{key}}` — since it is drawn as it is written.
+- The check advises where a canvas's boxes are written as two corners, `[left, top, right, bottom]`, and gives the first that reaches past the
+  canvas as `[x, y, width, height]`.
+
 ## [0.62.0] - 2026-12-30
 
 ### Changed

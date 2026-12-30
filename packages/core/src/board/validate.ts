@@ -1156,6 +1156,21 @@ export function validateBoard(input: unknown): BoardIssue[] {
   };
 
   /** Shapes on a canvas: a box (with a label), a text at a point, a line through points, or a path. */
+  /** A `{{field}}` in a text that reads none is drawn as it is written. */
+  const adviseHoles = (text: string, at: string, why: string, known: readonly string[] = []) => {
+    const holes = [...new Set(matchesOf(text, HOLE).filter(m => !m[1]!.trim().startsWith('$') && !known.includes(m[1]!.trim())).map(m => m[0]))];
+    if (holes.length > 0) issues.push({ at, message: `${holes.join(', ')} ${holes.length > 1 ? 'are' : 'is'} drawn as written: ${why}. Show a value with a part that reads it — a "label" with "of"`, hint: true });
+  };
+  /** Boxes written as two corners — [left, top, right, bottom] — reach far past the canvas and over one another; read as corners, they fit it. */
+  const adviseCorners = (shapes: unknown, at: string, size: unknown) => {
+    if (!isObj(shapes) || !isSize(size)) return;
+    const [width, height] = size as [number, number];
+    const boxes = Object.entries(shapes).flatMap(([id, s]) => (isObj(s) && Array.isArray(s.box) && s.box.length === 4 && s.box.every(isNum) ? [[id, s.box as [number, number, number, number]] as const] : []));
+    const past = boxes.find(([, [x, y, w, h]]) => x + w > width || y + h > height);
+    if (past === undefined || !boxes.every(([, [x, y, w, h]]) => w > x && h > y && w <= width && h <= height)) return;
+    const [id, [x, y, w, h]] = past;
+    issues.push({ at: `${at}/${id}/box`, message: `a box is [x, y, width, height], and this one reaches past the canvas (${width} × ${height}) — written as two corners it is ${JSON.stringify([x, y, w - x, h - y])}; the other boxes alike`, hint: true });
+  };
   const checkShapes = (shapes: unknown, at: string, groupReads?: string | null) => {
     if (shapes === undefined) return;
     if (!isObj(shapes)) { fail(at, 'shapes are { "<id>": { "box" | "text" | "line" | "path", … } }'); return; }
@@ -1177,7 +1192,10 @@ export function validateBoard(input: unknown): BoardIssue[] {
         }
       }
       if (s.tone !== undefined && !(TONES as readonly unknown[]).includes(s.tone)) fail(`${shapeAt}/tone`, `"${String(s.tone)}" is not a tone — use ${TONES.join(' · ')}`);
-      for (const key of ['text', 'label'] as const) if (s[key] !== undefined && typeof s[key] !== 'string') fail(`${shapeAt}/${key}`, `a shape's ${key} is words — a string`);
+      for (const key of ['text', 'label'] as const) {
+        if (s[key] !== undefined && typeof s[key] !== 'string') fail(`${shapeAt}/${key}`, `a shape's ${key} is words — a string`);
+        else if (typeof s[key] === 'string') adviseHoles(s[key], `${shapeAt}/${key}`, `a shape's ${key} is fixed words`);
+      }
       // A box or a path that is filled needs no outline: its width may be 0.
       const fillsInside = s.fill !== undefined && (s.box !== undefined || s.path !== undefined);
       for (const key of ['width', 'size'] as const) {
@@ -1386,6 +1404,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         if (p.boxes.cell !== undefined && !isSize(p.boxes.cell)) fail(`${placeAt}/boxes/cell`, '"cell" is the size of every box: [width, height], both above 0');
         if (p.boxes.gap !== undefined && !pair(p.boxes.gap)) fail(`${placeAt}/boxes/gap`, '"gap" is the space between boxes: [across, down], 0 or more');
         if (p.boxes.label !== undefined && typeof p.boxes.label !== 'string') fail(`${placeAt}/boxes/label`, '"label" is a text; {{key}} is the value the items are grouped by');
+        else if (typeof p.boxes.label === 'string') adviseHoles(p.boxes.label, `${placeAt}/boxes/label`, 'a box holds many items, and its label writes only {{key}}, the value they are grouped by', ['key']);
       }
     };
     for (const [id, p] of Object.entries(place)) {
@@ -1419,6 +1438,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
       } else if ((p as number[]).length === 4) tooSmall((p as number[])[2], (p as number[])[3], placeAt, 'a box');
     }
     checkShapes(canvas.shapes, `${at}/shapes`);
+    adviseCorners(canvas.shapes, `${at}/shapes`, canvas.size);
     checkLinks(canvas.links, `${at}/links`, isEndOn(new Set(Object.keys(place))));
   };
   const checkGrid = (items: unknown, at: string) => {
