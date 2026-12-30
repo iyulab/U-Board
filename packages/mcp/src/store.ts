@@ -9,6 +9,7 @@ import type {
   SourceSummary,
   TokenInfo,
 } from './client.js';
+import type { BoardBase } from '@iyulab/u-board/domain';
 import type { ViewKind } from '@iyulab/u-board/picture';
 import type { BoardRevision } from './history.js';
 import type { StoreSources } from './sources.js';
@@ -22,6 +23,8 @@ import type { StoreSources } from './sources.js';
 export interface BoardStore {
   /** The id of the one board a store holds, when it holds only one: a tool then needs no board named. */
   readonly soleBoard?: string;
+  /** What the app gives all its boards, when it gives anything: the tools say which names those are, and a change to them is refused. */
+  readonly base?: BoardBase;
   getBoard(boardId: string): Promise<SavedBoard>;
   /** Replaces a board's document — on `revision` when given (a store refuses a save made since). `reason` is kept with the revision by a
    *  store that holds them. */

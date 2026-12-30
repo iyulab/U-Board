@@ -21,6 +21,17 @@ describe('BoardView', () => {
     await waitFor(() => expect([...region.querySelectorAll<HTMLElement>('[data-item-id]')].map(item => item.dataset.itemId)).toEqual(['pump/P1', 'pump/P2']));
   });
 
+  it('draws what the app gives over what the board was saved with, and draws again when that changes', async () => {
+    const saved: Board = { elements: { sign: { template: '<b>Old</b>' } }, parts: { s: { as: 'element', element: 'sign' } }, layout: { kind: 'grid', items: ['s'] } };
+    const words = () => document.querySelector('[data-item-id="s"] [data-element], [data-item-id="s"]')?.innerHTML ?? '';
+    const shown = () => [...document.querySelectorAll('[data-item-id="s"] *')].map(e => e.shadowRoot?.textContent ?? '').join('');
+    const { rerender } = render(<BoardView board={saved} base={{ elements: { sign: { template: '<b>New</b>' } } }} adapters={[plant]} />);
+    await waitFor(() => expect(shown() + words()).toContain('New'));
+    rerender(<BoardView board={saved} base={{ elements: { sign: { template: '<b>Newer</b>' } } }} adapters={[plant]} />);
+    await waitFor(() => expect(shown() + words()).toContain('Newer'));
+    expect(shown() + words()).not.toContain('Old');
+  });
+
   it('asks soon again for a list whose source is still being read, on a board that does not poll', async () => {
     let asked = 0;
     const source: Adapter = { id: 'plant', resolve: async ref => (asked++ === 0 ? { value: undefined, quality: 'disconnected', reason: 'pending' } : plant.resolve(ref)) };

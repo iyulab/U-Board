@@ -720,6 +720,25 @@ read value, `readKeys(board, read)` both, and `dataReadOf(board, data)` how a bo
 `elementDefinition(definition)` is an element as its picture draws it — what a server answers a script element's frame
 with.
 
+### `withBase(board, base)`
+
+```ts
+interface BoardBase {
+  board?: { theme?; accent?; skin?; fonts? };
+  statuses?; symbols?; elements?; presets?; data?;
+  open?: string[]; // places a board may say for itself, e.g. '/data/view/path'
+}
+function withBase(board: Board, base: BoardBase): Board;
+function differsFromBase(board: Board, base: BoardBase): string[]; // where the board says something else than the app
+```
+
+What an app decides for all its boards, laid over one as it is opened: each status, symbol, element, preset and data read in `base`, and each
+member of its `board`, is the app's by its name — the rest is the board's. A board keeps a copy, so it is whole when it is exported or shared; where the
+app opens it, a change to `base` is seen on boards saved before it. At a place in `open` the board's own value stays. `BoardView` takes `base` as a
+prop, and a `DocumentBoardStore` as an option, which also refuses an assistant's change to what is the app's. A board drawn without the
+base (an exported file) shows its copy, as of when it was last saved. `differsFromBase` lists the names whose copy is not the app's value — an older copy, or a thing
+the board had under that name before the app did — for a host that wants to say so. `baseNames(base)` gives the app's places, and `isOfBase(base, pointer)` whether one is among them.
+
 `BoardView` (from `@iyulab/u-board/viewer`) does all of this for a host, and redraws when the board changes. Its `variables` prop gives the
 board's variables the values the host chose (`variables={{ line: 'L2', day: '2026-11-03' }}`); it redraws when they change, and reads a value that
 is not one of a variable's options, or not of its kind, as the variable's default.

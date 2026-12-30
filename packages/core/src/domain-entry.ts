@@ -3,6 +3,8 @@
 
 export type * from './board/types.js';
 export { EMPHASES, FRAMES, TONES } from './board/types.js';
+export { baseNames, differsFromBase, isOfBase, withBase } from './board/base.js';
+export type { BoardBase } from './board/base.js';
 export { boardSchema } from './board/schema.js';
 export { validateBoard } from './board/validate.js';
 export { expandVariables, variableValues, variablesOf } from './board/variables.js';

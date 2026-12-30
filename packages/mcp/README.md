@@ -116,6 +116,7 @@ const store = new DocumentBoardStore(await loadBoardFromMyDatabase(), {
   revision: row.revision,
   save: (document, revision) => saveBoardToMyDatabase(document, revision), // rejects → the change is undone and the model is told
   sources: [{ adapter: myAdapter, name: 'Plant', description: 'GET /pumps — one row per pump, by id', paths: ['/pumps'] }], // optional: the data it may read
+  base: myAppBase, // optional: statuses, elements, data reads, a skin the same on all your boards
   revisions: await loadRevisionsFromMyDatabase(), // optional: what `save` was handed before, so an undo reaches past this conversation
 });
 const tools = boardTools(store, { history: true }); // get_board, patch_board, edit_text, validate, describe …
@@ -125,6 +126,11 @@ const forYourModel = tools.map(functionTool); // chat-completions `tools`; call 
 The store holds the last 50 revisions. `save` is handed each one — its number, when, the `reason` the model gave (the words of whoever asked) and the
 board — and `revisions` takes back what your app kept of them. With `history: true` the model answers «what did you change?» with `board_history` and
 «undo that» with `revert_board`: one step back over every change since a revision, saved as a new one, so an undo can be undone.
+
+`base` is what your app decides for all its boards — what a state means and looks like, its own drawings, the reads of its data, the skin
+(`{ statuses, symbols, elements, presets, data, board, open }`). It is laid over the board as the store opens it, so a change to it reaches boards made before; the
+model is told those names, uses them, and is refused a change to them — but at the places in `open` (`['/data/view/path']`). The document `save` gets
+holds a copy. Give the viewer the same: `<BoardView board={board} base={myAppBase} … />`.
 
 A person who asks «what needs a look?» wants the answer shown, not the board changed. Give `boardTools` an `onPoint` and the model has `point_at`:
 it names parts of the board and a short label for each, and you hand that to the viewer until the next words come.

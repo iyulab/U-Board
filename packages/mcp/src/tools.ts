@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { applyJsonPatch, getByPointer, JsonPatchError } from '@iyulab/u-board/domain';
+import { baseIssues, forBoard, readWithBase } from './base.js';
 import { completePatch, overwritten } from './patch-completion.js';
 import { lintViewDocument, placedAt, type ViewDocument } from '@iyulab/u-board/picture';
-import { type Board } from '@iyulab/u-board/domain';
+import { withBase, type Board } from '@iyulab/u-board/domain';
 import { checkBoard, sourceAdvice } from '@iyulab/u-board/check';
 import { UBoardApiError, type ResolveRef, type Saved, type SavedBoard } from './client.js';
 import { dataAdvice, type Answered } from './sources.js';
@@ -308,7 +309,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
   // A document's own host answers from what it holds; a workspace's sources are requests to elsewhere, not made for the sake of advice.
   const heldData = isWorkspaceStore(store) ? undefined : sources;
   /** The names a valid board reads by that its data does not have. Never in the way: what cannot be found out is not said. */
-  const adviceOnData = async (board: unknown, answered?: Answered) => (heldData ? await dataAdvice(board as Board, heldData, answered).catch(() => []) : []);
+  const adviceOnData = async (board: unknown, answered?: Answered) => (heldData ? forBoard(await dataAdvice(board as Board, heldData, answered).catch(() => []), store.base) : []);
   // A store with one board needs none named. (Typed as it is for a workspace: the tools that read it as required are not
   // offered with a store of one board — `which` gives the id to the ones that are.)
   const boardId = (store.soleBoard === undefined ? boardIdSchema : boardIdSchema.optional().describe('The board id — leave it out: there is one board.')) as typeof boardIdSchema;
@@ -420,7 +421,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
       tool(async () => {
         atBoard(pointer, 'pointer');
         const found = await store.getBoard(which(board));
-        const read = found.document;
+        const { document: read, app } = pointer ? { document: found.document, app: undefined } : readWithBase(found.document, store.base);
         const asked = pointer ? getByPointer(read, pointer) : read;
         // One string asked for by its own pointer is given as it is: that is how an embedded file is read.
         const { value, leftOut } = typeof asked === 'string' ? { value: asked, leftOut: 0 } : withoutFiles(asked);
@@ -430,6 +431,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
           revision: found.revision,
           kind: read.layout.kind,
           ...(pointer ? { pointer, value } : { document: value }),
+          ...(app && { app }),
           ...(leftOut > 0 && { note: LEFT_OUT_NOTE }),
         };
       })
@@ -637,7 +639,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
       // What saving advised stands until it is fixed: the picture's last word must not read as «nothing wrong» over it.
       // Up close, every layout finding is read before keeping the part's own — a fold past the limit would hide some.
       const layout = lintViewDocument(picture, focus ? { geometryLimit: Infinity } : {}).map(a => inBoard(read, picture, a));
-      const advice = [...checkBoard(read).advice, ...(await adviceOnData(read)), ...layout].filter(a => !focus || concerns(a, focus));
+      const advice = [...forBoard(checkBoard(read).advice, store.base), ...(await adviceOnData(read)), ...layout].filter(a => !focus || concerns(a, focus));
       // A folded line stands for the findings it counts.
       const left = advice.reduce((n, a) => n + ((a as { count?: number }).count ?? 1), 0);
       // What went wrong while drawing is the whole board's; up close, only the part's — as its advice is.
@@ -725,7 +727,9 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
           const id = which(board);
           const held = await heldOf(id);
           const now = held.at(-1)!;
-          const { document } = heldAt(held, to);
+          // What the app gives is as it is now, whatever the board had then: going back is about the board's own.
+          const then = heldAt(held, to).document;
+          const document = store.base === undefined ? then : withBase(then, store.base);
           const changes = boardChanges(now.document, document);
           if (changes.length === 0) throw new Error(`the board is already as it was at revision ${to} — nothing was saved`);
           const saved = await change(id, revision, () => store.putDocument(id, document, revision ?? now.revision, reason ?? `Back to revision ${to}`));
@@ -755,7 +759,10 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
           if (patch) revision = current.revision;
           candidate = patch ? applyJsonPatch(current.document, completePatch(current.document, withFiles(patch, current.document)) as typeof patch) : current.document;
         }
-        const { issues, advice } = withoutFiles(checkBoard(candidate)).value;
+        const refused = patch ? baseIssues(candidate, store.base) : [];
+        if (store.base !== undefined) candidate = withBase(candidate as Board, store.base);
+        const checked = checkBoard(candidate);
+        const { issues, advice } = withoutFiles({ issues: [...refused, ...checked.issues], advice: forBoard(checked.advice, store.base) }).value;
         // As saving advises: a read whose source is not one of the workspace's, or a name the data a host holds does not have. A board with
         // no sources has none unknown to it — advising there would only call every read wrong.
         if (issues.length === 0 && isWorkspaceStore(store)) advice.push(...sourceAdvice(candidate as Board, await store.listSources()));

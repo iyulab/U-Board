@@ -1,6 +1,7 @@
-import { applyJsonPatch, pictureOf, readerOf, toViewDocument, type Board } from '@iyulab/u-board/domain';
+import { applyJsonPatch, pictureOf, readerOf, toViewDocument, withBase, type Board, type BoardBase } from '@iyulab/u-board/domain';
 import { checkBoard, emptyBoard } from '@iyulab/u-board/check';
 import type { ViewDocument, ViewKind } from '@iyulab/u-board/picture';
+import { baseIssues, forBoard, keptAdvice } from './base.js';
 import { UBoardApiError, type Saved, type SavedBoard } from './client.js';
 import { REVISION_LIMIT, type BoardRevision } from './history.js';
 import { storeSources, type BoardSource, type StoreSources } from './sources.js';
@@ -11,6 +12,8 @@ export const DOCUMENT_BOARD_ID = 'board';
 
 /** The items a part made per item stands for when no data is read: none — a document alone has no data to read. */
 const NO_ITEMS = { keysOf: () => [], rowsOf: () => [] };
+
+type Finding = { path: string; message: string };
 
 export interface DocumentBoardOptions {
   /** What the board is called in `get_board`; "board" when left out. */
@@ -25,6 +28,10 @@ export interface DocumentBoardOptions {
   /** Revisions made before this store was opened, as `save` handed them over, so an assistant can say what changed and go back past the
    *  start of a conversation. Left out, the store knows those made while it is open. It holds the last 50. */
   revisions?: readonly BoardRevision[];
+  /** What the app gives all its boards — statuses, elements, data reads, presets, a skin. It is laid over the board as the store opens it,
+   *  so a board made before has what the app gives now; the assistant uses it by name, and a change to it is refused but at the places it
+   *  leaves `open`. The board that is saved holds a copy. Give `BoardView` the same `base`. */
+  base?: BoardBase;
   /** The data the board can read: the adapters the host's viewer is given, each with what to call it. With them the tools list and sample
    *  the sources, a change is answered with the names it reads by that the data does not have, and the board's picture has its items. */
   sources?: readonly BoardSource[];
@@ -43,6 +50,8 @@ export interface DocumentBoardOptions {
  */
 export class DocumentBoardStore implements BoardStore {
   readonly soleBoard = DOCUMENT_BOARD_ID;
+  readonly base?: BoardBase;
+  private document: Board;
   private revision: number;
   private updatedAt = new Date().toISOString();
   private readonly name: string;
@@ -56,7 +65,10 @@ export class DocumentBoardStore implements BoardStore {
   private queue: Promise<unknown> = Promise.resolve();
 
   /** A board that passes the check a server applies before it stores one — throws with the issues otherwise. */
-  constructor(private document: Board, options: DocumentBoardOptions = {}) {
+  constructor(given: Board, options: DocumentBoardOptions = {}) {
+    if (options.base !== undefined) this.base = options.base;
+    const document = this.laid(given);
+    this.document = document;
     const { issues } = checkBoard(document);
     if (issues.length > 0) throw new Error(`the document is not a board:\n${describeIssues(issues)}`);
     this.name = options.name ?? DOCUMENT_BOARD_ID;
@@ -90,11 +102,14 @@ export class DocumentBoardStore implements BoardStore {
   }
 
   putDocument(boardId: string, document: unknown, revision?: number, reason?: string): Promise<Saved> {
-    return this.change(boardId, revision, () => document, reason);
+    return this.change(boardId, revision, () => ({ candidate: this.laid(document as Board), refused: [], kept: keptAdvice(document, this.base) }), reason);
   }
 
   patchDocument(boardId: string, patch: unknown, revision?: number, reason?: string): Promise<Saved> {
-    return this.change(boardId, revision, current => applyJsonPatch(current, patch as never), reason);
+    return this.change(boardId, revision, current => {
+      const candidate = applyJsonPatch(current, patch as never);
+      return { candidate, refused: baseIssues(candidate, this.base), kept: [] };
+    }, reason);
   }
 
   async revisions(boardId: string): Promise<BoardRevision[]> {
@@ -102,13 +117,19 @@ export class DocumentBoardStore implements BoardStore {
     return [...this.held];
   }
 
+  /** A board with what the app gives laid over it. */
+  private laid(board: Board): Board {
+    return this.base === undefined ? board : withBase(board, this.base);
+  }
+
   /** One change: on the revision asked for, to a board that passes its check, kept by the host before it is answered. */
-  private change(boardId: string, revision: number | undefined, next: (current: Board) => unknown, reason: string | undefined): Promise<Saved> {
+  private change(boardId: string, revision: number | undefined, next: (current: Board) => { candidate: unknown; refused: Finding[]; kept: Finding[] }, reason: string | undefined): Promise<Saved> {
     const run = this.queue.then(async (): Promise<Saved> => {
       this.only(boardId);
       if (revision !== undefined && revision !== this.revision) throw new UBoardApiError(412, { code: 'BOARD_CHANGED', revision: this.revision });
-      const candidate = next(this.document);
-      const { issues, advice } = checkBoard(candidate);
+      const { candidate, refused, kept } = next(this.document);
+      const { issues: wrong, advice } = checkBoard(candidate);
+      const issues = [...refused, ...wrong];
       if (issues.length > 0) throw new UBoardApiError(400, { code: 'INVALID_DOCUMENT', issues: issues.slice(0, 50), message: 'the board is not valid — nothing was saved' });
       const before = { document: this.document, revision: this.revision, updatedAt: this.updatedAt, held: this.held };
       this.document = candidate as Board;
@@ -122,7 +143,7 @@ export class DocumentBoardStore implements BoardStore {
         Object.assign(this, before);
         throw error;
       }
-      return { id: DOCUMENT_BOARD_ID, revision: this.revision, advice };
+      return { id: DOCUMENT_BOARD_ID, revision: this.revision, advice: [...kept, ...forBoard(advice, this.base)] };
     });
     this.queue = run.catch(() => {});
     return run;

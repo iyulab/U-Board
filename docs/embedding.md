@@ -102,6 +102,10 @@ change as a server would. `@iyulab/u-board-mcp/tools` hands your app those tools
 the board in your app: it calls your `save` before it says "saved", and undoes the change if `save` rejects. Your chat panel, your model
 and your key stay yours; see [In your own app](../packages/mcp/README.md#in-your-own-app).
 
+What a state means and how it looks, your own drawings and the reads of your data are your app's, not each board's: give them once as `base`, to the store
+and to `BoardView`. The assistant composes with them and cannot change them, and a change you make reaches the boards already drawn — see
+[`withBase`](api-reference.md#withbaseboard-base).
+
 An assistant that is asked about a board can point at its parts instead of changing them: `onPoint` offers it `point_at`, and `BoardView` shows it (`pointAt`).
 
 The loop closes where you hold the board: when `save` resolves, give `BoardView` the saved document, and people who only read it see

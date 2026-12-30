@@ -11,6 +11,9 @@ All notable changes to this package are documented here. The format follows
 - A click on a category of a `chart.bar`, `chart.line`, `chart.area` or `chart.waterfall` hands its item on, as a click on a row of a table does:
   `{{key}}` and `{{field}}` in what the click does are the item's. It is pressed anywhere in its band or from the keyboard, and where the click
   sets a variable the category chosen now is picked out. A chart split by `color` hands on only the field on its axis; which series was pressed is not told.
+- `withBase(board, base)`, and `base` on `BoardView`: what an app gives all its boards — statuses, symbols, elements, presets, data reads, a skin — laid over a board as it
+  is opened, so a change to it reaches the boards saved before. `base.open` names places a board may say for itself; `differsFromBase`,
+  `baseNames` and `isOfBase` tell what is whose.
 - The check advises where a `{{field}}` stands in words that read none — a shape's `text` or `label`, the `label` of the boxes a rule draws,
   which writes only `{{key}}` — since it is drawn as it is written.
 - The check advises where a canvas's boxes are written as two corners, `[left, top, right, bottom]`, and gives the first that reaches past the

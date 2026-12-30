@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `DocumentBoardStore` takes `base`, what the app gives all its boards (`withBase` in `@iyulab/u-board`). `get_board` says which names are the app's
+  and leaves out the markup of its elements; a change to one is refused at its path, in `validate` as in saving, but at the places the app
+  leaves open; a whole board written over it keeps the app's and says so; `revert_board` goes back on the board's own only.
+
 ### Changed
 
 - `board_history`, `revert_board` and the `reason` of a change are offered when asked for: `boardTools(store, { history: true })`, or `--history`
@@ -15,13 +21,13 @@ All notable changes to this package are documented here. The format follows
 
 ### Fixed
 
+- A change that places items by their data over a plan is no longer answered with an overlap for each.
 - Advice on a shape or a link names it by where the board writes it (`/layout/shapes/frame`, or in its group), not by where its picture holds
   it (`/decorations/1`), a path the board does not have.
 
 ## [0.47.0] - 2026-12-30
 
 ### Changed
-- A change that places items by their data over a plan is no longer answered with an overlap for each.
 
 - Follows `@iyulab/u-board` 0.62, where bars and points take the colour of their value's status — `validate` advises where a chart of several
   series leaves a state unshown — and `@iyulab/u-widgets` 0.61.
