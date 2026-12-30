@@ -336,6 +336,9 @@ export interface Connector {
   fromNodeId: string;
   toNodeId: string;
   /** Text on the line, on a chip of the board's paper — a link's throughput, a pipe's flow. */
+  /** The node stands where a value of its data puts it — an asset at its coordinates on a plan — so what is drawn under it is what it
+   *  is placed over, and advice does not call that an overlap. */
+  atData?: true;
   label?: string;
   /** Where along the line the label sits, from 0 (the `fromNodeId` end) to 1 (the `toNodeId` end). Left out, it sits at
    *  the middle — connectors joining the same two nodes take turns along their line, so their labels do not stack. */

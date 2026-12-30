@@ -27,6 +27,15 @@ describe('lintGeometry', () => {
     expect(lintGeometry(doc)).toEqual([{ path: '/nodes/0', message: expect.stringContaining('overlaps node "b"') }]);
   });
 
+  it('does not call an item placed by its data an overlap with what is drawn under it — only with another such item, or with what covers it', () => {
+    const at = (id: string, x: number, y: number): Node => ({ ...node(id, x, y, { width: 40, height: 20 }), atData: true });
+    const plan = node('plan', 0, 0, { width: 800, height: 600 });
+    expect(lintGeometry(canvas({ nodes: [plan, at('dots/a', 100, 100), at('dots/b', 300, 100)] }))).toEqual([]);
+    expect(lintGeometry(canvas({ nodes: [plan, at('dots/a', 100, 100), at('dots/b', 110, 105)] })).map(a => a.path)).toEqual(['/nodes/1']);
+    expect(lintGeometry(canvas({ nodes: [at('dots/a', 100, 100), plan] })).map(a => a.path)).toEqual(['/nodes/0']);
+    expect(lintGeometry(canvas({ nodes: [plan, node('note', 100, 100)] })).map(a => a.path)).toEqual(['/nodes/0']);
+  });
+
   it('does not count boxes that only touch', () => {
     expect(lintGeometry(canvas({ nodes: [node('a', 0, 0), node('b', 160, 0)] }))).toEqual([]);
   });

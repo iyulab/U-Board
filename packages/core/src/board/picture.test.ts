@@ -1159,6 +1159,7 @@ describe('the picture model of a v2 board', () => {
     const doc = toViewDocument(b, { rowsOf: () => rows });
     if (doc.kind !== 'canvas') throw new Error('a canvas');
     expect(doc.nodes.map(n => [n.id, n.x, n.y])).toEqual([['zones/Z1/machine/0', 30, 0], ['zones/Z1/machine/1', 130, 50]]);
+    expect(doc.nodes.map(n => n.atData)).toEqual([true, true]);
     const outside = { ...board({ m: { as: 'status-card', each: '/assets', show: ['state'] } }, { kind: 'canvas', size: [100, 100], place: { m: { '0': [0, 0] } } }) } as Board;
     expect(validateBoard(outside).map(i => i.message).join(' ')).toContain('is for a part inside a group');
   });

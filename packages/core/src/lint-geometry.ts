@@ -24,7 +24,7 @@ export function textBox(text: TextShape): Box {
 
 /**
  * Where a canvas board's parts would be drawn over one another — what a person sees at a glance and a writer
- * without a picture cannot: two nodes whose boxes overlap; a text — a decoration, a node's caption, a connector's
+ * without a picture cannot: two nodes whose boxes overlap (but not an item placed by its data over what is drawn under it); a text — a decoration, a node's caption, a connector's
  * label — under a node (nodes draw over everything on the canvas) or running into another text; a connector running
  * through a text decoration; a frame's edge running through a text. Connectors are placed as the renderer places
  * them (`placeConnectors`). The most damaging first, at most `limit` (by default {@link GEOMETRY_ADVICE_LIMIT}), then
@@ -35,7 +35,7 @@ export function textBox(text: TextShape): Box {
  */
 export function lintGeometry(doc: CanvasView, limit = GEOMETRY_ADVICE_LIMIT, base = ''): ViewDocumentAdvice[] {
   const sized = sizedNodes(doc);
-  const nodes = sized.map((node, i) => ({ id: node.id, at: ref('nodes', i), box: boxOf(node) }));
+  const nodes = sized.map((node, i) => ({ id: node.id, at: ref('nodes', i), box: boxOf(node), atData: node.atData === true }));
   // A text decoration, or a frame's name — drawn in the decoration's place in the order, so a later one's background
   // (or a frame's name inside it) is over an earlier frame's edge.
   const decorationTexts = (doc.decorations ?? []).flatMap((shape, i): DecorationText[] => {
@@ -59,6 +59,8 @@ export function lintGeometry(doc: CanvasView, limit = GEOMETRY_ADVICE_LIMIT, bas
   const fromOverlap = (a?: number, b?: number) => a !== undefined && b !== undefined && overlapping.has(pair(a, b));
   for (let i = 0; i < nodes.length; i++) {
     for (let j = i + 1; j < nodes.length; j++) {
+      // What stands at its data's coordinates stands on what is drawn there — a plan, a map. On another such item it is crowded.
+      if (nodes[j].atData && !nodes[i].atData) continue;
       if (overlaps(nodes[i].box, nodes[j].box)) {
         overlapping.add(pair(i, j));
         found.push({ kind: 'overlapping nodes', at: nodes[i].at, other: nodes[j].at, message: (other, name) => `its box overlaps node "${name}" (${other}) — one widget draws over the other; move or resize one` });

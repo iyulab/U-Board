@@ -1171,7 +1171,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     const lines: Node[] = [];
     /** The markers whose words go on the side their links leave free (`labelAt: "auto"`). */
     const autoLabelled = new Set<string>();
-    const placeOne = (partId: string, id: string, part: Part, place: Place, reads: Reads | undefined) => {
+    const placeOne = (partId: string, id: string, part: Part, place: Place, reads: Reads | undefined, atData = frame.atData) => {
       const nodeId = `${frame.ids}${id}`;
       const p = resolve(part);
       const [x, y] = [frame.dx + place[0] * frame.sx, frame.dy + place[1] * frame.sy];
@@ -1179,7 +1179,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         const size = p.size as [number, number];
         const [w, h] = place.length === 4 ? [place[2] * frame.sx, place[3] * frame.sy] : [size[0] * frame.sx, size[1] * frame.sy];
         const inner = canvasOf(groupCanvas(p), `/parts/${partId}`, `${nodeId}/`, p.parts as Record<string, Part>, {
-          dx: x, dy: y, sx: w / size[0], sy: h / size[1], ids: `${nodeId}/`, reads: reads ?? null,
+          dx: x, dy: y, sx: w / size[0], sy: h / size[1], ids: `${nodeId}/`, reads: reads ?? null, ...(atData && { atData }),
         });
         nodes.push(...inner.nodes);
         connectors.push(...inner.connectors);
@@ -1188,7 +1188,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       }
       const placed = place.length === 4 ? { width: place[2] * frame.sx, height: place[3] * frame.sy } : {};
       if (p.as === 'marker' && p.labelAt === 'auto') autoLabelled.add(nodeId);
-      nodes.push({ id: nodeId, x, y, ...placed, anchored: true, ...(p.as === 'marker' && (MARKER_JOINT_SIDES.includes(p.labelAt as string) || p.labelAt === 'auto') ? { joint: MARKER_JOINT } : {}), widget: widgetFor(part, `/parts/${partId}`, reads) });
+      nodes.push({ id: nodeId, x, y, ...placed, anchored: true, ...(atData && { atData }), ...(p.as === 'marker' && (MARKER_JOINT_SIDES.includes(p.labelAt as string) || p.labelAt === 'auto') ? { joint: MARKER_JOINT } : {}), widget: widgetFor(part, `/parts/${partId}`, reads) });
     };
     for (const [id, place] of Object.entries(canvas.place)) {
       const part = parts[id]!;
@@ -1225,7 +1225,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
    */
   const placeByFields = (
     partId: string, part: Part, where: DataPlace, canvasSize: [number, number], at: string, own: (key?: string) => Reads | undefined,
-    placeOne: (partId: string, id: string, part: Part, place: Place, reads: Reads | undefined) => void,
+    placeOne: (partId: string, id: string, part: Part, place: Place, reads: Reads | undefined, atData: true) => void,
     inside?: string,
   ) => {
     const p = resolve(part);
@@ -1833,6 +1833,8 @@ interface Frame {
 const WHOLE: Frame = { dx: 0, dy: 0, sx: 1, sy: 1, ids: '' };
 
 /** A grid item to place — once its row knows how many rows the item beside it stacks — or a cell's stacked items. */
+  /** The group is an item placed where its data puts it, and so is what it holds. */
+  atData?: true;
 interface Unit {
   layout: GridLayout;
   make?: (extra: GridLayout) => GridItem;

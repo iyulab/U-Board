@@ -1122,7 +1122,8 @@ function lintViewDocument(doc: ViewDocument, options?: { geometryLimit?: number 
 ```
 
 Advice on a drawn board — none of it stops it being saved or drawn. On a canvas, first where parts would be drawn over
-one another: two boxes that overlap, a text under a part, a link running through a text, two texts running into each
+one another: two boxes that overlap — but not an item placed by its data's fields (`"at"`) over what is drawn under it, a plan or a map; two such
+items on each other are said —, a text under a part, a link running through a text, two texts running into each
 other (a text's box estimated as one line, 0.6 × its font size per character). At most 30 of these (`geometryLimit`;
 `Infinity` lists them all), then one line counting the rest by kind, whose `count` says how many it stands for. Then
 more than 30 script elements on one board (each runs in a frame of its own), and an element whose markup, script and CSS
