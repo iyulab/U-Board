@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-31
+
 ### Added
 
 - `DocumentBoardStore` takes `base`, what the app gives all its boards (`withBase` in `@iyulab/u-board`). `get_board` says which names are the app's

@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.63.0] - 2026-12-31
+
 ### Added
 
 - A click on a category of a `chart.bar`, `chart.line`, `chart.area` or `chart.waterfall` hands its item on, as a click on a row of a table does:
