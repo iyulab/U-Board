@@ -40,6 +40,15 @@ export interface Placed {
   /** The part is one a click chooses among (`set-variable`): whether it is the one chosen now — marked as `highlight` marks,
    *  and told to assistive technology as a pressed button. Absent: a click on it chooses nothing. */
   chosen?: boolean;
+  /** A click on one of the items the part shows — a row, a category of a chart — sets variables (`set-variable`): what each is set to, with
+   *  the places of the item's values, and what it is now. The item whose values are those is the one chosen. Absent: a click on an item chooses nothing. */
+  choosesItem?: ItemChoice;
+}
+
+/** What a click on an item sets: `at` is where in the item each `{{name}}` of the values is (a JSON Pointer). */
+export interface ItemChoice {
+  at: Record<string, string>;
+  sets: RegionChoice[];
 }
 
 /** A web font the board loads once; its `family` is what the skin's font stacks and an element's CSS call it by. `src` is an `https://` address
@@ -327,6 +336,9 @@ export interface Node extends Placed {
    * gives its point's size, so a line ends at the point, not at the edge of the box its words need. Left out, connectors end
    * at the box. */
   joint?: number;
+  /** The node stands where a value of its data puts it — an asset at its coordinates on a plan — so what is drawn under it is what it
+   *  is placed over, and advice does not call that an overlap. */
+  atData?: true;
 }
 
 /** A line drawn between two nodes, used when the relationship between them needs to be shown — from the edge of one
@@ -336,9 +348,6 @@ export interface Connector {
   fromNodeId: string;
   toNodeId: string;
   /** Text on the line, on a chip of the board's paper — a link's throughput, a pipe's flow. */
-  /** The node stands where a value of its data puts it — an asset at its coordinates on a plan — so what is drawn under it is what it
-   *  is placed over, and advice does not call that an overlap. */
-  atData?: true;
   label?: string;
   /** Where along the line the label sits, from 0 (the `fromNodeId` end) to 1 (the `toNodeId` end). Left out, it sits at
    *  the middle — connectors joining the same two nodes take turns along their line, so their labels do not stack. */
@@ -593,7 +602,8 @@ export const TRIGGER_ACTIONS = ['open-link', 'focus', 'emit', 'go-to-board', 'se
 export const EVENT_VALUE = 'event.value';
 export const EVENT_VALUE_HOLE = /\{\{\s*event\.value\s*\}\}/g;
 
-/** A variable a press on an element's region sets: to `value` — with `{{event.value}}` for the region's own — where the board is drawn at `now`. */
+/** A variable a press on an element's region, or on an item, sets: to `value` — with `{{event.value}}` for the region's own, or the places of
+ *  the item's values — where the board is drawn at `now`. */
 export interface RegionChoice {
   value: string;
   now: string | undefined;
@@ -601,8 +611,8 @@ export interface RegionChoice {
 
 /** Something that happens on a board: a part clicked (or activated from the keyboard), an event an element raises, a
  *  part entering or leaving one of its states, the board opened in a viewer. `node` names a canvas node or a grid item.
- *  With `row` a click is on one row of the part's table or list: where, in the row's item, each `{{name}}` that the actions
- *  hold is (a JSON Pointer) — filled in from the row clicked. A row without a value for one of them does nothing.
+ *  With `row` a click is on one item the part shows — a row of its table or list, a category of its chart: where, in the item, each
+ *  `{{name}}` that the actions hold is (a JSON Pointer) — filled in from the item clicked. A row without a value for one of them does nothing.
  *  An element event with `value` is about the region pressed: its actions hold `{{event.value}}`, the text of the region's
  *  `data-ub-value`, and a region without one does nothing. `chooses` is what a press sets, so the region chosen can be marked. */
 export type TriggerEvent =

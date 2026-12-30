@@ -56,3 +56,26 @@ test('a chart that says "empty": false is gone while its list has no items, and 
   await part(page, 'wells').getByText('North').click();
   await expect(part(page, 'levels')).toBeVisible();
 });
+
+test('a press anywhere over a bar chooses its item, and the bar of the item chosen is the one picked out', async ({ page }) => {
+  const bars = part(page, 'depths').getByRole('option');
+  await expect(bars).toHaveCount(3);
+  await expect(bars.nth(0)).toHaveAttribute('aria-selected', 'true');
+  // High in the band, over the bar and not on it.
+  const south = (await bars.nth(1).boundingBox())!;
+  await page.mouse.click(south.x + south.width / 2, south.y + 12);
+  await expect(part(page, 'chosen')).toContainText('South');
+  await expect(bars.nth(1)).toHaveAttribute('aria-selected', 'true');
+  // What another part chose is picked out as well.
+  await part(page, 'names').getByText('East').click();
+  await expect(bars.nth(2)).toHaveAttribute('aria-selected', 'true');
+  await expect(bars.nth(1)).toHaveAttribute('aria-selected', 'false');
+});
+
+test('a bar is chosen from the keyboard, and the chart itself is no button', async ({ page }) => {
+  await expect(part(page, 'depths')).not.toHaveAttribute('role', 'button');
+  await part(page, 'depths').getByRole('option').first().focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(part(page, 'chosen')).toContainText('South');
+});

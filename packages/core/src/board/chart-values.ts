@@ -7,6 +7,17 @@ export const VALUE_AXIS_KINDS: ReadonlySet<string> = new Set(['chart.bar', 'char
 /** The chart kinds whose marks each stand for one value of the field in `y`, and so take the colour of its state. */
 export const STATE_MARK_KINDS: ReadonlySet<string> = new Set([...VALUE_AXIS_KINDS, 'chart.scatter']);
 
+/** The chart kinds with a category for each item on their axis, which a click chooses as it chooses a row of a table. */
+export const CATEGORY_KINDS: ReadonlySet<string> = new Set([...VALUE_AXIS_KINDS, 'chart.waterfall']);
+
+/** Whether a click on a part of this kind may be on one of the items it shows: a row of a table or a list, a category of a chart — which
+ *  a chart over a number axis has none of. */
+export const showsItems = (part: Readonly<Record<string, unknown>>): boolean =>
+  part.as === 'table' || part.as === 'list' || (CATEGORY_KINDS.has(String(part.as)) && part.xAxisType !== 'value');
+
+/** Whether a category of the chart is several items: one of each group its `color` splits them into. */
+export const groupsItems = (part: Readonly<Record<string, unknown>>): boolean => VALUE_AXIS_KINDS.has(String(part.as)) && part.color !== undefined;
+
 /** Whether the colours of a chart tell its series apart: several fields in `y` (a scatter reads one), or a field that groups the rows. */
 export const tellsSeriesApart = (kind: string, part: Readonly<Record<string, unknown>>): boolean =>
   part.color !== undefined || (kind !== 'chart.scatter' && Array.isArray(part.y) && part.y.length > 1);

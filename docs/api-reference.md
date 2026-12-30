@@ -578,7 +578,7 @@ tell: nothing a trigger does writes to the systems a board reads.
   a row. The data then chooses where the link goes, so it opens only at an origin the host names in `linkOrigins`, and nowhere when
   the host names none. The value is a whole address with no user name or password in it: `https://`, or `http://` on the viewer's
   own machine (`localhost`, `127.x.x.x`, `[::1]`). Nothing in it is filled in. A part made per item whose address may not open is not offered as a button;
-  a table or a list cannot tell before a row is clicked, so its rows are offered once the host names an origin, and a click on
+  a table, a list or a chart cannot tell before an item is clicked, so its items are offered once the host names an origin, and a click on
   a row whose address may not open does nothing.
 - A click on a `table` or a `list` is on one of its rows when what it does names a field of the row: `{ "on": { "event": "click",
   "part": "pumps" }, "do": [{ "action": "set-variable", "variable": "pump", "value": "{{key}}" }] }` chooses the pump of the row
@@ -586,6 +586,12 @@ tell: nothing a trigger does writes to the systems a board reads.
   an `each` part, in `open-link`, `set-variable` and `go-to-board`; the data needs a `key` for `{{key}}`. The rows are then what is
   pressed — by a pointer, or with the arrow keys and Enter — and not the part: its search, sort and pages still work. A part's click
   triggers are all about its rows or all about the part, not both. The row chosen is not marked in the table.
+- A click on a `chart.bar`, `chart.line`, `chart.area` or `chart.waterfall` is on one of its categories by the same rule: what it does names
+  `{{key}}` or a `{{field}}`, and the item under that place on the axis is handed on. The whole band over a category is pressed, not its mark
+  alone; with the keyboard the chart is one stop, the arrows move and Enter chooses. Where the click sets a variable, the category
+  of the item the board is drawn at is picked out, whatever set it. In a chart split by `color` a category is several items, so a click on it
+  hands on only the field on its axis (`x`). Which series was pressed is not told, and a chart over a number axis (`"xAxisType": "value"`)
+  has no categories to click.
 - `set-variable` gives one of the board's `variables` a value, and what reads it is drawn again: tiles that choose what the
   chart beside them shows. Only a `click`, or a press on a region a template element marks, does it, so a board never changes what it shows on its own. `value` is written out — one of
   the variable's options, or a value of its `kind` — or, on a part made per item or on a row, holds `{{key}}` or `{{field}}` of the item

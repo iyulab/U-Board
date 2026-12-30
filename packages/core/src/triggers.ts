@@ -1,4 +1,4 @@
-import { EVENT_VALUE_HOLE, isTriggerLink, type RegionChoice, type Trigger, type TriggerAction } from './view-document.js';
+import { EVENT_VALUE_HOLE, isTriggerLink, type ItemChoice, type RegionChoice, type Trigger, type TriggerAction } from './view-document.js';
 import { valueAtPath } from './http-ref.js';
 
 /** Something that happened on a board, as a viewer reports it to `firedBy` — the same shapes a trigger's `on` takes. */
@@ -128,6 +128,12 @@ export function actionsForRow(actions: readonly TriggerAction[], at: Readonly<Re
           ? { ...action, variables: Object.fromEntries(Object.entries(action.variables).map(([name, value]) => [name, fill(value, String)])) }
           : action
   );
+}
+
+/** Whether `row` is the item chosen: every variable a click on it sets is at what the click would set. */
+export function itemChosen({ at, sets }: ItemChoice, row: Readonly<Record<string, unknown>>): boolean {
+  const filled = actionsForRow(sets.map(({ value }) => ({ action: 'set-variable', variable: '', value })), at, row);
+  return filled !== undefined && filled.every((action, i) => action.action === 'set-variable' && action.value === sets[i]!.now);
 }
 
 /**

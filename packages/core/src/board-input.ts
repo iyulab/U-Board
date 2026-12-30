@@ -30,9 +30,15 @@ export type BoardInput =
 /** An input without the part it came from — what one part's frame reports. */
 export type PartInput = BoardInput extends infer I ? (I extends BoardInput ? Omit<I, 'part'> : never) : never;
 
-/** The row a table or a list tells was chosen — by a click, or Enter or Space on it — as the item it shows. */
-export function rowOf(event: { type?: unknown; data?: unknown } | undefined): Record<string, unknown> | undefined {
-  return event?.type === 'select' && isRecord(event.data) ? event.data : undefined;
+/** The item a table, a list or a chart tells was chosen — by a click, or Enter or Space on it. A table and a list tell the item itself; a
+ *  chart its category, whose item is found among `items`, those it draws: by its place, or, where a category is several, the first by the
+ *  field on its axis (`x`). */
+export function itemOf(event: { type?: unknown; data?: unknown } | undefined, chart?: { items: readonly unknown[]; x: string | undefined }): Record<string, unknown> | undefined {
+  if (event?.type !== 'select' || !isRecord(event.data)) return undefined;
+  if (chart === undefined) return event.data;
+  const { _index: place, name } = event.data;
+  const item = typeof place === 'number' ? chart.items[place] : chart.x === undefined ? undefined : chart.items.find(row => isRecord(row) && String(row[chart.x!] ?? '') === String(name));
+  return isRecord(item) ? item : undefined;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

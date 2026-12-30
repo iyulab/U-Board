@@ -3,15 +3,15 @@ import { UWidget } from '@iyulab/u-widgets/react';
 import '@iyulab/u-widgets';
 import { isChartType, needChartEntry, useChartEntryComing } from './chart-entry.js';
 import type { ResolvedWidget } from '../adapter.js';
-import type { BoardAppearance, ElementDefinition, StateLook, SymbolDefinition, ViewSkin } from '../view-document.js';
+import type { BoardAppearance, ElementDefinition, ItemChoice, StateLook, SymbolDefinition, ViewSkin } from '../view-document.js';
 import { elementNameOf } from '../elements/element-type.js';
 import { ElementView } from './element-view.js';
 import { accentTokens, skinTokens, titleTokens } from './element-template.js';
 import { drawingColor } from '../theme-colors.js';
 import { HELD_STYLE, QUALITY_BADGE_STYLE, QUALITY_FRAME_STYLE, frameBinding, qualityLook } from '../quality-presentation.js';
 import { describeQuality, staleFor, DEFAULT_QUALITY_TEXT, type QualitySummary, type QualityText } from '../quality-text.js';
-import { inputOf, rowOf, type PartInput } from '../board-input.js';
-import type { ElementPress, ElementRegions } from '../triggers.js';
+import { inputOf, itemOf, type PartInput } from '../board-input.js';
+import { itemChosen, type ElementPress, type ElementRegions } from '../triggers.js';
 import { metaLines } from '../value-meta.js';
 import { PointedLabel, pointedRing, usePointed, type PointedPart } from './pointing.js';
 import { VISUALLY_HIDDEN_STYLE } from './visually-hidden.js';
@@ -69,6 +69,23 @@ function withSkinFrame(widget: ResolvedWidget, skin: ViewSkin | undefined) {
   if (frame === undefined) return named;
   // A dense board's frames are all compact, whatever is in them: one inset, so that the titles of a chart and of a table beside it line up.
   return { ...named, options: { ...options, frame, ...(skin?.density === 'compact' && options.compact === undefined && { compact: true }) } };
+}
+
+/** What a chart a click chooses an item of reads its items by: the items, and the field on its axis. `undefined` for any other part. */
+function chartItems(widget: ResolvedWidget): { items: readonly unknown[]; x: string | undefined } | undefined {
+  if (!isChartType(widget.type)) return undefined;
+  const { data, mapping } = widget.props as { data?: unknown; mapping?: { x?: unknown } };
+  return { items: Array.isArray(data) ? data : [], x: typeof mapping?.x === 'string' ? mapping.x : undefined };
+}
+
+/** A chart whose categories a click chooses from: they take the pointer and the keyboard, and the one chosen now is picked out. */
+function withChoices(widget: ResolvedWidget, choice: ItemChoice | undefined): ResolvedWidget {
+  const chart = chartItems(widget);
+  if (chart === undefined) return widget;
+  const { items, x } = chart;
+  const chosen = choice && items.find(item => typeof item === 'object' && item !== null && itemChosen(choice, item as Record<string, unknown>)) as Record<string, unknown> | undefined;
+  const options = { ...(widget.props as { options?: object }).options, selectable: true, ...(choice && { selected: chosen === undefined || x === undefined ? '' : String(chosen[x] ?? '') }) };
+  return { ...widget, props: { ...widget.props, options } };
 }
 
 /** A chart's reference lines as it draws them: one read from a list is a line per item, in the names the picture gave (`$value`, `$label`
@@ -131,9 +148,11 @@ export interface NodeFrameProps {
   faded?: boolean;
   /** What a click on the part does (a board’s `click` trigger) — the frame then is a button, Enter and Space included. */
   onActivate?: () => void;
-  /** What a click on a row of the part's table or list does, with the item the row shows. The rows are then what is pressed
-   *  — each takes the keyboard by itself — and not the frame. */
+  /** What a click on a row of the part's table or list, or on a category of its chart, does, with the item it shows. Those are then what is
+   *  pressed — each takes the keyboard by itself — and not the frame. */
   onRowActivate?: (row: Readonly<Record<string, unknown>>) => void;
+  /** What such a click sets (`Placed.choosesItem`) — a chart picks out the category of the item chosen now. */
+  choosesItem?: ItemChoice;
   /** An event the part's element raised (`ElementView`'s `onEvent`). */
   onElementEvent?: (name: string, press?: ElementPress) => void;
   /** What a person typed into the part, or confirmed on it (a `form`, a `confirm`) — told to the host, written nowhere. */
@@ -211,7 +230,7 @@ function WaitingFrame({ widget, appearance, accent, skin, locale, nodeId, pointe
 }
 
 /** The frame of a part that is drawn, not waiting. */
-export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, notUpdating, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, pointed, faded, onActivate, onRowActivate, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
+export function drawFrame({ widget, appearance, accent, skin, symbols, qualityText = DEFAULT_QUALITY_TEXT, notUpdating, now, locale, elements, nodeId, itemId, state, looks, highlighted, chosen, dimmed, pointed, faded, onActivate, onRowActivate, choosesItem, onElementEvent, onInput, elementEvents, name }: NodeFrameProps, words = '', onWords?: (words: string) => void) {
   const key = frameBinding(widget.quality, widget.type);
   const quality = key === undefined ? undefined : widget.quality[key];
   const seen = quality && qualityLook(quality, key === undefined ? undefined : widget.reasons?.[key]);
@@ -269,10 +288,10 @@ export function drawFrame({ widget, appearance, accent, skin, symbols, qualityTe
       ) : (
         // u-widgets takes one `spec` object with `widget` as the type discriminator alongside
         // `data`/`mapping`/`options` — `type` + `props` recombine into exactly that shape.
-        <UWidget spec={withSkinFrame(widget, skin)} {...((onInput || onRowActivate) && { onWidgetEvent: (event: CustomEvent) => {
+        <UWidget spec={withSkinFrame(onRowActivate ? withChoices(widget, choosesItem) : widget, skin)} {...((onInput || onRowActivate) && { onWidgetEvent: (event: CustomEvent) => {
           const input = onInput && inputOf(event.detail);
           if (input) onInput(input);
-          const row = onRowActivate && rowOf(event.detail);
+          const row = onRowActivate && itemOf(event.detail, chartItems(widget));
           if (row) onRowActivate(row);
         } })} style={{ ...WIDGET_FILL_STYLE, ...accentTokens(accent), ...skinTokens(skin), ...partTitles(widget), ...widget.tokens, ...held }} theme={appearance ?? 'light'} locale={locale} />
       )}

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { validateBoard } from './validate.js';
 import { toViewDocument } from './picture.js';
-import { actionsForRow, clickableNow, firedBy, linkFor, rowsClickableNow } from '../triggers.js';
+import { itemOf } from '../board-input.js';
+import { actionsForRow, clickableNow, firedBy, itemChosen, linkFor, rowsClickableNow } from '../triggers.js';
 import type { Board, Part, Trigger } from './types.js';
 
 const go: Trigger = { on: { event: 'click', part: 't' }, do: [{ action: 'go-to-board', board: 'detail', variables: { pump: '{{key}}', day: '{{$day}}', site: '{{site}}' } }] };
@@ -60,16 +61,55 @@ describe('a click on a row of a table or a list', () => {
 
   it('is refused beside a click on the whole part, on a table only to be looked at, and for a field or a key there is not', () => {
     const whole = { on: { event: 'click', part: 't' }, do: [{ action: 'emit', name: 'opened' }] };
-    expect(errors(board([go, whole]))[0]).toMatch(/^\/triggers\/1: a click on "t" is on one of its rows/);
+    expect(errors(board([go, whole]))[0]).toMatch(/^\/triggers\/1: a click on "t" is on one of its items/);
     expect(errors(board([go], { as: 'table', of: 'pumps', interactive: false }))[0]).toContain('"interactive": false');
     expect(errors(board([{ ...go, do: [{ action: 'set-variable', variable: 'day', value: '{{colour}}' }] }]))[0]).toContain('"{{colour}}" is not a field of "pumps"');
     const { variables: _v, ...keyless } = board([{ ...go, do: [{ action: 'open-link', url: '/p/{{key}}' }] }], undefined, { key: undefined }) as Board & { variables: unknown };
     expect(errors(keyless as Board).join('\n')).toContain('have no key');
   });
 
-  it('is refused on a part whose rows are not clicked — a bar list, a chart, one item', () => {
-    for (const part of [{ as: 'bar-list', of: 'pumps', label: 'name', value: 'name' }, { as: 'chart.bar', of: 'pumps', x: 'name', y: 'name' }, { as: 'stat', of: 'pumps[P1]', show: 'name' }] as Part[]) {
-      expect(errors(board([go], part)).join('\n')).toContain('a table or a list');
+  it('is refused on a part whose items are not clicked — a bar list, a pie, a chart over a number axis, one item', () => {
+    for (const part of [{ as: 'bar-list', of: 'pumps', label: 'name', value: 'name' }, { as: 'chart.pie', of: 'pumps', name: 'name', value: 'site' }, { as: 'chart.line', of: 'pumps', x: 'site', y: 'site', xAxisType: 'value' }, { as: 'stat', of: 'pumps[P1]', show: 'name' }] as Part[]) {
+      expect(errors(board([go], part)).join('\n')).toContain('a table, a list, or a chart with categories');
     }
+  });
+});
+
+describe('a click on a category of a chart', () => {
+  const choose: Trigger = { on: { event: 'click', part: 't' }, do: [{ action: 'set-variable', variable: 'pump', value: '{{key}}' }] };
+  const items = [{ id: 'P1', name: 'Same', place: { site: 7 } }, { id: 'P2', name: 'Same', place: { site: 8 } }, { id: 'P3', name: 'Other', place: { site: 9 } }];
+  const placed = (b: Board, pump: string) => {
+    const doc = toViewDocument(b, { keysOf: () => ['P1', 'P2', 'P3'], variables: { pump } });
+    if (doc.kind !== 'grid') throw new Error('a grid');
+    return { trigger: doc.triggers![0]!, choice: (doc.items[0] as { choosesItem?: Parameters<typeof itemChosen>[0] }).choosesItem! };
+  };
+
+  for (const as of ['chart.bar', 'chart.line', 'chart.area', 'chart.waterfall']) {
+    it(`hands on the item of the ${as} category pressed, and tells which is chosen now`, () => {
+      const b = board([choose], { as, of: 'pumps', x: 'name', y: 'site' } as Part);
+      expect(errors(b)).toEqual([]);
+      const { trigger, choice } = placed(b, 'P2');
+      const pressed = itemOf({ type: 'select', data: { name: 'Same', dataIndex: 1, _index: 1 } }, { items, x: 'name' })!;
+      expect(actionsForRow(trigger.do, (trigger.on as { row: Record<string, string> }).row, pressed)).toEqual([{ action: 'set-variable', variable: 'pump', value: 'P2' }]);
+      expect(items.map(item => itemChosen(choice, item))).toEqual([false, true, false]);
+    });
+  }
+
+  it('hands on only the field on the axis where a category is one item of each group', () => {
+    const grouped = { as: 'chart.bar', of: 'pumps', x: 'site', y: 'site', color: 'name' } as Part;
+    expect(errors(board([choose], grouped))[0]).toContain('one of each "name". What a click on it hands on is {{site}}');
+    const day: Trigger = { on: { event: 'click', part: 't' }, do: [{ action: 'go-to-board', board: 'site', variables: { site: '{{site}}' } }] };
+    const b = board([day], grouped);
+    expect(errors(b)).toEqual([]);
+    const trigger = toViewDocument(b, { keysOf: () => [] }).triggers![0]!;
+    // The library names the category, not a row: the item is found by it, and its value handed on as the source has it.
+    const drawn = items.map(item => ({ ...item, site: item.place.site }));
+    const pressed = itemOf({ type: 'select', data: { name: '8', dataIndex: 1 } }, { items: drawn, x: 'site' })!;
+    expect(actionsForRow(trigger.do, (trigger.on as { row: Record<string, string> }).row, pressed)).toEqual([{ action: 'go-to-board', board: 'site', variables: { site: '8' } }]);
+  });
+
+  it('is no item where the library tells of a category the data does not have', () => {
+    expect(itemOf({ type: 'select', data: { name: 'Total', _index: 9 } }, { items, x: 'name' })).toBeUndefined();
+    expect(itemOf({ type: 'select', data: { name: 'Gone' } }, { items, x: 'name' })).toBeUndefined();
   });
 });

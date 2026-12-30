@@ -133,9 +133,9 @@ A web font is \`board.fonts\`: \`[{ "family", "src": "https://…" | "data:font/
 A trigger is \`{ "on", "when"?, "do": [ … ] }\`. \`on\` a part clicked (\`{ "event": "click", "part" }\`), an element's event
 (\`"element"\` with \`name\`), a part entering or leaving a status (\`"enter"\` · \`"leave"\` with \`status\`, and the
 \`field\` unless the part has its own) or the board opened
-(\`"open"\`); \`when\`: while a part is in one of the statuses; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
+(\`"open"\`); \`when\`: while a part is in a status; \`do\` opens a link (\`open-link\`, \`url\` with \`{{part}}\` ·
 \`{{status}}\` · \`{{board}}\`), shows a part (\`focus\`), tells the host (\`emit\`), opens
-another board (\`go-to-board\`, its \`variables\` by name) or, on a press, sets a variable (\`set-variable\`, \`variable\` · \`value\`). A template marks a row to press \`data-ub-event="pick" data-ub-value="{{id}}"\`: an \`element\` event, its \`do\` using \`{{event.value}}\`. A part made per item is named per item (\`"pumps/P1"\`) — or, in \`on\`, by its own id for all. A click may use \`{{key}}\` and \`{{field}}\` of that item or the \`table\` or \`list\` row: \`"/orders/{{key}}?line={{line}}"\`, after the host — or \`{{field}}\` alone, if the host allows.`,
+another board (\`go-to-board\`, its \`variables\` by name) or, on a press, sets a variable (\`set-variable\`, \`variable\` · \`value\`). A template marks a row to press \`data-ub-event="pick" data-ub-value="{{id}}"\`: an \`element\` event, its \`do\` using \`{{event.value}}\`. A part made per item is named per item (\`"pumps/P1"\`) or, in \`on\`, by its id for all. A click may use \`{{key}}\` and \`{{field}}\` of that item, or of a \`table\`, \`list\` or bar/line chart’s: \`"/orders/{{key}}?line={{line}}"\`, after the host — or \`{{field}}\` alone, if the host allows.`,
 
     `## Rules
 

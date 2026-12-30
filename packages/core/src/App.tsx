@@ -136,7 +136,7 @@ export function App() {
       ) : mode === 'rows' ? (
         <>
           <p style={{ color: '#64748b', maxWidth: 640 }}>
-            A list and the detail of the row chosen in it: click a row of the table or of the list, or move to it with the
+            A list and the detail of the row chosen in it: click a row of the table or of the list, or a bar of the chart, or move to it with the
             keyboard and press Enter.
           </p>
           <div style={{ height: 560, maxWidth: 960 }}>

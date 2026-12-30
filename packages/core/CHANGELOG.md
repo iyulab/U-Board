@@ -8,10 +8,17 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
+- A click on a category of a `chart.bar`, `chart.line`, `chart.area` or `chart.waterfall` hands its item on, as a click on a row of a table does:
+  `{{key}}` and `{{field}}` in what the click does are the item's. It is pressed anywhere in its band or from the keyboard, and where the click
+  sets a variable the category chosen now is picked out. A chart split by `color` hands on only the field on its axis; which series was pressed is not told.
 - The check advises where a `{{field}}` stands in words that read none — a shape's `text` or `label`, the `label` of the boxes a rule draws,
   which writes only `{{key}}` — since it is drawn as it is written.
 - The check advises where a canvas's boxes are written as two corners, `[left, top, right, bottom]`, and gives the first that reaches past the
   canvas as `[x, y, width, height]`.
+
+### Fixed
+
+- An item placed by its data's fields over what is drawn under it — a dot on a plan — is not called an overlap. Two such items on each other still are.
 
 ## [0.62.0] - 2026-12-30
 
@@ -19,10 +26,6 @@ All notable changes to this package are documented here. The format follows
 
 - Bars and points take the colour of their value's status. A `chart.bar`, `chart.waterfall`, `chart.line`, `chart.area` or `chart.scatter` of one
   series whose `y` field has a `state` is drawn in it, as a table's cell is; it was drawn in the series' colour. A line and a fill keep that
-### Fixed
-
-- An item placed by its data's fields over what is drawn under it — a dot on a plan — is not called an overlap. Two such items on each other still are.
-
   colour, a chart that gives `colors` keeps those, and the check advises where several series leave a state unshown.
 - Requires `@iyulab/u-widgets` `^0.61.0`. An app that names the widget library itself raises it with this one, so that a page has one copy.
 

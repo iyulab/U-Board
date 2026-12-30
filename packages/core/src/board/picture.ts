@@ -80,7 +80,7 @@ function sideFreeOfLinks(nodes: Node[], connectors: Connector[], auto: ReadonlyS
     node.widget = { ...node.widget, props: { ...widget.props, labelAt: side } } as Node['widget'];
   }
 }
-import { formatOf, stateMarkField, VALUE_AXIS_KINDS, valueAxisOptions, wordKeys, wordOf } from './chart-values.js';
+import { formatOf, showsItems, stateMarkField, VALUE_AXIS_KINDS, valueAxisOptions, wordKeys, wordOf } from './chart-values.js';
 import { chartMapping, partKind, saysEmpty } from './kinds.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 import { TONES } from './types.js';
@@ -1261,7 +1261,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       const reach = [where.anchor === 'left' ? 0 : where.anchor === 'right' ? w : w / 2, where.anchor === 'top' ? 0 : where.anchor === 'bottom' ? h : h / 2] as const;
       const corner = [cx - reach[0], cy - reach[1]] as const;
       const place: Place = boxed !== undefined && where.size !== undefined ? [...corner, w, h] : [...corner];
-      placeOne(partId, `${partId}/${String(named)}`, part, place, own(String(named)));
+      placeOne(partId, `${partId}/${String(named)}`, part, place, own(String(named)), true);
     });
     if (skipped > 0) options.onUnplaced?.(partId, skipped, where.matrix === undefined ? frameFor(points, [w, h], canvasSize, where.frame) : undefined);
   };
@@ -1733,9 +1733,13 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         const chooses = actions.flatMap(a => (a.action === 'set-variable' ? [{ value: a.value, now: values[a.variable] }] : []));
         if (chooses.length > 0) on.chooses = chooses;
       }
-      if (on.event !== 'click' || on.row !== undefined) continue;
+      if (on.event !== 'click') continue;
       const sets = actions.filter(a => a.action === 'set-variable');
       const placed = [...nodes.values()].find(p => p.id === on.node);
+      if (on.row !== undefined) {
+        if (placed && sets.length > 0) placed.choosesItem = { at: { ...placed.choosesItem?.at, ...on.row }, sets: [...(placed.choosesItem?.sets ?? []), ...sets.map(a => ({ value: a.value, now: values[a.variable] }))] };
+        continue;
+      }
       if (placed && sets.length > 0) placed.chosen = placed.chosen !== false && sets.every(a => values[a.variable] === a.value);
     }
     return { ...doc, triggers: drawnTriggers };
@@ -1771,12 +1775,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
       return t.do.flatMap(a => (a.action === 'open-link' ? [a.url] : a.action === 'set-variable' ? [a.value] : a.action === 'go-to-board' ? Object.values(a.variables ?? {}) : []));
     }
 
-    /** Where in a row each field is that a click on a table or a list is about, by name — none when what the click does names no field,
+    /** Where in an item each field is that a click on a row of a table or a list, or on a category of a chart, is about, by name — none when what the click does names no field,
      *  and the click is on the part. */
     function rowHoles(t: Trigger): Record<string, string> {
       const part = t.on.event === 'click' ? board.parts[t.on.part] : undefined;
       const drawn = part !== undefined ? resolve(part) : undefined;
-      if (drawn?.of === undefined || (drawn.as !== 'table' && drawn.as !== 'list')) return {};
+      if (drawn?.of === undefined || !showsItems(drawn as unknown as Record<string, unknown>)) return {};
       const { query, item } = target(drawn.of);
       if (item !== undefined) return {};
       const names = textsOf(t).flatMap(text => matchesOf(text, /\{\{\s*([\w.-]+)\s*\}\}/g).map(m => m[1]!)).filter(name => !['part', 'status', 'board'].includes(name));
@@ -1829,12 +1833,12 @@ interface Frame {
   sy: number;
   ids: string;
   reads?: Reads | null;
+  /** The group is an item placed where its data puts it, and so is what it holds. */
+  atData?: true;
 }
 const WHOLE: Frame = { dx: 0, dy: 0, sx: 1, sy: 1, ids: '' };
 
 /** A grid item to place — once its row knows how many rows the item beside it stacks — or a cell's stacked items. */
-  /** The group is an item placed where its data puts it, and so is what it holds. */
-  atData?: true;
 interface Unit {
   layout: GridLayout;
   make?: (extra: GridLayout) => GridItem;

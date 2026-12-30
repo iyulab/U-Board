@@ -676,7 +676,7 @@ export const demoLong: Board = {
   ],
 };
 
-/** A list and the detail of the row chosen in it: a click on a row of the table or of the list chooses the well, and the parts beside them
+/** A list and the detail of the row chosen in it: a click on a row of the table or of the list, or on a bar, chooses the well, and the parts beside them
  *  read that well's own log — a list inside the item. */
 /** Rows that grow: the charts and the table share the height the view leaves free; the figures and the names keep their own. */
 export const demoFill: Board = {
@@ -722,10 +722,12 @@ export const demoRows: Board = {
     chosen: { as: 'stat', of: 'wells[$well]', show: 'depth', title: '{{name}}' },
     log: { as: 'table', of: 'wells[$well].log', title: 'Log' },
     levels: { as: 'chart.line', of: 'wells[$well].log', title: 'Level', x: 'at', y: 'level', empty: false, referenceLines: [{ of: 'wells[$well]', value: { field: 'alarm' }, label: 'Alarm {{alarm}}', style: 'dashed' }] },
+    depths: { as: 'chart.bar', of: 'wells', title: 'Depth', x: 'name', y: 'depth' },
   },
-  layout: { kind: 'canvas', size: [900, 480], place: { wells: [20, 20, 420, 200], names: [20, 240, 420, 220], chosen: [460, 20, 420, 100], log: [460, 140, 420, 150], levels: [460, 310, 420, 150] } },
+  layout: { kind: 'canvas', size: [900, 660], place: { depths: [20, 480, 860, 160], wells: [20, 20, 420, 200], names: [20, 240, 420, 220], chosen: [460, 20, 420, 100], log: [460, 140, 420, 150], levels: [460, 310, 420, 150] } },
   triggers: [
     { on: { event: 'click', part: 'wells' }, do: [{ action: 'set-variable', variable: 'well', value: '{{key}}' }] },
+    { on: { event: 'click', part: 'depths' }, do: [{ action: 'set-variable', variable: 'well', value: '{{key}}' }] },
     { on: { event: 'click', part: 'names' }, do: [{ action: 'set-variable', variable: 'well', value: '{{key}}' }, { action: 'emit', name: 'well' }] },
   ],
 };

@@ -5,7 +5,7 @@
 // parts — their kinds, what they read, how they are reused — and every layout with its shapes and links.
 
 import { matchesOf } from '../portable.js';
-import { STATE_MARK_KINDS, tellsSeriesApart, unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
+import { groupsItems, showsItems, STATE_MARK_KINDS, tellsSeriesApart, unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
 import { PART_KINDS, boardWordFor, partKind, saysEmpty, type PartKind } from './kinds.js';
 import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
@@ -69,6 +69,8 @@ function deadFallback(css: string, at: string, named: ReadonlySet<string>): Boar
 
 /** The keys every part may have, whatever its kind. */
 /** What a `where` value is, in words: the one message every place that checks one gives. */
+/** What a click on which is about an item. */
+const CLICKED_ITEMS = 'a part made per item (each), a table, a list, or a chart with categories (bar, line, area, waterfall)';
 const WHERE_VALUE_SAYS = 'a "where" value is a string, a number or true/false — or { "not": value } (any other), { "in": [values] } (one of them)';
 const PART_FIELDS = ['as', 'use', 'of', 'each', 'title', 'show', 'highlight', 'dim', 'empty'] as const;
 /** What a part drawn by a widget may also say: the frame it is drawn in and the style of its title, in place of the skin's. */
@@ -1578,9 +1580,10 @@ export function validateBoard(input: unknown): BoardIssue[] {
       if (!isStatus(name)) fail(Array.isArray(status) ? `${at}/status/${i}` : `${at}/status`, `"${String(name)}" is not a status — ${statusHint()}`);
     }
   };
-  /** The data whose rows a part shows as ones a person can click — a table, a list — or `undefined` for any other part. */
+  /** The data whose items a part shows as ones a person can click — the rows of a table or a list, the categories of a chart — or `undefined`
+   *  for any other part. */
   const rowsOf = (part: Obj | undefined): string | undefined => {
-    if (part === undefined || (part.as !== 'table' && part.as !== 'list') || typeof part.of !== 'string') return undefined;
+    if (part === undefined || !showsItems(part) || typeof part.of !== 'string') return undefined;
     const named = readNamed(part.of);
     if (named === undefined || (named.item !== undefined && named.field === undefined)) return undefined;
     const read = readOf(readKey(part.of)!);
@@ -1612,7 +1615,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
       // The item an event is about, when the part it names is made per item: {{key}} and {{<field>}} are its.
       const onPart = isObj(on) && typeof on.part === 'string' ? on.part : undefined;
       const eachQuery = onPart !== undefined ? ids.get(onPart.split('/')[0]!)?.part.each : undefined;
-      // A click on a table or a list that holds a field of a row is a click on that row.
+      // A click on a table, a list or a chart that holds a field of an item is a click on that item's row or category.
       const rows = isObj(on) && on.event === 'click' && onPart !== undefined ? rowsOf(ids.get(onPart)?.part) : undefined;
       const itemQuery = eachQuery ?? rows;
       const eachItem = itemQuery !== undefined;
@@ -1620,6 +1623,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
       const checkItemHole = (hole: string, where: string) => {
         if (typeof itemQuery !== 'string') return;
         const read = readOf(itemQuery);
+        const clickedPart = rows !== undefined ? ids.get(onPart!)!.part : undefined;
+        if (clickedPart !== undefined && groupsItems(clickedPart) && hole !== clickedPart.x) {
+          fail(where, `"{{${hole}}}" is one item's, and a category of "${onPart}" is several — one of each "${String(clickedPart.color)}". What a click on it hands on is {{${String(clickedPart.x)}}}`);
+          return;
+        }
         if (hole === 'key' && rows !== undefined && isObj(read) && read.key === undefined) fail(where, `the rows of "${rows}" have no key — name one with "key" on the data, or write a field of the row`);
         if (hole === 'key' || fieldOf(itemQuery, hole) !== undefined) return;
         const declared = isObj(read) && isObj(read.fields) ? Object.keys(read.fields) : [];
@@ -1641,7 +1649,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         checkEventValue(value, where);
         for (const hole of holes) {
           if (hole === EVENT_VALUE) continue;
-          if (!eachItem) fail(where, `"{{${hole}}}" is an item's — write the value out, or put the click on a part made per item (each), a table or a list`);
+          if (!eachItem) fail(where, `"{{${hole}}}" is an item's — write the value out, or put the click on ${CLICKED_ITEMS}`);
           else if (!/^[\w.-]+$/.test(hole)) fail(where, `"{{${hole}}}" — write {{key}} for the item's key or {{field}} with a field name`);
           else checkItemHole(hole, where);
         }
@@ -1652,7 +1660,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         if (isDataLink(a.url)) {
           const hole = a.url.slice(2, -2).trim();
           if (on?.event !== 'click') fail(`${actionAt}/url`, 'an address from the data opens on a click only — "on": { "event": "click", "part": … }');
-          else if (!eachItem) fail(`${actionAt}/url`, `"${a.url}" is an address an item holds — put the click on a part made per item (each), a table or a list`);
+          else if (!eachItem) fail(`${actionAt}/url`, `"${a.url}" is an address an item holds — put the click on ${CLICKED_ITEMS}`);
           else checkItemHole(hole, `${actionAt}/url`);
         } else if (!isTriggerLink(a.url)) fail(`${actionAt}/url`, 'a link is an https:// address, a path here ("/…"), or on a click one field of the item that holds an address ("{{<field>}}")');
         else {
@@ -1661,7 +1669,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
             const hole = name!.trim();
             if (['part', 'status', 'board'].includes(hole)) continue;
             if (hole === EVENT_VALUE) { if (authority.includes('{{')) fail(`${actionAt}/url`, 'a region’s value fills the path, query or fragment of a link — not the address it goes to (the scheme, host and port stay written out)'); }
-            else if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for an event of a part made per item (each) or a click on a table or a list`);
+            else if (!eachItem) fail(`${actionAt}/url`, `a link fills in {{part}}, {{status}} and {{board}} — not {{${name}}}; {{key}} and {{<field>}} are an item's, for a click on ${CLICKED_ITEMS}`);
             else if (!/^[\w.-]+$/.test(hole)) fail(`${actionAt}/url`, `"{{${name}}}" — write {{key}} for the item's key or {{field}} with a field name`);
             else if (authority.includes('{{')) fail(`${actionAt}/url`, 'an item’s value fills the path, query or fragment of a link — not the address it goes to (the scheme, host and port stay written out)');
             else checkItemHole(hole, `${actionAt}/url`);
@@ -1704,7 +1712,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         const texts = t.do.filter(isObj).flatMap(a => [a.url, a.value, ...(isObj(a.variables) ? Object.values(a.variables) : [])]).filter((x): x is string => typeof x === 'string');
         const byRow = texts.some(text => matchesOf(text, HOLE).some(m => /^[\w.-]+$/.test(m[1]!.trim()) && !['part', 'status', 'board'].includes(m[1]!.trim())));
         clicked[byRow ? 'row' : 'part'].add(on.part);
-        if (clicked.row.has(on.part) && clicked.part.has(on.part)) fail(at, `a click on "${on.part}" is on one of its rows ({{key}} or {{field}} in what it does) or on the part (neither) — the triggers of one part do one of the two`);
+        if (clicked.row.has(on.part) && clicked.part.has(on.part)) fail(at, `a click on "${on.part}" is on one of its items ({{key}} or {{field}} in what it does) or on the part (neither) — the triggers of one part do one of the two`);
         if (byRow && part!.interactive === false) fail(`${at}/on/part`, `the rows of "${on.part}" cannot be clicked — it says "interactive": false`);
       }
     }
