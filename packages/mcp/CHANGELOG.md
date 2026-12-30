@@ -6,6 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Follows `@iyulab/u-board` 0.62, where bars and points take the colour of their value's status — `check_board` advises where a chart of several
+  series leaves a state unshown — and `@iyulab/u-widgets` 0.61.
+
 ## [0.46.0] - 2026-12-30
 
 ### Changed
