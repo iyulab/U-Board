@@ -6,6 +6,13 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Bars and points take the colour of their value's status. A `chart.bar`, `chart.waterfall`, `chart.line`, `chart.area` or `chart.scatter` of one
+  series whose `y` field has a `state` is drawn in it, as a table's cell is; it was drawn in the series' colour. A line and a fill keep that
+  colour, a chart that gives `colors` keeps those, and the check advises where several series leave a state unshown.
+- Requires `@iyulab/u-widgets` `^0.61.0`.
+
 ## [0.61.0] - 2026-12-30
 
 ### Added

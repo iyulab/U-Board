@@ -182,8 +182,12 @@ interface Status { tone: Tone; label?: string; glyph?: string; emphasis?: Emphas
 A board names its own statuses — the words a field's `state` gives (`running`, `down`) — each drawn in one of eleven
 tones (`TONES`: `ok` `info` `watch` `warn` `alarm` `off` `idle` `accent`, and the places in a sequence `past` `now`
 `next`), with its words, optionally a mark and an emphasis (`EMPHASES`) that adds a second channel besides colour.
-Anything showing a field with a state takes the status's colour, words and mark; a board never writes colours for
-statuses. A status's emphasis reaches the status card, the stat, the status grid's cells, a link's line, a shape's fill and
+A part that shows a field with a state takes the status's colour, words and mark; a board never writes colours for
+statuses. A chart takes the colour: each bar of a `chart.bar` and a `chart.waterfall`, each point of a `chart.line`, `chart.area` and
+`chart.scatter` is in the colour of its `y` value's status, while a line and a fill keep the colour of the series (a line of more than
+sixteen points marks only the ones in `watch`, `warn` or `alarm`). That holds for a chart of one series that gives no colours of its own
+(`colors`, `series[].color`): with several, a colour says which series, and the check says that the state is not shown. Other charts
+show no states. A status's emphasis reaches the status card, the stat, the status grid's cells, a link's line, a shape's fill and
 a marker — which draws it on its point (`invert` a dot hollow and a ring filled, `hatch` hatched, `blink` blinking, or ringed
 for a reader who asks for less motion), `stamp` on its status words and `strike` through them (cancelled, withdrawn; a link's line and a shape's fill have no words to strike). A part `as: "legend"` shows the statuses the board uses.
 

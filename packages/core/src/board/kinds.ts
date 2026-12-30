@@ -3,6 +3,7 @@
 // from any of them. The catalog is the copy written at build time (`widget-catalog.generated.ts`), not the library
 // itself, so this module reaches no package at runtime.
 
+import { STATE_MARK_KINDS } from './chart-values.js';
 import { WIDGET_CATALOG } from './widget-catalog.generated.js';
 import type { WidgetCatalogEntry } from './widget-catalog.js';
 
@@ -35,9 +36,9 @@ export interface PartKind {
  *  catalog: a key the chart does not read is not one a part of it takes (it was accepted and changed nothing — a pie's `name`,
  *  a bar's `group`), and a key the library gives a chart is one a part takes once the catalog is written again. A gantt's
  *  `texture` is the field of the words (`hatch`, `dashed`) that say how an interval is drawn. The library's treemap names none:
- *  the part's `name` and `value` are read here, where the rows gain them (see the picture). */
+ *  the part's `name` and `value` are read here, where the rows gain them (see the picture). A bar's or a point's `tone` is not the part's to name: it is the state of the field it shows. */
 export function chartMapping(widget: string): readonly string[] {
-  const named = WIDGET_CATALOG.find(c => c.widget === widget)?.mappingKeys ?? [];
+  const named = (WIDGET_CATALOG.find(c => c.widget === widget)?.mappingKeys ?? []).filter(key => !(key === 'tone' && STATE_MARK_KINDS.has(widget)));
   return widget === 'chart.treemap' ? [...named, 'name', 'value'] : named;
 }
 

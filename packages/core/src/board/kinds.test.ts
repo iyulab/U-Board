@@ -41,7 +41,11 @@ describe('chartMapping', () => {
     const { chartMapping } = await import('./kinds.js');
     const { WIDGET_CATALOG } = await import('./widget-catalog.generated.js');
     for (const entry of WIDGET_CATALOG.filter(c => c.category === 'chart')) {
-      for (const key of entry.mappingKeys ?? []) expect(chartMapping(entry.widget), `${entry.widget} ${key}`).toContain(key);
+      for (const key of entry.mappingKeys ?? []) {
+        // The tone of a bar or a point is the state of the field it shows — a board does not name it.
+        if (key === 'tone' && entry.widget !== 'chart.waterfall') expect(chartMapping(entry.widget), entry.widget).not.toContain(key);
+        else expect(chartMapping(entry.widget), `${entry.widget} ${key}`).toContain(key);
+      }
     }
     expect(chartMapping('chart.gantt')).toContain('texture');
     expect(chartMapping('chart.bar')).not.toContain('texture');

@@ -5,7 +5,7 @@
 // parts — their kinds, what they read, how they are reused — and every layout with its shapes and links.
 
 import { matchesOf } from '../portable.js';
-import { unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
+import { STATE_MARK_KINDS, tellsSeriesApart, unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
 import { PART_KINDS, boardWordFor, partKind, saysEmpty, type PartKind } from './kinds.js';
 import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
@@ -661,6 +661,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
       checkChartValues(part, at, reads);
       checkStack(part, at);
     }
+    checkChartStates(part, kind.kind, at, reads);
     if (kind.kind === 'status-card' && part.meter !== undefined) checkMeter(part.meter, `${at}/meter`);
     // `highlight` marks one item out from the others like it, apart from its status: a boolean field of the item the part reads.
     // `dim` is its opposite — the same field, and while it is true the part is drawn faded.
@@ -983,6 +984,18 @@ export function validateBoard(input: unknown): BoardIssue[] {
     const y = typeof part.y === 'string' ? [part.y] : part.y;
     if (part.stack !== true || part.color !== undefined || !Array.isArray(y) || y.length !== 1) return;
     issues.push({ at: `${at}/stack`, message: '"stack" piles one series on another, and this chart has one — for a list with a row per category and group, "color" names the field of the groups ("color": "region"); else name several fields in "y", or leave "stack" out', hint: true });
+  };
+
+  /** Bars and points take the colour of their field's state in a chart of one series. With several, colour says which series — advice. */
+  const checkChartStates = (part: Obj, kind: string, at: string, reads: string | null | undefined) => {
+    if (typeof reads !== 'string' || !STATE_MARK_KINDS.has(kind) || !tellsSeriesApart(kind, part)) return;
+    const stated = [part.y].flat().filter((y): y is string => typeof y === 'string' && fieldOf(reads, y)?.state !== undefined);
+    if (stated.length === 0) return;
+    issues.push({
+      at: `${at}/y`,
+      message: `${stated.map(n => `"${n}"`).join(', ')} ${stated.length > 1 ? 'have' : 'has'} a state, and this chart does not show it — its colours tell the series apart. A chart of that field alone is drawn in its statuses' colours, and so is a table`,
+      hint: true,
+    });
   };
 
   /**

@@ -4,6 +4,23 @@ import type { Field, ValueMapping } from './types.js';
 /** The chart kinds that write their values on an axis, in one format and one unit. */
 export const VALUE_AXIS_KINDS: ReadonlySet<string> = new Set(['chart.bar', 'chart.line', 'chart.area']);
 
+/** The chart kinds whose marks each stand for one value of the field in `y`, and so take the colour of its state. */
+export const STATE_MARK_KINDS: ReadonlySet<string> = new Set([...VALUE_AXIS_KINDS, 'chart.scatter']);
+
+/** Whether the colours of a chart tell its series apart: several fields in `y` (a scatter reads one), or a field that groups the rows. */
+export const tellsSeriesApart = (kind: string, part: Readonly<Record<string, unknown>>): boolean =>
+  part.color !== undefined || (kind !== 'chart.scatter' && Array.isArray(part.y) && part.y.length > 1);
+
+/** The field whose state colours each mark of a chart — none where colour tells the series apart, or the part gives colours of its own. */
+export function stateMarkField(kind: string, part: Readonly<Record<string, unknown>>): string | undefined {
+  const waterfall = kind === 'chart.waterfall' && part.tone === undefined;
+  if (!waterfall && !STATE_MARK_KINDS.has(kind)) return undefined;
+  const [first] = Array.isArray(part.series) ? (part.series as unknown[]) : [];
+  if (part.colors !== undefined || (first as { color?: unknown } | undefined)?.color !== undefined || tellsSeriesApart(kind, part)) return undefined;
+  const y = [part.y].flat()[0];
+  return typeof y === 'string' ? y : undefined;
+}
+
 /** The mapping keys whose field a chart writes as a word — a category, a slice, a row, a group of its legend — and not as a number. */
 export function wordKeys(kind: string, options: Readonly<Record<string, unknown>>): readonly string[] {
   if (kind === 'chart.scatter') return ['color'];

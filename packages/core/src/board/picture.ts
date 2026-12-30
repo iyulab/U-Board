@@ -80,7 +80,7 @@ function sideFreeOfLinks(nodes: Node[], connectors: Connector[], auto: ReadonlyS
     node.widget = { ...node.widget, props: { ...widget.props, labelAt: side } } as Node['widget'];
   }
 }
-import { formatOf, VALUE_AXIS_KINDS, valueAxisOptions, wordKeys, wordOf } from './chart-values.js';
+import { formatOf, stateMarkField, VALUE_AXIS_KINDS, valueAxisOptions, wordKeys, wordOf } from './chart-values.js';
 import { chartMapping, partKind, saysEmpty } from './kinds.js';
 import { expandVariables, variableValues, variablesOf } from './variables.js';
 import { TONES } from './types.js';
@@ -1010,6 +1010,13 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
             }
             if (Object.keys(gained).length > 0) bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, ...gained } };
             if (drawnAs.size > 0) rest['colors'] = Object.fromEntries(Object.entries(colours!).map(([raw, colour]) => [drawnAs.get(raw) ?? raw, colour]));
+          }
+          // A bar or a point shows one value of a field, and takes the colour of its state.
+          const marked = stateMarkField(kind.widget, options);
+          const rule = marked === undefined ? undefined : field(marked).state;
+          if (rule !== undefined && bindings['data'] !== undefined) {
+            bindings['data'] = { ...bindings['data']!, itemFields: { ...bindings['data']!.itemFields, [`${marked}$tone`]: { from: source(marked!), map: stateMaps(rule).tone } } };
+            mapping['tone'] = `${marked}$tone`;
           }
           if (Array.isArray(rest['referenceLines'])) {
             rest['referenceLines'] = rest['referenceLines'].map((line, n) => lineOf(line as Record<string, unknown>, `options.referenceLines.${n}`, `${at}/referenceLines/${n}`, bindings));
