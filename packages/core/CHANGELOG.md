@@ -6,6 +6,10 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The stripes behind a symbol whose status is hatched show in Firefox, which drew a few thin lines of them.
+
 ## [0.63.0] - 2026-12-31
 
 ### Added

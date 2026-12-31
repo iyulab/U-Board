@@ -42,7 +42,7 @@ export const MARKER: ElementDefinition = {
     // A status's emphasis, the second channel besides colour, as the widgets draw it: the point inverted (a dot hollow, a ring filled), hatched,
     // or blinking — outlined instead for a reader who asks for less motion — and the status's words as a stamp.
     '.mk[data-emphasis="invert"] i{background:var(--u-widget-bg,#fff);box-shadow:inset 0 0 0 3px var(--c)}.mk.ring[data-emphasis="invert"] i{background:var(--c);box-shadow:none}' +
-    '.mk[data-emphasis="hatch"] i{background:repeating-linear-gradient(-45deg,var(--c) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 2px var(--c)}' +
+    '.mk[data-emphasis="hatch"] i{background:repeating-linear-gradient(-45deg in srgb,var(--c) 0 2px,transparent 2px 4px);box-shadow:inset 0 0 0 2px var(--c)}' +
     // A status's mark (△, Q?) in the point, in the colour the point is not: it reads on a filled dot, a hollow one and a ring alike.
     '.mk i{display:flex;align-items:center;justify-content:center;box-sizing:border-box}.gl{display:block;font:700 9px/1 var(--u-widget-font-family);color:var(--u-widget-bg,#fff)}.gl:empty{display:none}.mk.ring .gl{font-size:7px}' +
     '.mk.ring .gl,.mk[data-emphasis="invert"] .gl{color:var(--c)}.mk.ring[data-emphasis="invert"] .gl{color:var(--u-widget-bg,#fff)}' +
@@ -63,7 +63,7 @@ export const MARKER_SYMBOL: ElementDefinition = {
     'figcaption b,.st,small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.st{color:var(--c);font-weight:600}.st:empty,small:empty{display:none}' +
     'small{color:var(--u-widget-text-secondary)}.gl{color:var(--c);font-weight:700}.gl:empty{display:none}' +
     '.sm[data-emphasis="invert"] .sym{background:var(--c);fill:var(--u-widget-bg,#fff);border-radius:4px;padding:2px;box-sizing:border-box}' +
-    '.sm[data-emphasis="hatch"] .sym{background:repeating-linear-gradient(-45deg,color-mix(in srgb,var(--c) 22%,transparent) 0 6px,transparent 6px 13px)}' +
+    '.sm[data-emphasis="hatch"] .sym{background:repeating-linear-gradient(-45deg in srgb,color-mix(in srgb,var(--c) 22%,transparent) 0 6px,transparent 6px 13px)}' +
     STAMP + STRIKE + BLINK.replace(/TARGET/g, '.sm[data-emphasis="blink"] .sym'),
 };
 
