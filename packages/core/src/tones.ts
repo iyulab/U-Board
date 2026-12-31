@@ -11,3 +11,9 @@ export type Tone = (typeof TONES)[number];
 /** A second channel besides colour, for a state that must not be missed. */
 export const EMPHASES = ['invert', 'hatch', 'stamp', 'blink', 'strike'] as const;
 export type Emphasis = (typeof EMPHASES)[number];
+
+/** The tones a skin may give colours of its own — `accent` is the board's `accent`. */
+export const PALETTE_TONES = TONES.filter((tone): tone is Exclude<Tone, 'accent'> => tone !== 'accent');
+/** What a skin's palette names: the colours of its paper and ink, and its tones'. */
+export const PALETTE_KEYS = ['paper', 'ink', 'muted', 'rule', 'ground', 'backdrop', ...PALETTE_TONES] as const;
+export type SkinPalette = Partial<Record<(typeof PALETTE_KEYS)[number], string>>;

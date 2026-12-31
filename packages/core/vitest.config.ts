@@ -13,6 +13,7 @@ export default defineConfig({
       '@iyulab/u-board/toolkit': fileURLToPath(new URL('./src/toolkit-entry.ts', import.meta.url)),
       '@iyulab/u-board/viewer': fileURLToPath(new URL('./src/viewer-entry.ts', import.meta.url)),
       '@iyulab/u-board/examples': fileURLToPath(new URL('./src/examples-entry.ts', import.meta.url)),
+      '@iyulab/u-board/classes': fileURLToPath(new URL('./src/classes-entry.ts', import.meta.url)),
       '@iyulab/u-board': fileURLToPath(new URL('./src/index.ts', import.meta.url)),
     },
   },

@@ -1,4 +1,5 @@
-import { TONES, type Tone } from './tones.js';
+import { isSkinColor } from './css-color.js';
+import { TONES, type SkinPalette, type Tone } from './tones.js';
 import type { BoardAppearance } from './view-document.js';
 
 /**
@@ -34,13 +35,16 @@ export function isThemeColor(colour: unknown): boolean {
   return typeof colour === 'string' && (THEME_COLORS as readonly string[]).includes(colour.trim().toLowerCase());
 }
 
-/** A colour as drawn on a board of `appearance` with `accent`: a theme name as its value there, any other colour as
- *  it is. */
-export function drawingColor(colour: string, appearance: BoardAppearance = 'light', accent?: string): string {
+/** A colour as drawn on a board of `appearance` with `accent` and its skin's palette (`own`): a theme name as its value there,
+ *  any other colour as it is. */
+export function drawingColor(colour: string, appearance: BoardAppearance = 'light', accent?: string, own?: SkinPalette): string {
   const name = colour.trim().toLowerCase();
   if (!isThemeColor(name)) return colour;
   const palette = THEME_PALETTE[appearance];
-  if (name !== 'accent') return palette[name as Exclude<ThemeColor, 'accent'>];
-  const own = accent?.trim();
-  return own && own.toLowerCase() !== 'none' && !isThemeColor(own) ? own : palette.primary;
+  if (name !== 'accent') {
+    const named = (own as Record<string, unknown> | undefined)?.[name];
+    return isSkinColor(named) ? named : palette[name as Exclude<ThemeColor, 'accent'>];
+  }
+  const primary = accent?.trim();
+  return primary && primary.toLowerCase() !== 'none' && !isThemeColor(primary) ? primary : palette.primary;
 }

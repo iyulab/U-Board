@@ -20,6 +20,10 @@ describe('the tokens a skin sets', () => {
     expect(skinTokens({ palette: { ground: '#000', paper: '#fff' } })).toEqual({ '--u-widget-bg': '#fff' });
   });
 
+  it('gives a tone the palette’s colour of it', () => {
+    expect(skinTokens({ palette: { alarm: '#d8232a', ok: 'var(--x)' } })).toEqual({ '--u-widget-tone-alarm': '#d8232a' });
+  });
+
   it('sets the scale and the weight of the big figures', () => {
     expect(skinTokens({ numerals: { scale: 'large', weight: 300 } })).toEqual({ '--u-widget-figure-scale': '1.25', '--u-widget-figure-weight': '300' });
     expect(skinTokens({ numerals: { scale: 'small' } })).toEqual({ '--u-widget-figure-scale': '0.75' });

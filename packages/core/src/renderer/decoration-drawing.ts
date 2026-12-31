@@ -2,6 +2,7 @@ import type { DrawingObject } from '@canvas-kit/core';
 import type { BoardAppearance, Shape, StrokeDash, TextShape } from '../view-document.js';
 import { TEXT_BACKGROUND_PAD, frameLabelPoint, placementParts, type Column, type Row } from '../decoration-geometry.js';
 import { drawingColor } from '../theme-colors.js';
+import type { SkinPalette } from '../tones.js';
 
 /** Text drawn on a dark board with no colour of its own — light enough to read on its paper. */
 const DARK_BOARD_TEXT = '#e5e7eb';
@@ -32,8 +33,8 @@ const ALIGN: Record<Column, 'left' | 'center' | 'right'> = { start: 'left', cent
  * chose is theirs, on either board. A frame's name takes its `labelFill`, else the frame's stroke colour. A theme
  * colour's name (`positive`, `accent`, …) is drawn as its value on a board of this tone and `accent`.
  */
-export function decorationObjects(shape: Shape, appearance: BoardAppearance = 'light', accent?: string): DrawingObject[] {
-  const paint = (colour: string | undefined) => painted(colour, appearance, accent);
+export function decorationObjects(shape: Shape, appearance: BoardAppearance = 'light', accent?: string, palette?: SkinPalette): DrawingObject[] {
+  const paint = (colour: string | undefined) => painted(colour, appearance, accent, palette);
   if (shape.type === 'text') return [textObject(shape, appearance, paint)];
 
   const { id, x, y, width, height, strokeWidth, radius, dash, hatch, fillOpacity } = shape;
@@ -105,6 +106,6 @@ function textObject(text: TextShape, appearance: BoardAppearance, paint: (colour
 }
 
 /** A colour as painted: `none` (in any case) is no colour, a theme colour's name its value on this board. */
-function painted(colour: string | undefined, appearance: BoardAppearance, accent: string | undefined): string | undefined {
-  return colour === undefined || colour.trim().toLowerCase() === 'none' ? undefined : drawingColor(colour, appearance, accent);
+function painted(colour: string | undefined, appearance: BoardAppearance, accent: string | undefined, palette?: SkinPalette): string | undefined {
+  return colour === undefined || colour.trim().toLowerCase() === 'none' ? undefined : drawingColor(colour, appearance, accent, palette);
 }

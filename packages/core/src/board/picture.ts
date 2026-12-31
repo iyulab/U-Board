@@ -10,6 +10,7 @@ import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, placedAt, type Binding, type
 import type { HttpRef } from '../http-ref.js';
 import { DEFAULT_NODE_HEIGHT, DEFAULT_NODE_WIDTH } from '../layout-defaults.js';
 import { isSkinColor } from '../css-color.js';
+import { STATUS_PROP, drawsStatus, namesStatus, statusField } from '../elements/classes.js';
 import { LABEL, LEGEND, MARKER, MARKER_JOINT, MARKER_SYMBOL, lineElement, stateLineElement } from './builtins.js';
 
 const MARKER_JOINT_SIDES = ['right', 'left', 'above', 'below'];
@@ -505,6 +506,9 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
   // ── the board's own drawings ──
 
   const elements: Record<string, ElementDefinition> = {};
+  /** The names an element may be in the status of — the tones, and the board's own — and how each looks. */
+  const statusLooks = Object.fromEntries([...TONES.map(tone => [tone, { tone }] as const), ...Object.entries(statuses).map(([name, s]) => [name, { tone: s.tone, ...(s.emphasis !== undefined ? { emphasis: s.emphasis } : {}) }] as const)]);
+  const statusWords = Object.keys(statusLooks);
   /** The widget type of one of U-Board's own drawings, defined once in the document. */
   const builtin = (name: string, definition: ElementDefinition) => {
     elements[name] ??= definition;
@@ -704,11 +708,12 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
      * status words, emphasis and mark under `<name>$tone` `$status` `$emphasis` `$glyph`. An item's `at` is relative to
      * the item: a key at its top, a pointer for a field deeper in it.
      */
+    const inItem = (name: string, f: Field) => (f.at === undefined ? name : f.at.indexOf('/', 1) >= 0 ? f.at : f.at.slice(1));
     const itemFieldsOf = (items: Record<string, Field>): Record<string, ItemField> => {
       const gained: Record<string, ItemField> = {};
       for (const [name, field] of Object.entries(items)) {
         const f = withWords(field);
-        const from = f.at === undefined ? name : f.at.indexOf('/', 1) >= 0 ? f.at : f.at.slice(1);
+        const from = inItem(name, f);
         if (f.names !== undefined) gained[name] = { from, map: mapOf(f.names, w => w) };
         else if (from !== name) gained[name] = { from };
         if (f.state !== undefined) {
@@ -1072,7 +1077,9 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         // One of the board's own drawings: its fixed props, and props bound to a field, its status or its tone.
         const { element, props: fixed = {}, bind: bound = {} } = options as { element: string; props?: Record<string, unknown>; bind?: Record<string, string> };
         const definition = board.elements![element]!;
-        elements[element] ??= elementDefinition(definition);
+        elements[element] ??= drawsStatus(definition, board.board?.skin?.looks, statusWords) || namesStatus(definition, board.board?.skin?.looks, statusWords)
+          ? { ...elementDefinition(definition), statuses: statusLooks }
+          : elementDefinition(definition);
         for (const [prop, ref] of Object.entries(bound)) {
           const [name, what] = ref.split('.') as [string, 'status' | 'tone' | undefined];
           if (what === undefined) {
@@ -1082,6 +1089,24 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
           } else {
             bind(prop, name, what === 'tone' ? stateMaps(field(name).state!).tone : statusNames(field(name).state!));
             stateReadAt(name, prop);
+          }
+        }
+        // Drawn by the status it is in: the part's, and each item's of a list its items have one in.
+        if (drawsStatus(definition, board.board?.skin?.looks, statusWords)) {
+          const stateful = (names: readonly string[], of: (name: string) => Field) => names.filter(n => of(n).state !== undefined);
+          const known = data[query!]?.fields ?? {};
+          const { field: own } = statusField(part.state as string | undefined, stateful([...new Set(Object.values(bound).map(ref => ref.split('.')[0]!))], field), stateful(Object.keys(known), n => known[n]!));
+          if (own !== undefined) {
+            bind(STATUS_PROP, own, stateMaps(field(own).state!).named);
+            stateReadAt(own, STATUS_PROP);
+          }
+          for (const [prop, ref] of Object.entries(bound)) {
+            const items = ref.includes('.') ? undefined : field(ref).items;
+            if (items === undefined || bindings[prop] === undefined) continue;
+            const { field: each } = statusField(undefined, stateful(Object.keys(items), n => items[n]!), []);
+            if (each === undefined) continue;
+            const f = withWords(items[each]!);
+            bindings[prop] = { ...bindings[prop]!, itemFields: { ...bindings[prop]!.itemFields, [STATUS_PROP]: { from: inItem(each, f), map: stateMaps(f.state!).named } } };
           }
         }
         // A prop the part does not set stays unset — a template's `{{#prop}}` section is then left out, as its author

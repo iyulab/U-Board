@@ -731,3 +731,36 @@ export const demoRows: Board = {
     { on: { event: 'click', part: 'names' }, do: [{ action: 'set-variable', variable: 'well', value: '{{key}}' }, { action: 'emit', name: 'well' }] },
   ],
 };
+
+/** Elements styled by class words, each drawn by the status it is in — a well's by its own, a list's rows by theirs. */
+export const demoStyled: Board = {
+  board: {
+    title: 'Wells, in class words',
+    skin: { palette: { paper: '#fffdf7', ink: '#1d2b36', muted: '#66757f', rule: '#d8d2c2' }, radius: 10, looks: { label: 'font-mono text-xs text-muted', figure: 'font-mono text-4xl font-bold text-tone' } },
+  },
+  statuses: { good: { tone: 'ok' }, low: { tone: 'warn', emphasis: 'hatch' }, dry: { tone: 'alarm', emphasis: 'strike' } },
+  elements: {
+    well: {
+      template: '<section class="h-full p-4 rounded border border-tone bg-tone/10 flex flex-col justify-between dry:border-4"><span class="label">{{name}}</span><b class="figure">{{depth}}</b></section>',
+      props: { name: 'string', depth: 'number' },
+    },
+    log: {
+      template: '<ul class="h-full p-4 rounded bg-paper text-tone">{{#rows}}<li class="flex justify-between py-1"><span class="label">{{at}}</span><b class="text-tone">{{level}}</b></li>{{/rows}}</ul>',
+      props: { rows: 'list' },
+    },
+  },
+  data: {
+    wells: {
+      from: 'fixture', path: '/wells', list: '/value', key: 'id',
+      fields: {
+        name: {}, depth: { at: '/drill/depth', state: ['dry', 100, 'low', 200, 'good'] },
+        log: { items: { at: {}, level: { state: ['good', 7, 'low', 7.2, 'dry'] } } },
+      },
+    },
+  },
+  parts: {
+    wells: { as: 'element', element: 'well', each: 'wells', bind: { name: 'name', depth: 'depth' } },
+    log: { as: 'element', element: 'log', of: 'wells[s]', bind: { rows: 'log' } },
+  },
+  layout: { kind: 'canvas', size: [900, 400], place: { wells: { n: [20, 20, 200, 160], s: [240, 20, 200, 160], e: [460, 20, 200, 160] }, log: [680, 20, 200, 160] } },
+};

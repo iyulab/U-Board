@@ -8,6 +8,7 @@ import * as domain from './domain-entry.js';
 import * as picture from './picture-entry.js';
 import * as check from './check-entry.js';
 import * as viewer from './viewer-entry.js';
+import * as classes from './classes-entry.js';
 import * as examples from './examples-entry.js';
 import * as toolkit from './toolkit-entry.js';
 import * as root from './index.js';
@@ -60,6 +61,10 @@ describe('the entry points', () => {
 
   it('exports from the package root everything ./domain and ./viewer do, and nothing else', () => {
     expect(Object.keys(root).sort()).toEqual([...new Set([...Object.keys(domain), ...Object.keys(viewer)])].sort());
+  });
+
+  it('./classes exports the advice on class words', () => {
+    expect(Object.keys(classes)).toEqual(['classAdvice']);
   });
 
   it('./examples exports the sample boards and the fixture adapter', () => {

@@ -60,6 +60,7 @@ the two can't quietly diverge from each other either.
 | Import | Contents | React / canvas |
 |---|---|---|
 | `@iyulab/u-board/domain` | The board language — its types, `boardSchema`, `validateBoard`, the part kinds — drawing a board's picture (`pictureOf`, `readerOf`, `toViewDocument`), the `Adapter` contract, JSON Patch, connection-quality text | No — and no package at runtime |
+| `@iyulab/u-board/classes` | `classAdvice(board)` — a promise of advice on the class words of its templates: words nothing answers for, and the same words written in several places |
 | `@iyulab/u-board/picture` | The picture a board is drawn as: `ViewDocument` and its parts, `resolveDocument`, `boardStateOf`, the trigger decisions, the HTTP connector's reference, element frames, `lintViewDocument` — what a server or an assistant reads off a drawn board | No — and no package at runtime |
 | `@iyulab/u-board/check` | `checkBoard`, `emptyBoard`, `sourceAdvice`, `boardRulebook` — the board check an author or an assistant reads, and the rulebook it writes by | No — and no package reached at run time |
 | `@iyulab/u-board/viewer` | `BoardView`, `ViewerPage` (a picture drawn as given), the labels, `serverClock`, `setMediaOrigins` | Yes |
@@ -125,17 +126,21 @@ interface Skin {
   font?: string;
   display?: string;
   mono?: string;
-  palette?: { paper?: string; ink?: string; muted?: string; rule?: string; ground?: string; backdrop?: string };
+  palette?: { paper?: string; ink?: string; muted?: string; rule?: string; ground?: string; backdrop?: string;
+              ok?: string; info?: string; watch?: string; warn?: string; alarm?: string; off?: string; idle?: string;
+              past?: string; now?: string; next?: string };
   frame?: 'card' | 'flat' | 'glow' | 'plate' | 'ticket' | 'postage' | 'tape';   // FRAMES
   radius?: number;
   shadow?: 'none' | 'soft' | 'hard';
   density?: 'regular' | 'compact';
+  looks?: Record<string, string>;   // names for class words the elements use more than once
   numerals?: { scale?: 'small' | 'regular' | 'large' | 'xlarge' | 'xxlarge'; weight?: number; face?: 'plain' | 'mono' };   // NUMERAL_SCALES · NUMERAL_FACES
 }
 ```
 
 `paper` · `ink` · `muted` · `rule` draw a framed part; `backdrop` is the board's own background colour, behind every part (a
-background picture is drawn over it); `ground` is text on the board's background. Every built-in
+background picture is drawn over it); `ground` is text on the board's background. A tone's name gives that tone its colour on this board —
+`{ "alarm": "#d8232a" }` — wherever it is drawn: a widget, a link, a ring, an element (`accent` is the board's own `accent`). Every built-in
 reads the skin; no part sets fonts or colours of its own. `density: "compact"` draws every part whose widget has a `compact`
 option compact, unless the part sets `compact` itself. `numerals` sets the headline figure of a `metric` or `stat-group`: `scale` is
 `small` (0.75×) · `regular` (as drawn) · `large` (1.25×) · `xlarge` (1.75×) · `xxlarge` (2.5×) of its size at the width it is drawn in, `weight` a font
@@ -477,7 +482,7 @@ Every part is placed by the layout — a part placed nowhere is refused.
 ```ts
 interface ElementDefinition {
   template?: string;            // markup with {{prop}} holes
-  style?: string;               // CSS for its own markup only
+  style?: string;               // CSS for its own markup only, for what its class words do not say
   script?: string;              // or code, run in a sandboxed frame
   resources?: string[];         // the https:// origins a script loads from
   props?: Record<string, 'number' | 'string' | 'boolean' | 'list' | 'object'>;
@@ -497,6 +502,20 @@ built-ins' work. A `bind` of `"<field>"` is the field's value (with a `state`, t
   `{{! comment}}`. `{{inlet | fixed:1}}` shows a number with that many digits after the point (0–6),
   `{{orders | grouped:0}}` the same with a comma every three digits. Nothing is computed inside the braces: numbers
   become a drawing through CSS — `style="--level: {{level}}"` and `height: calc(var(--level) * 1%)`.
+- **Class words** — a template is styled by the utility classes of Tailwind CSS: `class="flex items-center gap-3 text-2xl
+  font-bold"`. The colours are the skin's names — `ink`, `paper`, `muted`, `rule`, `surface`, `accent` — with `white`, `black`, the
+  board's statuses and the tones, each with an opacity (`bg-ink/10`); the fonts are `font-sans`, `font-display` and `font-mono`,
+  the skin's; `rounded` is the skin's radius. A value outside the scale goes in brackets (`text-[72px]`, `bg-[#fff3d6]`). There are
+  no breakpoints: a board has no window to be as wide as. Only what a template uses is made into CSS, in the viewer; the compiler is
+  loaded by the first board that needs it.
+- **The status an element is in** — `tone` is its colour: `text-tone`, `bg-tone/10`, `border-tone`. `<status>:` before a word keeps
+  it to that status: `down:line-through`. Nothing is bound for it: it is the status of the one field with a `state` the part reads —
+  the part names it, `"state": "<field>"`, where several have one — and inside a list whose `items` have a `state`, each item's own.
+  A status's `emphasis` is drawn with its colour. `bg-<status>` is a status's colour wherever the element is, as in a legend.
+- **Looks** — `skin.looks` names words used more than once: `{ "label": "font-mono text-xs text-muted" }`, then `class="label"` in any
+  template. A look may use another.
+- **CSS** — `style` is for what no word says, and wins over the words. A class it has a rule for is the element's own, whatever the
+  vocabulary calls by that name.
 - **Markup policy** — HTML text and structure tags, `img`, and SVG shapes, text, gradients, patterns, symbols and
   filters. No `script`, `style`, `iframe`, `a`, form or `foreignObject`; no event handler attribute; a URL (`href`,
   `src`, CSS `url()`) only to a fragment of the markup (`#id`) or an inline image (`data:image/…`); no `@import`. The

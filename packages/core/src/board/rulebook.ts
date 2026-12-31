@@ -11,14 +11,13 @@ type Schema = { properties?: Record<string, { description?: string }>; $defs?: R
 
 /** A worked board: one read of a list, statuses, an element drawn per item in the board's own look, a chart, a link — valid as written. */
 export const RULEBOOK_EXAMPLE: Board = {
-  board: { accent: '#0b6e99', skin: { palette: { paper: '#ffffff', ink: '#10242e', muted: '#5b6f78', rule: '#c9d6db', backdrop: '#eaf1f3' } } },
+  board: { accent: '#0b6e99', skin: { palette: { paper: '#ffffff', ink: '#10242e', muted: '#5b6f78', rule: '#c9d6db', backdrop: '#eaf1f3' }, looks: { quiet: 'text-2xl not-italic text-muted down:text-paper' } } },
   variables: { line: { options: ['L1', 'L2'], default: 'L1' } },
   statuses: { running: { tone: 'ok', label: '가동' }, down: { tone: 'alarm', label: '정지', emphasis: 'blink' } },
   elements: {
     pump: {
-      template: '<article class="{{state}}"><h2>{{name}}<em>{{word}}</em></h2><p><b>{{flow | fixed:1}}</b> m³/h</p></article>',
-      style: 'article{height:100%;box-sizing:border-box;padding:28px 32px;display:grid;align-content:space-between;background:#fff;color:#10242e;border-top:10px solid #0b6e99}h2{margin:0;display:flex;justify-content:space-between;font-size:28px}em{font-style:normal}p{margin:0;font-size:24px;color:#5b6f78}b{font-size:120px;line-height:1;color:#10242e}.down{background:#b3261e;border-color:#b3261e}.down *{color:#fff}',
-      props: { name: 'string', state: 'string', word: 'string', flow: 'number' },
+      template: '<article class="h-full p-8 grid content-between bg-paper border-t-[10px] border-tone text-ink down:bg-tone down:text-paper"><h2 class="flex justify-between text-[28px]">{{name}}<em class="not-italic">{{word}}</em></h2><p><b class="text-[120px] leading-none">{{flow | fixed:1}}</b> <i class="quiet">m³/h</i></p></article>',
+      props: { name: 'string', word: 'string', flow: 'number' },
     },
   },
   data: {
@@ -29,7 +28,7 @@ export const RULEBOOK_EXAMPLE: Board = {
     hourly: { from: 'plant', path: '/plant/flow/hourly', list: '/value', where: { line: { variable: 'line' } } },
   },
   parts: {
-    pumps: { as: 'element', element: 'pump', each: 'pumps', bind: { name: 'name', state: 'state.status', word: 'state', flow: 'flow' } },
+    pumps: { as: 'element', element: 'pump', each: 'pumps', bind: { name: 'name', word: 'state', flow: 'flow' } },
     trend: { as: 'chart.line', of: 'hourly', title: '시간대별 유량', x: 'hour', y: 'flow' },
   },
   layout: {
@@ -115,17 +114,17 @@ ${keys('groupLink')}`,
 - Size a box for its longest text; nothing cut, crowded or faint.
 - Look at the picture as a strict art director: name the three weakest things, fix them, look again — twice.
 
-An element is markup with its own CSS:
-\`"elements": { "tank": { "template": "<svg …>{{level}}</svg>", "style"?: "…", "props": { "level": "number", "tone": "string" } } }\`
-— its name is lowercase with hyphens; its root fills the box (\`height:100%;box-sizing:border-box\`). Every \`{{hole}}\` (in the template, never the style) is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` (61,700) write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
-\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value as it is, for a CSS class (\`class="bed {{state}}"\`). Only a field with a \`state\` differs: \`"<field>"\` is then the status's label, \`"<field>.status"\` its name — the class — and \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`). What markup cannot draw runs as a
-\`"script"\` instead — no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` the
-https:// origins it loads from.
+An element is markup styled by Tailwind class words:
+\`"elements": { "tank": { "template": "<b class=\\"text-3xl text-tone stale:line-through\\">{{level}}</b>", "props": { "level": "number" } } }\`
+— its root fills the box (\`h-full\`). Colours are the skin's — \`ink\` · \`paper\` · \`muted\` · \`rule\` · \`surface\` · \`accent\` — and \`tone\`, the status's: of the part, or of the list item around it, set for you (\`"state": "<field>"\` on the part when several fields have one). \`<status>:\` before a word is for it only. Words used again are named in \`skin\`, \`"looks": { "label": "font-mono text-xs" }\`, then \`class="label"\`. What no word says is CSS, in \`"style"\`.
+Every \`{{hole}}\` (never in the style) is a declared prop (\`number\` · \`string\` · \`boolean\` · \`list\` · \`object\`), nothing computed in it: \`{{n | fixed:1}}\` · \`{{n | grouped:0}}\` write a number, \`{{#p}}…{{/p}}\` shows when p has a value (\`{{^p}}\` when not) and repeats for each item of a \`list\` (the item's fields are its holes), \`style="width:calc(1% * {{pct}})"\` draws one. A part places it with
+\`"as": "element", "element": "tank"\`, fixed \`props\` and \`bind\`: \`"<field>"\` the value as it is — of a field with a \`state\`, the status's label; \`"<field>.status"\` its name, \`"<field>.tone"\` its tone. One tile per item is \`each\`; a whole list in one element binds a field that holds it (\`{ "rows": "value" }\` of a read with no \`list\`), its \`items\` saying what theirs mean. What markup cannot draw is a
+\`"script"\` — no network, its props through \`ub.onProps\`, values out by \`ub.emit(name, value)\`, \`"resources"\` its
+https:// origins.
 
 Built-ins share \`board.skin\` — a part sets no fonts or colours of its own:
-\`{ "palette"?: { "paper", "ink", "muted", "rule", "ground"? (text on the board), "backdrop"? (the board's own colour) }, "font"? · "display"? · "mono"? (font stacks), "frame"?, "radius"? (px), "shadow"?: "none" | "soft" | "hard", "titles"?: "plain" | "band" | "tab" }\`
-— a frame is ${code(FRAMES)}; paper is what the widgets sit on, rule their lines; in CSS
-\`var(--u-widget-bg)\` · \`var(--u-widget-text)\` · \`var(--u-widget-text-secondary)\` · \`var(--u-widget-border)\`. A built-in part may name its own \`frame\` and \`titles\`.
+\`{ "palette"?: { "paper", "ink", "muted", "rule", "ground"? (text on the board), "backdrop"? (the board's own), "<tone>"? }, "font"? · "display"? · "mono"? (font stacks), "frame"?, "radius"? (px), "shadow"?: "none" | "soft" | "hard", "titles"?: "plain" | "band" | "tab" }\`
+— a frame is ${code(FRAMES)}; paper is what the widgets sit on. A built-in part may name its own \`frame\` and \`titles\`.
 A web font is \`board.fonts\`: \`[{ "family", "src": "https://…" | "data:font/woff2;base64,…", "weight"?, "style"? }]\`.`,
 
     `## triggers — what the board does

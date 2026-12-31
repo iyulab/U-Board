@@ -8,6 +8,7 @@ import { worstQuality } from '../quality-text.js';
 import { dashOf } from './decoration-drawing.js';
 import { shownLabel } from '../connector-label.js';
 import { drawingColor } from '../theme-colors.js';
+import type { SkinPalette } from '../tones.js';
 
 /** A connector's look when its style leaves it out. */
 export const CONNECTOR_STROKE = '#94a3b8';
@@ -40,13 +41,13 @@ export function placeOnCanvas<C extends Connector>(nodes: readonly SizedNode[], 
  * never moved — an editor's lines) on its heads and chip too, and a label's text is then locked, so a press on it
  * reaches the chip. A line's colour may be a theme colour's name, drawn as its value on this board (`accent` its own).
  */
-export function connectorObjects(nodes: readonly SizedNode[], connectors: ReadonlyArray<Connector & { quality?: Record<string, ConnectionQuality> }>, appearance: BoardAppearance = 'light', extra: Partial<Line> = {}, accent?: string): DrawingObject[] {
+export function connectorObjects(nodes: readonly SizedNode[], connectors: ReadonlyArray<Connector & { quality?: Record<string, ConnectionQuality> }>, appearance: BoardAppearance = 'light', extra: Partial<Line> = {}, accent?: string, palette?: SkinPalette): DrawingObject[] {
   const lines: DrawingObject[] = [];
   const labels: DrawingObject[] = [];
   const held = { ...(extra.locked && { locked: true }), ...(extra.fixed && { fixed: true }) };
   for (const { connector, points, label, arrows = [] } of placeOnCanvas(nodes, connectors)) {
     const { strokeWidth = CONNECTOR_WIDTH, dash = 'solid' } = connector.style ?? {};
-    const stroke = drawingColor(connector.style?.stroke ?? CONNECTOR_STROKE, appearance, accent);
+    const stroke = drawingColor(connector.style?.stroke ?? CONNECTOR_STROKE, appearance, accent, palette);
     lines.push({ type: 'line', id: connector.id, x: 0, y: 0, points, stroke, strokeWidth, ...dashOf(dash), ...extra });
     // A head is filled, not stroked — a dashed line's head stays whole.
     arrows.forEach((points, i) => lines.push({ type: 'path', id: `${connector.id}#arrow${i}`, x: 0, y: 0, points, closed: true, fill: stroke, ...held }));

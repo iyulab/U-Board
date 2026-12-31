@@ -754,13 +754,13 @@ describe('validateBoard', () => {
     expect(at(['flat'])).toHaveLength(1);
     expect(at(null)).toHaveLength(1);
     expect(at({ frame: 'ticket', background: '#123', colors: {} })).toEqual([
-      '/board/skin/background: a skin has no "background" — it has font, display, mono, palette, frame, radius, shadow, titles, density, numerals',
-      '/board/skin/colors: a skin has no "colors" — it has font, display, mono, palette, frame, radius, shadow, titles, density, numerals',
+      '/board/skin/background: a skin has no "background" — it has font, display, mono, palette, frame, radius, shadow, titles, density, numerals, looks',
+      '/board/skin/colors: a skin has no "colors" — it has font, display, mono, palette, frame, radius, shadow, titles, density, numerals, looks',
     ]);
     expect(at({ palette: 'dark' })).toEqual(['/board/skin/palette: a palette is an object — { "paper", "ink", "muted", "rule" }, each a colour']);
     expect(at({ palette: { bg: '#111', text: '#eee', paper: '#111' } })).toEqual([
-      `/board/skin/palette/bg: a palette has no "bg" — it has paper, ink, muted, rule, ground, backdrop: paper is a framed part's fill, ink the text on it, muted the quieter text, rule the lines, backdrop the board's own background`,
-      `/board/skin/palette/text: a palette has no "text" — it has paper, ink, muted, rule, ground, backdrop: paper is a framed part's fill, ink the text on it, muted the quieter text, rule the lines, backdrop the board's own background`,
+      `/board/skin/palette/bg: a palette has no "bg" — it has paper, ink, muted, rule, ground, backdrop, ok, info, watch, warn, alarm, off, idle, past, now, next: paper is a framed part's fill, ink the text on it, muted the quieter text, rule the lines, backdrop the board's own background, a tone's name that tone's colour`,
+      `/board/skin/palette/text: a palette has no "text" — it has paper, ink, muted, rule, ground, backdrop, ok, info, watch, warn, alarm, off, idle, past, now, next: paper is a framed part's fill, ink the text on it, muted the quieter text, rule the lines, backdrop the board's own background, a tone's name that tone's colour`,
     ]);
     expect(at({ frame: 'ticket', palette: { paper: '#111', ink: '#eee', muted: '#999', rule: '#333' }, font: 'Georgia, serif', radius: 4, shadow: 'soft', density: 'compact' })).toEqual([]);
     expect(at(undefined)).toEqual([]);

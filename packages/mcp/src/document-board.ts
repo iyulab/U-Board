@@ -1,5 +1,6 @@
 import { applyJsonPatch, pictureOf, readerOf, toViewDocument, withBase, type Board, type BoardBase } from '@iyulab/u-board/domain';
 import { checkBoard, emptyBoard } from '@iyulab/u-board/check';
+import { classAdvice } from '@iyulab/u-board/classes';
 import type { ViewDocument, ViewKind } from '@iyulab/u-board/picture';
 import { baseIssues, forBoard, keptAdvice } from './base.js';
 import { UBoardApiError, type Saved, type SavedBoard } from './client.js';
@@ -143,7 +144,7 @@ export class DocumentBoardStore implements BoardStore {
         Object.assign(this, before);
         throw error;
       }
-      return { id: DOCUMENT_BOARD_ID, revision: this.revision, advice: [...kept, ...forBoard(advice, this.base)] };
+      return { id: DOCUMENT_BOARD_ID, revision: this.revision, advice: [...kept, ...forBoard([...advice, ...(await classAdvice(this.document))], this.base)] };
     });
     this.queue = run.catch(() => {});
     return run;

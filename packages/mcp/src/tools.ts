@@ -4,7 +4,8 @@ import { baseIssues, forBoard, readWithBase } from './base.js';
 import { completePatch, overwritten } from './patch-completion.js';
 import { lintViewDocument, placedAt, type ViewDocument } from '@iyulab/u-board/picture';
 import { withBase, type Board } from '@iyulab/u-board/domain';
-import { checkBoard, sourceAdvice } from '@iyulab/u-board/check';
+import { checkBoard, sourceAdvice, type BoardFinding } from '@iyulab/u-board/check';
+import { classAdvice } from '@iyulab/u-board/classes';
 import { UBoardApiError, type ResolveRef, type Saved, type SavedBoard } from './client.js';
 import { dataAdvice, type Answered } from './sources.js';
 import { isWorkspaceStore, sourcesOf, type BoardStore, type WorkspaceStore } from './store.js';
@@ -639,7 +640,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
       // What saving advised stands until it is fixed: the picture's last word must not read as «nothing wrong» over it.
       // Up close, every layout finding is read before keeping the part's own — a fold past the limit would hide some.
       const layout = lintViewDocument(picture, focus ? { geometryLimit: Infinity } : {}).map(a => inBoard(read, picture, a));
-      const advice = [...forBoard(checkBoard(read).advice, store.base), ...(await adviceOnData(read)), ...layout].filter(a => !focus || concerns(a, focus));
+      const advice = [...forBoard([...checkBoard(read).advice, ...(await classAdvice(read))], store.base), ...(await adviceOnData(read)), ...layout].filter(a => !focus || concerns(a, focus));
       // A folded line stands for the findings it counts.
       const left = advice.reduce((n, a) => n + ((a as { count?: number }).count ?? 1), 0);
       // What went wrong while drawing is the whole board's; up close, only the part's — as its advice is.
@@ -766,7 +767,7 @@ export function boardTools(store: BoardStore | WorkspaceStore, { looker, onPoint
         // As saving advises: a read whose source is not one of the workspace's, or a name the data a host holds does not have. A board with
         // no sources has none unknown to it — advising there would only call every read wrong.
         if (issues.length === 0 && isWorkspaceStore(store)) advice.push(...sourceAdvice(candidate as Board, await store.listSources()));
-        if (issues.length === 0) advice.push(...(await adviceOnData(candidate)));
+        if (issues.length === 0) advice.push(...forBoard<BoardFinding>(await classAdvice(candidate as Board), store.base), ...(await adviceOnData(candidate)));
         // A check of a change to a board saves nothing: say so, with the revision the change is to be sent on — a
         // writer that took the check for the save sends the next patch on a revision the board never reached.
         const unsaved = revision !== undefined && issues.length === 0 && { next: `nothing is saved yet — send this patch with patch_board, on revision ${revision}` };

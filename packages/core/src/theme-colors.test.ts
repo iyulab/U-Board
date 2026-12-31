@@ -10,6 +10,12 @@ describe('theme colours', () => {
     expect(drawingColor('steelblue')).toBe('steelblue');
   });
 
+  it('draws a tone in the colour the skin’s palette gives it, and in the theme’s where that is no colour', () => {
+    expect(drawingColor('alarm', 'dark', undefined, { alarm: '#d8232a' })).toBe('#d8232a');
+    expect(drawingColor('ok', 'dark', undefined, { alarm: '#d8232a' })).toBe(THEME_PALETTE.dark.ok);
+    expect(drawingColor('alarm', 'light', undefined, { alarm: 'url(https://example.test/x)' })).toBe(THEME_PALETTE.light.alarm);
+  });
+
   it('draws a tone as the widgets colour it, on either theme', () => {
     expect(['ok', 'info', 'watch', 'warn', 'alarm', 'off', 'idle', 'past', 'now', 'next'].map(t => drawingColor(t))).toEqual([
       '#15803d', '#2563eb', '#a16207', '#d97706', '#dc2626', '#78716c', '#64748b', '#5b6777', '#2563eb', '#1a1a2e',

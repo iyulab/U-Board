@@ -2,7 +2,8 @@ import type { BoardAppearance, ElementDefinition, SymbolDefinition, ViewSkin } f
 import { symbolSheet, symbolsUsed } from '../elements/symbols.js';
 import { formatValue, parseTemplate, type TemplateNode } from '../elements/template.js';
 import { TEMPLATE_TAGS, attributeProblem, checkStyle, isResourceOrigin } from '../elements/markup-policy.js';
-import { TONES } from '../tones.js';
+import { STATUS_PROP } from '../elements/classes.js';
+import { PALETTE_TONES, TONES } from '../tones.js';
 import { THEME_PALETTE } from '../theme-colors.js';
 import { isFontStack, isSkinColor } from '../css-color.js';
 import { numeralTokens } from '../numerals.js';
@@ -106,6 +107,10 @@ export function skinTokens(skin: ViewSkin | undefined): Record<string, string> {
   const display = font(skin.display);
   const mono = font(skin.mono);
   const out: Record<string, string> = {};
+  for (const tone of PALETTE_TONES) {
+    const own = colour(skin.palette?.[tone]);
+    if (own !== undefined) out[`--u-widget-tone-${tone}`] = own;
+  }
   if (paper !== undefined) out['--u-widget-bg'] = paper;
   if (ink !== undefined) out['--u-widget-text'] = ink;
   if (muted !== undefined) out['--u-widget-text-secondary'] = muted;
@@ -162,11 +167,14 @@ const BASE_CSS =
 
 /** Fills a template's values from `props`, every value escaped. A name is looked up in the innermost section's item
  *  first, then outwards; a value that is not text, a number or a boolean shows as nothing. */
-export function fillTemplate(nodes: readonly TemplateNode[], props: unknown): string {
-  return fill(nodes, [props]);
+export function fillTemplate(nodes: readonly TemplateNode[], props: unknown, marksItems = false): string {
+  return fill(nodes, [props], marksItems);
 }
 
-function fill(nodes: readonly TemplateNode[], stack: unknown[]): string {
+/** Around what a list's item draws, while it is markup: the status the item is in (`markStatuses`). */
+const ITEM_MARK = 'status:';
+
+function fill(nodes: readonly TemplateNode[], stack: unknown[], marksItems: boolean): string {
   let out = '';
   for (const node of nodes) {
     if (node.kind === 'text') out += node.text;
@@ -175,14 +183,42 @@ function fill(nodes: readonly TemplateNode[], stack: unknown[]): string {
       const value = lookup(stack, node.path);
       const empty = value === undefined || value === null || value === false || value === '' || (Array.isArray(value) && value.length === 0);
       if (node.inverted) {
-        if (empty) out += fill(node.children, stack);
+        if (empty) out += fill(node.children, stack, marksItems && !insideTag(out));
       } else if (!empty) {
         const items = Array.isArray(value) ? value : [value];
-        for (const item of items) out += fill(node.children, [...stack, item]);
+        const marks = marksItems && !insideTag(out);
+        for (const item of items) {
+          const status = marks && Array.isArray(value) && isRecord(item) ? item[STATUS_PROP] : undefined;
+          const drawn = fill(node.children, [...stack, item], marks);
+          out += typeof status === 'string' ? `<!--${ITEM_MARK}${encodeURIComponent(status)}-->${drawn}<!--${ITEM_MARK}-->` : drawn;
+        }
       }
     }
   }
   return out;
+}
+
+/** Whether markup written so far stops inside a tag — a section there fills an attribute, not content. */
+function insideTag(markup: string): boolean {
+  return markup.lastIndexOf('<') > markup.lastIndexOf('>');
+}
+
+/**
+ * Marks every element drawn with the status it stands in — its item's where a list's items have one, else the part's — and takes the marks of the
+ * items out. On every element, and not only the outermost, so that the nearest status is the one a rule finds.
+ */
+function markStatuses(root: ParentNode & Node, status: string | undefined): void {
+  let current = status;
+  for (const node of Array.from(root.childNodes)) {
+    if (node.nodeType === 8 /* a comment */ && node.nodeValue?.startsWith(ITEM_MARK)) {
+      const named = decodeURIComponent(node.nodeValue.slice(ITEM_MARK.length));
+      current = named === '' ? status : named;
+      node.parentNode!.removeChild(node);
+    } else if (node.nodeType === 1) {
+      if (current !== undefined) (node as Element).setAttribute('data-ub-status', current);
+      markStatuses(node as Element, current);
+    }
+  }
 }
 
 function lookup(stack: unknown[], path: string): unknown {
@@ -208,9 +244,9 @@ function reachable(definition: ElementDefinition, allowedOrigins: readonly strin
   return (definition.resources ?? []).filter(origin => isResourceOrigin(origin) && allowedOrigins.includes(origin));
 }
 
-/** The CSS of a template element's isolated root: the base every element stands on, then its own where the markup policy takes it. */
-export function templateElementStyle(definition: ElementDefinition, allowedOrigins: readonly string[] = []): string {
-  return BASE_CSS + (definition.style && checkStyle(definition.style, reachable(definition, allowedOrigins)).length === 0 ? definition.style : '');
+/** The CSS of a template element's isolated root: the base every element stands on, that of its class words (`classCss`), then its own where the markup policy takes it. */
+export function templateElementStyle(definition: ElementDefinition, allowedOrigins: readonly string[] = [], classes = ''): string {
+  return BASE_CSS + classes + (definition.style && checkStyle(definition.style, reachable(definition, allowedOrigins)).length === 0 ? definition.style : '');
 }
 
 /**
@@ -232,12 +268,16 @@ export function renderTemplateElement(
   const parsed = parseTemplate(definition.template ?? '');
   if (!parsed.ok) return fragment;
   const inert = owner.createElement('template');
-  const filled = fillTemplate(parsed.nodes, props);
+  const filled = fillTemplate(parsed.nodes, props, definition.statuses !== undefined);
   // The board's symbols this markup places — chosen by a value, maybe — defined ahead of it in its own root, and held
   // to the same policy.
   const used = symbolsUsed(filled, symbols);
   inert.innerHTML = (used.length > 0 ? symbolSheet(used, symbols!) : '') + filled;
   keepToPolicy(inert.content, resources);
+  if (definition.statuses !== undefined) {
+    const status = isRecord(props) ? props[STATUS_PROP] : undefined;
+    markStatuses(inert.content, typeof status === 'string' && status !== '' ? status : undefined);
+  }
   // A page's content security policy may refuse a `style` attribute that came with markup; the same declarations set
   // on the element's style are let through. Taken off before the markup joins the page, so nothing is refused either.
   const styled = Array.from(inert.content.querySelectorAll('[style]'), element => {

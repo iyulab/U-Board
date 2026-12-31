@@ -53,7 +53,7 @@ part is drawn in, said once for the board. No part sets fonts or colours of its 
 
 **Element** — a drawing of the board's own: its masthead, the tile that repeats, a plant symbol, a custom gauge. The board
 defines it once, by name, and places it with parts `as: "element"`, each binding its props to fields of what it reads.
-A **template element** is HTML or SVG markup with `{{prop}}` holes and its own CSS, drawn in an isolated part of the
+A **template element** is HTML or SVG markup with `{{prop}}` holes, styled by utility class words in the skin's colours and by CSS of its own, drawn in an isolated part of the
 page: its CSS reaches only its own markup, the page's does not reach in, and only the board's theme passes through
 (`--u-widget-*` CSS variables). Nothing is computed inside the holes — numbers become a drawing through CSS `calc()` —
 and it runs no script. A **script element** runs code in a sandboxed frame that cannot reach the page, the viewer's

@@ -3,6 +3,7 @@ import type { BoardAppearance, ElementDefinition, SymbolDefinition, ViewSkin } f
 import { ELEMENT_EVENT_VALUE_LIMIT, elementEventName, elementEventValue, type ElementFrameMessage } from '../elements/frame.js';
 import { elementDefinitionHash, elementFrameLabel } from '../elements/definition-hash.js';
 import { regionChosen, type ElementPress, type ElementRegions } from '../triggers.js';
+import { utilityWords } from '../elements/classes.js';
 import { skinStyleImages } from './background-skin.js';
 import { boardTheme, renderTemplateElement, templateElementStyle } from './element-template.js';
 
@@ -187,11 +188,35 @@ export function ElementView({ definition, name, props, style, appearance = 'ligh
   return <TemplateElement definition={definition} name={name} props={props} style={style} theme={theme} skin={skin} symbols={symbols} onEvent={onEvent} events={events} onWords={onWords} />;
 }
 
+/**
+ * The CSS of a template's class words, `''` for one that uses none. The compiler is fetched the first time a board needs it; until its CSS is
+ * there the element is `undefined` — kept out of sight, rather than shown without its look for a moment.
+ */
+function useClassCss(definition: ElementDefinition, skin: ViewSkin | undefined): string | undefined {
+  const looks = skin?.looks;
+  const wanted = useMemo(() => definition.statuses !== undefined || utilityWords(definition).length > 0, [definition]);
+  const [made, setMade] = useState<{ definition: ElementDefinition; looks: ViewSkin['looks']; css: string }>();
+  useEffect(() => {
+    if (!wanted) return;
+    let current = true;
+    const done = (css: string) => {
+      if (current) setMade({ definition, looks, css });
+    };
+    import('../elements/class-css.js').then(compiler => compiler.classCss(definition, { looks, statuses: definition.statuses })).then(done, () => done(''));
+    return () => {
+      current = false;
+    };
+  }, [wanted, definition, looks]);
+  if (!wanted) return '';
+  return made?.definition === definition && made.looks === looks ? made.css : undefined;
+}
+
 function TemplateElement({ definition, name, props, style, theme, skin, symbols, onEvent, events, onWords }: { definition: ElementDefinition; name: string; props: unknown; style?: CSSProperties; theme: Record<string, string>; skin?: ViewSkin; symbols?: Record<string, SymbolDefinition>; onEvent?: (name: string, press?: ElementPress) => void; events?: ElementRegions; onWords?: (words: string) => void }) {
   const host = useRef<HTMLDivElement>(null);
   // the pictures its style draws follow the skin as the background does (the style is held to its policy as it is drawn, after this)
   const drawn = useMemo(() => (definition.style && skin ? { ...definition, style: skinStyleImages(definition.style, skin) } : definition), [definition, skin]);
   const origins = useContext(ElementOriginsContext);
+  const classes = useClassCss(definition, skin);
   const latest = useRef({ onEvent, events });
   useLayoutEffect(() => {
     latest.current = { onEvent, events };
@@ -239,7 +264,7 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
     markRegions(next, events);
     // The mark of the region chosen moves on what is drawn already: a choice does not replace the list it was made in.
     markRegions(root, events);
-    placeStyle(root, next, drawn, templateElementStyle(drawn, origins));
+    placeStyle(root, next, drawn, templateElementStyle(drawn, origins, classes));
     // A redraw that comes out the same leaves the parts where they are. A host that re-reads its data on an interval
     // hands over new `props` each time; replacing the parts would detach the one a pointer is pressed on (the browser
     // then fires no `click` at release) and drop the focus a keyboard user holds on a listened region.
@@ -247,12 +272,12 @@ function TemplateElement({ definition, name, props, style, theme, skin, symbols,
     const there = Array.from(next.childNodes);
     if (here.length === there.length && here.every((node, i) => node.isEqualNode(there[i]))) return;
     root.replaceChildren(next);
-  }, [drawn, props, origins, symbols, events]);
+  }, [drawn, props, origins, symbols, events, classes]);
   // After the drawing above, and on its own: a part that becomes a button later is drawn already.
   useLayoutEffect(() => {
     if (onWords && host.current?.shadowRoot) onWords(wordsOf(host.current, host.current.shadowRoot));
   }, [drawn, props, origins, symbols, events, onWords]);
-  return <div ref={host} style={{ ...FILL, ...(theme as CSSProperties), ...style }} data-element={name} />;
+  return <div ref={host} style={{ ...FILL, ...(theme as CSSProperties), ...style, ...(classes === undefined && { visibility: 'hidden' }) }} data-element={name} />;
 }
 
 /** A script element's frame. `sandbox="allow-scripts"` without `allow-same-origin` gives it an origin of its own: it

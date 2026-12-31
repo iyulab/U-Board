@@ -25,7 +25,7 @@ const JSON_PATCH = `## JSON Patch
 /** The step before the first patch: a look is chosen, not left to come out of the parts. */
 const CHOOSE_A_LOOK = `Choose the look before you write: describe({ topic: "design:<name>" }) gives a finished one — a whole board with its typefaces, palette and drawn parts. Read the one nearest your subject:
 ${Object.entries(DESIGNS).map(([name, design]) => `   - ${name} — ${design.suits}`).join('\n')}
-   Take its composition first — the one thing drawn very large, the panel over the full height, how much stands with no box round it — then its fonts, sizes and the CSS of its parts. The words, the data and any colour or place the request names are the request's; a list, a chart or a count it asks for goes into that composition, not into a card of its own.`;
+   Take its composition first — the one thing drawn very large, the panel over the full height, how much stands with no box round it — then its fonts, sizes and how its parts are drawn. The words, the data and any colour or place the request names are the request's; a list, a chart or a count it asks for goes into that composition, not into a card of its own.`;
 
 /** The workflow for a whole workspace on a server: its boards, its data sources, the board's state and its picture. */
 function workspaceWorkflow(offered: ReadonlySet<string>): string {
@@ -165,7 +165,7 @@ function designNamed(name: string): unknown {
   if (!design) throw new Error(`no design "${name}" — the designs are ${Object.keys(DESIGNS).join(', ')}`);
   return {
     design: name, ...design,
-    use: 'Its fonts, palette, sizes and the CSS of its parts are to be taken and reworked. Its subject, words, data and arrangement are its own: yours come from the request, and a colour or a look the request names wins.',
+    use: 'Its fonts, palette, sizes and the drawing of its parts are to be taken and reworked. Its subject, words, data and arrangement are its own: yours come from the request, and a colour or a look the request names wins.',
   };
 }
 

@@ -6,6 +6,15 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The finished looks `describe` answers (`design:<name>`) are drawn in class words and the skin's names, with no CSS: about an eighth shorter to read.
+- `validate`, `patch_board` and `look` advise on class words: those nothing answers for, and those worth a name in `skin.looks`.
+
+### Fixed
+
+- `look` reads the contrast of a text whose colour is mixed (`color-mix()`), and of one with an opacity as it is seen through.
+
 ## [0.48.0] - 2026-12-31
 
 ### Added

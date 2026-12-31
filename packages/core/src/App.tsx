@@ -5,11 +5,11 @@ import type { Pointing } from './renderer/pointing.js';
 import type { BoardInput } from './board-input.js';
 import type { CanvasView } from './view-document.js';
 import { FixtureAdapter } from './fixture-adapter.js';
-import { demoBoard, demoCrowd, demoFill, demoGrid, demoLong, demoMixed, demoQuakes, demoRows, demoSources, elementsDemo } from './examples/demo-boards.js';
+import { demoBoard, demoCrowd, demoFill, demoGrid, demoLong, demoMixed, demoQuakes, demoRows, demoSources, demoStyled, elementsDemo } from './examples/demo-boards.js';
 
 // The package's development harness: the demo boards drawn the way a host that only views them draws them — no
 // editor, no designer, no server. The browser tests in e2e/ run against it.
-type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'point' | 'point-grid' | 'input' | 'rows' | 'long' | 'sources' | 'sources-closed';
+type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'point' | 'point-grid' | 'input' | 'rows' | 'long' | 'styled' | 'sources' | 'sources-closed';
 const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['view', 'View'],
   ['grid', 'Grid'],
@@ -23,6 +23,7 @@ const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['input', 'Input'],
   ['rows', 'Rows'],
   ['long', 'Long'],
+  ['styled', 'Class words'],
   ['sources', 'Sources'],
   ['sources-closed', 'Sources, no sites'],
 ];
@@ -70,6 +71,10 @@ export function App() {
             <BoardView board={demoMixed} adapters={adapters} />
           </div>
         </>
+      ) : mode === 'styled' ? (
+        <div style={{ width: 900, height: 400 }}>
+          <BoardView board={demoStyled} adapters={adapters} />
+        </div>
       ) : mode === 'elements' ? (
         <>
           <p style={{ color: '#64748b', maxWidth: 640 }}>

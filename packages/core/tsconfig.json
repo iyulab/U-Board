@@ -21,6 +21,7 @@
       "@iyulab/u-board/picture": ["./src/picture-entry.ts"],
       "@iyulab/u-board/toolkit": ["./src/toolkit-entry.ts"],
       "@iyulab/u-board/viewer": ["./src/viewer-entry.ts"],
+      "@iyulab/u-board/classes": ["./src/classes-entry.ts"],
       "@iyulab/u-board/examples": ["./src/examples-entry.ts"]
     }
   },

@@ -4,7 +4,7 @@
 // and declares its statuses and its look once (`statuses`, `board.skin`). Everything a person picks is addressed by
 // id, within its own map, and there is one way to write each thing. Coordinates appear only in a canvas layout.
 
-import type { Emphasis, Tone } from '../tones.js';
+import type { Emphasis, SkinPalette, Tone } from '../tones.js';
 import type { WhereValue } from '../where.js';
 
 /**
@@ -352,14 +352,18 @@ export interface Skin {
   display?: string;
   mono?: string;
   /** `paper` · `ink` · `muted` · `rule` draw a framed part; `ground` is text on the board's background; `backdrop` is the board's
-   *  own background colour, behind every part (and under a background picture). */
-  palette?: { paper?: string; ink?: string; muted?: string; rule?: string; ground?: string; backdrop?: string };
+   *  own background colour, behind every part (and under a background picture). A tone's name (`ok` · `alarm` …) is that tone's colour
+   *  on this board, wherever it is drawn. */
+  palette?: SkinPalette;
   frame?: Frame;
   radius?: number;
   shadow?: 'none' | 'soft' | 'hard';
   /** The title above a part: `plain` (default), a filled strip (`band`) or a filled tab that fits its words (`tab`). */
   titles?: 'plain' | 'band' | 'tab';
   density?: 'regular' | 'compact';
+  /** Names for class words an element uses more than once: `{ "label": "font-mono text-xs text-muted" }`, then `class="label"` in any
+   *  template. A look may use another. */
+  looks?: Record<string, string>;
   /** The headline figure of a `metric` or `stat-group`: how large (`small` · `regular` · `large` · `xlarge` · `xxlarge`) and how heavy (100–900). */
   numerals?: { scale?: 'small' | 'regular' | 'large' | 'xlarge' | 'xxlarge'; weight?: number; face?: 'plain' | 'mono' };
 }
@@ -368,6 +372,10 @@ export interface Skin {
  * A drawing of the board's own, shown by a part `as: "element"`: markup with declared holes (`template`), drawn in an
  * isolated root — or code (`script`), run in a sandboxed frame that cannot reach the page, its viewer's session or the
  * network, its props arriving through `ub.onProps`. One of the two.
+ *
+ * A template is styled by class words — Tailwind's, in the skin's colours and type (`text-muted`, `bg-paper`, `font-mono`) — by the skin's
+ * `looks`, and by CSS of its own (`style`), which wins. `tone` is the colour of the status the element is in, and of the item's own inside a
+ * list whose items have one; `<status>:` before a word keeps it for that status: `text-tone stale:line-through`.
  */
 export interface ElementDefinition {
   template?: string;

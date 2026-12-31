@@ -13,6 +13,7 @@
  */
 
 import { httpsOrigin } from './https-url.js';
+import type { Emphasis, SkinPalette, Tone } from './tones.js';
 import type { WhereValue } from './where.js';
 
 export type ViewDocument = CanvasView | GridView;
@@ -68,12 +69,14 @@ export interface ViewSkin {
   font?: string;
   display?: string;
   mono?: string;
-  palette?: { paper?: string; ink?: string; muted?: string; rule?: string; ground?: string; backdrop?: string };
+  palette?: SkinPalette;
   frame?: 'card' | 'glass' | 'flat' | 'glow' | 'plate' | 'ticket' | 'postage' | 'tape' | 'bevel' | 'well' | 'block' | 'double';
   radius?: number;
   shadow?: 'none' | 'soft' | 'hard';
   titles?: 'plain' | 'band' | 'tab';
   density?: 'regular' | 'compact';
+  /** Names for class words a template element uses, by name. */
+  looks?: Record<string, string>;
   numerals?: { scale?: 'small' | 'regular' | 'large' | 'xlarge' | 'xxlarge'; weight?: number; face?: 'plain' | 'mono' };
 }
 
@@ -434,6 +437,9 @@ export interface ElementDefinition {
   script?: string;
   /** CSS for its own markup only. */
   style?: string;
+  /** For a template drawn by the status it is in — a word such as `text-tone` or `stale:line-through`: the statuses, by name, each with
+   * its tone and emphasis. The status itself arrives as the prop `status-name`, and an item's as the item's field of that name. */
+  statuses?: Record<string, { tone: Tone; emphasis?: Emphasis }>;
   /** Its own size: a canvas node placing it without a box of its own takes this box, and a grid item placing it takes
    * this height when it gives none. A node's box is still the layout — the element fills the box it is given. */
   size?: { width: number; height: number };

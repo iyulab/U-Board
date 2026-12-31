@@ -4,10 +4,11 @@
 // This covers the board's shape: its version, look, statuses, data reads and what their fields mean, its elements,
 // parts — their kinds, what they read, how they are reused — and every layout with its shapes and links.
 
-import { matchesOf } from '../portable.js';
+import { has, matchesOf } from '../portable.js';
 import { groupsItems, showsItems, STATE_MARK_KINDS, tellsSeriesApart, unsettledValues, VALUE_AXIS_KINDS } from './chart-values.js';
 import { groupReach } from './group-reach.js';
 import { PART_KINDS, boardWordFor, partKind, saysEmpty, type PartKind } from './kinds.js';
+import { PALETTE_KEYS } from '../tones.js';
 import { EVENT_VALUE, EVENT_VALUE_HOLE, isDataLink, isTriggerLink, type ViewSkin } from '../view-document.js';
 import { ELEMENT_THEME, accentTokens, skinTokens } from '../renderer/element-template.js';
 import { EMPHASES, FRAMES, NUMERAL_FACES, NUMERAL_SCALES, TONES } from './types.js';
@@ -20,6 +21,7 @@ import { DRAWING_COLOR_FORMS, isDrawingColor, isFontStack, isSkinColor } from '.
 import { FONT_FAMILY, FONT_SRC, MAX_FONTS, MAX_INLINE_FONT } from './fonts.js';
 import { THEME_COLORS, isThemeColor } from '../theme-colors.js';
 import { parseTemplate } from '../elements/template.js';
+import { classWords, drawsStatus, splitWords, statusField, type Looks } from '../elements/classes.js';
 import { unknownKeys } from './schema-keys.js';
 import { readNamed } from './read-name.js';
 
@@ -100,8 +102,7 @@ const KEY_FIELD_OPTIONS: Readonly<Record<string, readonly string[]>> = {
 /** The frames whose corners are square — a skin's `radius` does not round them. */
 const SQUARE_FRAMES: readonly string[] = ['bevel', 'well', 'block', 'double'];
 const FONT_FORMS = 'fonts is a list — [{ "family": "Noto Sans KR", "src": "https://…", "weight"?: 400, "style"?: "normal" }], each a font the board loads once';
-const SKIN_KEYS = ['font', 'display', 'mono', 'palette', 'frame', 'radius', 'shadow', 'titles', 'density', 'numerals'];
-const PALETTE_KEYS = ['paper', 'ink', 'muted', 'rule', 'ground', 'backdrop'];
+const SKIN_KEYS = ['font', 'display', 'mono', 'palette', 'frame', 'radius', 'shadow', 'titles', 'density', 'numerals', 'looks'];
 /** The sides of a marker's point its words may go on. */
 const MARKER_SIDES = ['right', 'left', 'above', 'below', 'auto'];
 /** The shapes a marker's point is drawn in — the same three its drawing (`MARKER` in `builtins.ts`) takes. */
@@ -218,6 +219,21 @@ function noStateMessage(field: string, data: string, what: string): string {
 export function validateBoard(input: unknown): BoardIssue[] {
   const issues: BoardIssue[] = [];
   const fail = (at: string, message: string) => void issues.push({ at, message });
+  /** The skin's looks: names for class words, which may use one another but not themselves. */
+  function checkLooks(looks: unknown): void {
+    const at = '/board/skin/looks';
+    if (!isObj(looks)) { fail(at, 'looks name class words — { "label": "font-mono text-xs text-muted" }, then class="label" in a template'); return; }
+    for (const [name, words] of Object.entries(looks)) {
+      if (!/^[a-z][a-z0-9-]*$/.test(name)) fail(`${at}/${name}`, `a look's name is lowercase letters, digits and "-", starting with a letter — not "${name}"`);
+      if (typeof words !== 'string') { fail(`${at}/${name}`, 'a look is class words in one text — "font-mono text-xs text-muted"'); continue; }
+      if (words.includes('{{')) fail(`${at}/${name}`, 'a look has no {{holes}} — a value is written in the template; what follows a status is a word for that status, "stale:line-through"');
+      else if (/[{};]/.test(words)) fail(`${at}/${name}`, 'a look is class words, not CSS — "p-3 text-muted"; CSS goes in an element’s "style"');
+      for (const issue of checkStyle(words, [])) fail(`${at}/${name}`, issue.message);
+      const from = (word: string, seen: string[]): boolean => has(looks, word) && typeof looks[word] === 'string' && (seen.includes(word) || splitWords(looks[word]).some(w => from(w, [...seen, word])));
+      if (from(name, [])) fail(`${at}/${name}`, `the look "${name}" comes back to itself — write its words out`);
+    }
+  }
+
   /** A `numerals` setting — a skin's, or a part's: `{ scale, weight }`. `what` is what it sets, for the message. */
   const checkNumerals = (value: unknown, at: string, what: string) => {
     if (!isObj(value)) { fail(at, `numerals is an object — { "scale": "large", "weight": 300 }: how large and how heavy ${what} are`); return; }
@@ -264,7 +280,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
   if (skin.palette !== undefined && !isObj(skin.palette)) fail('/board/skin/palette', 'a palette is an object — { "paper", "ink", "muted", "rule" }, each a colour');
   if (isObj(skin.palette)) {
     for (const key of Object.keys(skin.palette)) {
-      if (!PALETTE_KEYS.includes(key)) fail(`/board/skin/palette/${key}`, `a palette has no "${key}" — it has ${PALETTE_KEYS.join(', ')}: paper is a framed part's fill, ink the text on it, muted the quieter text, rule the lines, backdrop the board's own background`);
+      if (!(PALETTE_KEYS as readonly string[]).includes(key)) fail(`/board/skin/palette/${key}`, `a palette has no "${key}" — it has ${PALETTE_KEYS.join(', ')}: paper is a framed part's fill, ink the text on it, muted the quieter text, rule the lines, backdrop the board's own background, a tone's name that tone's colour`);
     }
   }
   if (skin.frame !== undefined && !(FRAMES as readonly unknown[]).includes(skin.frame)) fail('/board/skin/frame', `"${String(skin.frame)}" is not a frame — use ${FRAMES.join(' · ')}`);
@@ -275,10 +291,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
     fail('/board/skin/titles', `a "${skin.titles}" title is written in the paper's colour on the ink — a transparent paper leaves it unreadable; give the palette an opaque paper, or draw the titles plain`);
   }
   if (skin.density !== undefined && !['regular', 'compact'].includes(skin.density as string)) fail('/board/skin/density', 'a density is regular · compact');
+  if (skin.looks !== undefined) checkLooks(skin.looks);
   if (skin.numerals !== undefined) checkNumerals(skin.numerals, '/board/skin/numerals', 'the big figures');
   // The skin's values are written into the widgets' CSS: a colour is a colour and a font a list of names — never a url or a rule.
   if (isObj(skin.palette)) {
-    for (const key of ['paper', 'ink', 'muted', 'rule', 'ground', 'backdrop'] as const) {
+    for (const key of PALETTE_KEYS) {
       const colour = skin.palette[key];
       if (colour !== undefined && !isSkinColor(colour)) fail(`/board/skin/palette/${key}`, `a palette colour is a colour — ${DRAWING_COLOR_FORMS.replace(', "transparent" or "none"', ' or "transparent"')}`);
     }
@@ -518,6 +535,8 @@ export function validateBoard(input: unknown): BoardIssue[] {
 
   // ── elements ──
   const elements = isObj(board.elements) ? board.elements : {};
+  const lookNames = isObj(skin.looks) ? (skin.looks as Looks) : undefined;
+  const statusNames = [...TONES, ...Object.keys(isObj(board.statuses) ? board.statuses : {})];
   const named = new Set([...Object.keys(accentTokens(typeof head.accent === 'string' ? head.accent : undefined)), ...Object.keys(skinTokens(isObj(head.skin) ? (head.skin as ViewSkin) : undefined))]);
   for (const [name, el] of Object.entries(elements)) {
     const at = `/elements/${name}`;
@@ -560,6 +579,11 @@ export function validateBoard(input: unknown): BoardIssue[] {
     // (a script, a frame, an event handler, a URL off the element), is an error here — not something dropped unseen.
     for (const issue of checkTemplateMarkup(el.template, [])) fail(`${at}/template`, issue.message);
     issues.push(...deadFallback(el.template, `${at}/template`, named));
+    // Class words are read from the template as it is written: one put together from a value names nothing.
+    const classes = classWords(el.template);
+    for (const word of classes.words) for (const issue of checkStyle(word, [])) fail(`${at}/template`, `class "${word}": ${issue.message}`);
+    const pieced = classes.built.find(word => /^(?:[\w-]+:)*(?:bg|text|border|fill|stroke|from|to|ring|shadow)-\{\{/.test(word));
+    if (pieced !== undefined && typeof el.style !== 'string') fail(`${at}/template`, `class "${pieced}" — a class word is not put together from a value; the colour of the status is "tone" (${pieced.replace(/\{\{…\}\}.*$/, 'tone')})`);
     for (const ref of symbolReferences(el.template)) {
       if (ref.includes('{{') || (isObj(board.symbols) && ref in board.symbols) || el.template.includes(`id="${ref}"`) || el.template.includes(`id='${ref}'`)) continue;
       fail(`${at}/template`, `<use href="#${ref}">: no symbol "${ref}" — define it in symbols, or give a part of this template id="${ref}"`);
@@ -1053,6 +1077,7 @@ export function validateBoard(input: unknown): BoardIssue[] {
         else fail(`${at}/props/${key}`, `"${key}" is a ${String(type)} — ${JSON.stringify(value)} is not one; props hold a fixed value — one read from data is bound: "bind": { "${key}": "<field>" }`);
       }
     }
+    checkDrawnStatus(part, el, at, reads);
     if (part.bind === undefined) return;
     if (!isObj(part.bind)) { fail(`${at}/bind`, 'bind is { "<prop>": "<field>" | "<field>.status" | "<field>.tone" }'); return; }
     if (reads === null) { fail(`${at}/of`, 'a part that binds props reads data — give "of"'); return; }
@@ -1085,6 +1110,22 @@ export function validateBoard(input: unknown): BoardIssue[] {
       }
       if (m[2] && fieldOf(reads, m[1]!)?.state === undefined) fail(bindAt, noStateMessage(m[1]!, reads, `its ${m[2]}`));
     }
+  };
+
+  /** An element drawn by the status it is in needs one: the field `state` names, or the only one it shows — or has — with a state. */
+  const checkDrawnStatus = (part: Obj, el: Obj, at: string, reads: string | null | undefined) => {
+    if (reads === undefined || !drawsStatus(el as { template?: string; style?: string }, lookNames, statusNames)) return;
+    const bound = isObj(part.bind) ? [...new Set(Object.values(part.bind).filter((r): r is string => typeof r === 'string').map(r => r.split('.')[0]!))] : [];
+    const query = reads === null ? undefined : readOf(reads);
+    const known = isObj(query) && isObj(query.fields) ? query.fields : {};
+    // The items of a list it is bound to may have the status instead: it is then drawn by theirs.
+    if (bound.some(name => { const f = known[name]; return isObj(f) && isObj(f.items) && Object.values(f.items).some(i => isObj(i) && i.state !== undefined); })) return;
+    if (part.state !== undefined) return;
+    const stateful = (names: string[]) => names.filter(n => isObj(known[n]) && (known[n] as Obj).state !== undefined);
+    const { field, among } = statusField(undefined, stateful(bound), stateful(Object.keys(known)));
+    if (field !== undefined) return;
+    if (among.length > 1) fail(`${at}/state`, `the element is drawn by its status ("tone", or a word for one status), and ${list([...among])} each have one — say which: "state": "${among[0]!}"`);
+    else issues.push({ at, message: `the element is drawn by its status ("tone", or a word for one status), and nothing it reads has one — it is drawn in no status; give a field of its data a "state"`, hint: true });
   };
 
   /** The data an `of` reads, when it names one. */

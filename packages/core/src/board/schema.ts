@@ -6,6 +6,7 @@
 // placed, that a state's words are statuses — `validateBoard` checks, and says where and how to write it instead.
 
 import { PART_KINDS } from './kinds.js';
+import { PALETTE_KEYS } from '../tones.js';
 import { EMPHASES, FRAMES, NUMERAL_FACES, NUMERAL_SCALES, TONES } from './types.js';
 
 type Schema = Record<string, unknown>;
@@ -393,13 +394,14 @@ export function boardSchema(): Schema {
           palette: {
             type: 'object',
             additionalProperties: false,
-            properties: Object.fromEntries(['paper', 'ink', 'muted', 'rule', 'ground', 'backdrop'].map(k => [k, { type: 'string' }])),
+            properties: Object.fromEntries(PALETTE_KEYS.map(k => [k, { type: 'string' }])),
           },
           frame: { enum: [...FRAMES] },
           radius: { type: 'number', minimum: 0 },
           shadow: { enum: ['none', 'soft', 'hard'] },
           titles: { enum: ['plain', 'band', 'tab'] },
           density: { enum: ['regular', 'compact'] },
+          looks: map({ type: 'string' }, 'Names for class words the templates use more than once: "label": "font-mono text-xs text-muted".'),
           numerals: {
             type: 'object',
             additionalProperties: false,
@@ -448,7 +450,7 @@ export function boardSchema(): Schema {
         oneOf: [{ required: ['template'] }, { required: ['script'] }],
         additionalProperties: false,
         properties: {
-          template: { type: 'string', description: 'Markup with {{prop}} holes — names only; compute with CSS calc().' },
+          template: { type: 'string', description: 'Markup with {{prop}} holes — names only; compute with CSS calc(). Styled by Tailwind class words in the skin’s colours; tone is the status’s.' },
           style: { type: 'string', description: 'CSS for its own markup only.' },
           script: { type: 'string', description: 'Code run in a sandboxed frame with no network; its props arrive through ub.onProps, and ub.emit(name, value) hands the host a small JSON value.' },
           resources: { type: 'array', items: { type: 'string', pattern: '^https://[^/\\s]+$' }, description: 'The https:// origins a script loads from.' },

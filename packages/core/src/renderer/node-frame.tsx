@@ -253,7 +253,7 @@ export function drawFrame({ widget, appearance, accent, skin, symbols, qualityTe
       className={look?.blink ? (look.outline ? 'ub-state-blink ub-state-blink--ring' : 'ub-state-blink') : undefined}
       style={{
         position: 'relative', width: '100%', height: '100%', ...PRINT_EXACT_STYLE, ...frameStyle,
-        ...(look?.outline && { boxShadow: `0 0 0 3px ${drawingColor(look.outline, appearance ?? 'light', accent)}` }),
+        ...(look?.outline && { boxShadow: `0 0 0 3px ${drawingColor(look.outline, appearance ?? 'light', accent, skin?.palette)}` }),
         ...(look?.hidden && { visibility: 'hidden' as const }),
         // A part the board fades and the host points at is what the answer is about: it is seen.
         ...(((dimmed && !pointed) || faded) && { opacity: 0.35 }),

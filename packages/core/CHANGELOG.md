@@ -6,6 +6,22 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A template element is styled by class words — the utility classes of Tailwind CSS, in the skin's colours, fonts and radius:
+  `class="text-3xl text-muted bg-tone/10"`. CSS in `style` is for what no word says, and wins. The compiler (`@unocss/core`, MIT) is a new
+  dependency, about 66 KB compressed, loaded when a board first draws such an element.
+- An element knows the status it is in without a binding: `text-tone`, and `<status>:` before a word for that status only
+  (`down:line-through`). Each item of a list whose `items` have a `state` has its own, and a status's `emphasis` is drawn. `"state": "<field>"` on
+  the part says which field where several have one; the check asks for it.
+- `skin.looks` names class words used more than once.
+- `skin.palette` takes the tones: `{ "alarm": "#d8232a" }` is that tone's colour in every widget, link, ring and element of the board.
+- `@iyulab/u-board/classes`: `classAdvice(board)` names class words nothing answers for, and words worth a look.
+
+### Changed
+
+- An element's class that its own `style` has no rule for and that is a utility's name (`flex`, `hidden`, `p-4`) is now drawn as that utility.
+
 ### Fixed
 
 - The stripes behind a symbol whose status is hatched show in Firefox, which drew a few thin lines of them.
