@@ -291,11 +291,19 @@ export function countQualityMarks(root?: ParentNode | void): Record<string, numb
  */
 export async function findLowContrast(args: { picture: string; ratio: number; placed: Array<{ id: string; path: string; attr: string }>; limit: number }): Promise<Array<{ path: string; message: string }>> {
   // Everything this function uses is inside it: the page runs it from its source alone.
-  const parse = (css: string): [number, number, number] | undefined => {
+  const parse = (css: string): { ink: [number, number, number]; alpha: number } | undefined => {
+    // What `color-mix()` computes to: `color(srgb 0.5 0.2 0 / 0.1)`, the channels from 0 to 1.
+    const mixed = /^color\(srgb ([^)]*)\)$/.exec(css);
+    if (mixed) {
+      const [channels, alpha] = mixed[1]!.split('/');
+      const [r, g, b] = channels!.trim().split(/\s+/).map(c => parseFloat(c) * 255 || 0);
+      css = `rgba(${r}, ${g}, ${b}, ${alpha?.trim() ?? 1})`;
+    }
     const m = /rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,\s/]+([\d.]+%?))?/.exec(css);
     if (!m) return undefined;
-    if (m[4] !== undefined && parseFloat(m[4]) === 0) return undefined; // transparent ink draws nothing
-    return [Number(m[1]), Number(m[2]), Number(m[3])];
+    const alpha = m[4] === undefined ? 1 : parseFloat(m[4]) / (m[4].endsWith('%') ? 100 : 1);
+    if (alpha === 0) return undefined; // transparent ink draws nothing
+    return { ink: [Number(m[1]), Number(m[2]), Number(m[3])], alpha };
   };
   const luminance = ([r, g, b]: [number, number, number]) => {
     const c = (v: number) => {
@@ -370,14 +378,17 @@ export async function findLowContrast(args: { picture: string; ratio: number; pl
       // hidden text is not drawn at all, nor is text kept in a box of a pixel for assistive technology alone.
       if (!owner || owner.closest('symbol, defs, pattern, marker, mask, clipPath') || !owner.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
       if (forReaderOnly(owner)) continue;
-      const ink = owner ? parse(owner instanceof SVGElement ? getComputedStyle(owner).fill : getComputedStyle(owner).color) : undefined;
-      if (!ink) continue;
+      const read = owner ? parse(owner instanceof SVGElement ? getComputedStyle(owner).fill : getComputedStyle(owner).color) : undefined;
+      if (!read) continue;
+      const { ink, alpha } = read;
       const range = document.createRange();
       range.selectNodeContents(node);
       for (const rect of range.getClientRects()) {
         const paper = behind(rect, ink);
         if (!paper) continue;
-        const ratio = contrast(ink, paper);
+        // A thin ink lets the paper through.
+        const seen = ink.map((c, i) => c * alpha + paper[i]! * (1 - alpha)) as [number, number, number];
+        const ratio = contrast(seen, paper);
         if (!worst || ratio < worst.ratio) worst = { ratio, text: (node.textContent ?? '').trim().slice(0, 30) };
       }
     }

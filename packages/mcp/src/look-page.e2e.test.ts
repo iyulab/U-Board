@@ -312,6 +312,14 @@ describe('findLowContrast', () => {
     expect(found.find(f => f.path === '/nodes/html')?.message).toMatch(/^its text "faint" reads at 1\.\d:1 against what is drawn behind it — under 3:1/);
   });
 
+  it('reads a mixed colour as it is seen — the skin’s colours in class words are mixed', async () => {
+    await show(`
+      <div data-node-id="a" style="padding:8px;font-size:24px;color:color-mix(in srgb, #f4ecdf calc(1 * 100%), transparent)">paper on paper</div>
+      <div data-node-id="b" style="padding:8px;font-size:24px;color:color-mix(in srgb, #111 calc(0.9 * 100%), transparent)">readable</div>
+      <div data-node-id="c" style="padding:8px;font-size:24px;color:color-mix(in srgb, #111 calc(0.2 * 100%), transparent)">thin ink</div>`);
+    expect((await lowContrast([node('a'), node('b'), node('c')])).map(f => f.path).sort()).toEqual(['/nodes/a', '/nodes/c']);
+  });
+
   it('does not read a table kept for a screen reader in a box of a pixel, whose cells reach over what is drawn there', async () => {
     await show(`
       <div data-node-id="chart" style="position:relative;width:300px;height:80px;background:#4f46e5">

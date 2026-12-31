@@ -96,7 +96,7 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
       if (!(child instanceof Element) || child.hasAttribute('data-quality-badge')) continue;
       if (child.shadowRoot) drawnIn(child.shadowRoot, within, out);
       const style = getComputedStyle(child);
-      const painted = !/^(transparent|rgba\(.*,\s*0\))$/.test(style.backgroundColor) || style.backgroundImage !== 'none' || parseFloat(style.borderTopWidth) > 0;
+      const painted = !/^(transparent|rgba\(.*,\s*0\)|color\(.*\/ 0\))$/.test(style.backgroundColor) || style.backgroundImage !== 'none' || parseFloat(style.borderTopWidth) > 0;
       if (/^(svg|canvas|img|iframe)$/i.test(child.tagName) || (painted && area(child.getBoundingClientRect()) < area(within) * 0.8)) out.push(child);
       else drawnIn(child, within, out);
     }
@@ -246,7 +246,7 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
         if (!(child instanceof Element) || /^(svg|canvas|img)$/i.test(child.tagName)) continue;
         const style = getComputedStyle(child);
         const edged = parseFloat(style.borderTopLeftRadius) > 0 || parseFloat(style.borderLeftWidth) > 0 || style.boxShadow !== 'none';
-        if (edged && !/^(transparent|rgba\(.*,\s*0\))$/.test(style.backgroundColor) && area(child.getBoundingClientRect()) > area(box) * 0.8) return child;
+        if (edged && !/^(transparent|rgba\(.*,\s*0\)|color\(.*\/ 0\))$/.test(style.backgroundColor) && area(child.getBoundingClientRect()) > area(box) * 0.8) return child;
         const inside = (child.shadowRoot && card(child.shadowRoot)) || card(child);
         if (inside) return inside;
       }
@@ -277,7 +277,7 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
     for (let a: Element | null = t.owner; a; a = a.parentElement) {
       const style = getComputedStyle(a);
       const edges = (['Top', 'Right', 'Bottom', 'Left'] as const).filter(side => style[`border${side}Style`] !== 'none' && parseFloat(style[`border${side}Width`]) > 0);
-      const filled = !/^(transparent|rgba\(.*,\s*0\))$/.test(style.backgroundColor) || style.backgroundImage !== 'none';
+      const filled = !/^(transparent|rgba\(.*,\s*0\)|color\(.*\/ 0\))$/.test(style.backgroundColor) || style.backgroundImage !== 'none';
       if (!filled && edges.length < 4) continue;
       const box = a.getBoundingClientRect();
       // A pill, a badge or a table's row is meant to hold its text closely.
