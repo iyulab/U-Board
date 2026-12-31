@@ -6,8 +6,11 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-31
+
 ### Changed
 
+- Requires `@iyulab/u-board` `^0.64.0`.
 - The finished looks `describe` answers (`design:<name>`) are drawn in class words and the skin's names, with no CSS: about an eighth shorter to read.
 - `validate`, `patch_board` and `look` advise on class words: those nothing answers for, and those worth a name in `skin.looks`.
 

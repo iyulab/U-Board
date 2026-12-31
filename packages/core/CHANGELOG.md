@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.64.0] - 2026-12-31
+
 ### Added
 
 - A template element is styled by class words — the utility classes of Tailwind CSS, in the skin's colours, fonts and radius:
