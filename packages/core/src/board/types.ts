@@ -237,7 +237,7 @@ export interface Link {
   dash?: boolean;
   /** Something travels along it, from `from` toward `to`: always (`true`), or while a field of the item it reads is true — a pump
    *  that runs, a line that carries. Drawn as dots that travel, which stand still for a reader who asks for less motion. A
-   *  status's `hatch` still dashes a link that always flows. */
+   *  status's `hatch` still dashes it. */
   flow?: boolean | string;
   /** Its arrowheads: at its `end` (toward `to`), its `start` (toward `from`) or `both` — or read from a field of the item
    *  it reads, as a direction is (a flow that reverses): a `map` of raw values, or `bands` of a number (its sign). */

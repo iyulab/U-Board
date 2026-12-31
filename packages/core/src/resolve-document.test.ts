@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveDocument } from './resolve-document';
+import { resolveConnector, resolveDocument } from './resolve-document';
 import type { Adapter, ResolvedBinding } from './adapter';
 import { placedIn, type CanvasView, type GridView } from './view-document';
 
@@ -302,6 +302,23 @@ describe('a box shape that shows a state', () => {
     expect(resolved.decorations![1]).toMatchObject({ dash: 'dashed', strokeWidth: 1.5 });
     expect(resolved.decorations![2]).toMatchObject({ strokeWidth: 1.5 });
     expect(resolved.decorations![2]).not.toHaveProperty('dash');
+  });
+
+  it('draws a connector that flows as flowing in place of its static dash, never in place of a form it was given', async () => {
+    const line = new InMemoryAdapter('line', {
+      '/on': { value: true, quality: 'live' }, '/off': { value: false, quality: 'live' },
+      '/cut': { value: 'dashed', quality: 'live' }, '/none': { value: '', quality: 'live' },
+    });
+    const drawn = async (flows: string, dash?: string) => (await resolveConnector({
+      id: 'c', fromNodeId: 'a', toNodeId: 'b', style: { dash: 'solid' },
+      bindings: { 'style.flows': { adapter: 'line', ref: flows }, ...(dash !== undefined && { 'style.dash': { adapter: 'line', ref: dash } }) },
+    }, [line])).style;
+    expect(await drawn('/on')).toEqual({ dash: 'flowing' });
+    expect(await drawn('/off')).toEqual({ dash: 'solid' });
+    expect(await drawn('/off', '/cut')).toEqual({ dash: 'dashed' });
+    expect(await drawn('/on', '/cut')).toEqual({ dash: 'dashed' });
+    expect(await drawn('/on', '/none')).toEqual({ dash: 'flowing' });
+    expect(await drawn('/missing', '/none')).toEqual({ dash: 'solid' });
   });
 
   it('leaves a document without decorations as it was', async () => {

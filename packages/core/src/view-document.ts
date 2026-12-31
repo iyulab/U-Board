@@ -357,14 +357,14 @@ export interface Connector {
   labelSize?: number;
   /** How the line is drawn; each part left out takes the board's connector look. */
   style?: ConnectorStyle;
-  /** Live values for `label`, `style.stroke`, `style.strokeWidth`, `style.dash` or `style.arrow` (`CONNECTOR_BINDABLE`) —
+  /** Live values for `label`, `style.stroke`, `style.strokeWidth`, `style.dash`, `style.flows` or `style.arrow` (`CONNECTOR_BINDABLE`) —
    * a link's throughput as its label, its load as its width, which way power flows by its sign (a value map from ranges
    * to arrows). Same shape as a widget's bindings; a binding that cannot be read leaves the static value in place. */
   bindings?: Record<string, Binding>;
 }
 
 /** The parts of a connector a binding may fill. */
-export const CONNECTOR_BINDABLE = ['label', 'style.stroke', 'style.strokeWidth', 'style.dash', 'style.arrow'] as const;
+export const CONNECTOR_BINDABLE = ['label', 'style.stroke', 'style.strokeWidth', 'style.dash', 'style.flows', 'style.arrow'] as const;
 
 export interface ConnectorStyle {
   /** A colour in the forms a decoration takes. */
@@ -372,6 +372,8 @@ export interface ConnectorStyle {
   /** Line width in scene units. */
   strokeWidth?: number;
   dash?: StrokeDash;
+  /** Something travels along it while true: it is drawn `flowing`, unless a bound `dash` says how it is drawn. */
+  flows?: boolean;
   /** Which ends carry an arrowhead: `end` points at the `toNodeId` node, `start` at the `fromNodeId` node. `none` when
    *  left out. */
   arrow?: ConnectorArrow;

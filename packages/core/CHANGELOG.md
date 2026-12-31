@@ -9,6 +9,8 @@ All notable changes to this package are documented here. The format follows
 ### Fixed
 
 - The stripes behind a symbol whose status is hatched show in Firefox, which drew a few thin lines of them.
+- A link, line or path whose `flow` names a field keeps the form of its status: one in a `hatch` status is dashed. The field took the
+  form's place, so that a cut line was drawn solid while nothing travelled along it.
 
 ## [0.63.0] - 2026-12-31
 

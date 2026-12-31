@@ -774,7 +774,7 @@ describe('the picture model of a v2 board', () => {
       { P1: { as: 'stat', of: 'pumps[P1]', show: 'flow' }, P2: { as: 'stat', of: 'pumps[P2]', show: 'flow' } },
       {
         kind: 'canvas', size: [600, 300], place: { P1: [10, 10, 150, 80], P2: [300, 10, 150, 80] },
-        links: { always: { from: 'P1', to: 'P2', flow: true }, field: { from: 'P1', to: 'P2', of: 'pumps[P2]', flow: 'on', dash: true }, state: { from: 'P1', to: 'P2', of: 'pumps[P2]', show: 'state', flow: true } },
+        links: { always: { from: 'P1', to: 'P2', flow: true }, field: { from: 'P1', to: 'P2', of: 'pumps[P2]', flow: 'on', dash: true }, state: { from: 'P1', to: 'P2', of: 'pumps[P2]', show: 'state', flow: true }, both: { from: 'P1', to: 'P2', of: 'pumps[P2]', show: 'state', flow: 'on' } },
         shapes: { always: { line: [[0, 0], [90, 0]], flow: true }, field: { path: 'M0 0 L90 0', of: 'pumps[P2]', show: 'state', flow: 'on' } },
       },
     );
@@ -783,11 +783,17 @@ describe('the picture model of a v2 board', () => {
     if (doc.kind !== 'canvas') throw new Error('a canvas');
     const link = (id: string) => doc.connectors.find(c => c.id === `link.${id}`)!;
     expect(link('always').style!.dash).toBe('flowing');
-    expect(link('field').bindings!['style.dash']!.map).toEqual({ values: { true: 'flowing' }, otherwise: 'dashed' });
+    expect(link('field').style!.dash).toBe('dashed');
+    expect(link('field').bindings!['style.flows']!.map).toEqual({ values: { true: true }, otherwise: false });
+    // both: the status's form and the field are read apart, so that a cut link is dashed whether or not the field says it flows
+    expect((link('both').bindings!['style.dash']!.map as { values: Record<string, string> }).values).toMatchObject({ run: '', trip: 'dashed' });
+    expect(link('both').bindings!['style.flows']).toBeDefined();
     expect((link('state').bindings!['style.dash']!.map as { values: Record<string, string> }).values).toMatchObject({ run: 'flowing', trip: 'dashed' });
     expect(nodeOf(doc, 'shape.always').widget.props).toMatchObject({ form: 'flowing', tone: 'idle' });
     expect(nodeOf(doc, 'shape.always').widget.bindings).toBeUndefined();
-    expect(nodeOf(doc, 'shape.field').widget.bindings!.form!.map).toEqual({ values: { true: 'flowing' }, otherwise: '' });
+    const field = nodeOf(doc, 'shape.field').widget.bindings!;
+    expect(field.flows!.map).toEqual({ values: { true: 'true' }, otherwise: '' });
+    expect((field.form!.map as { values: Record<string, string> }).values).toMatchObject({ run: '', trip: 'dashed' });
   });
 
   it("reads how much a stat moved from a field, with that field's unit and the polarity", () => {

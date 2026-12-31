@@ -1,4 +1,4 @@
-import type { ViewDocument, CanvasView, GridView, Placed, Node, GridWidgetItem, GridCanvasItem, CellCanvas, Connector, ConnectorArrow, Shape, StrokeDash } from './view-document.js';
+import type { ViewDocument, CanvasView, GridView, Placed, Node, GridWidgetItem, GridCanvasItem, CellCanvas, Connector, ConnectorArrow, ConnectorStyle, Shape, StrokeDash } from './view-document.js';
 import { CONNECTOR_ARROWS, STROKE_DASHES, isCanvasItem, placedIn } from './view-document.js';
 import type { Adapter, ConnectionQuality, QualityReason, ResolvedWidget } from './adapter.js';
 import { resolveBindings, resolveWidgetReadings } from './adapter.js';
@@ -169,12 +169,14 @@ export async function resolveShape(shape: Shape, adapters: readonly Adapter[]): 
 /**
  * A connector's bindings read into its label and style. A value is taken only in the form its path draws — a label
  * as text (a number shown as it reads), a width as a positive number, a dash or an arrow as one of its words, a colour
- * as text (an unreadable colour paints the default) — otherwise the static value stays, as for a disconnected binding.
+ * as text (an unreadable colour paints the default), whether it flows as true or false — otherwise the static value stays, as for a disconnected binding.
  * A label whose text names `{{value}}` is a pattern: the value fills that place, and `—` does while there is none.
+ * A line that flows is drawn `flowing` in place of its static dash; a bound dash that was read — a status's form — stays.
  */
 export async function resolveConnector(connector: Connector, adapters: readonly Adapter[]): Promise<ResolvedConnector> {
   if (!connector.bindings || Object.keys(connector.bindings).length === 0) return { ...connector, quality: {} };
   const pattern = connector.bindings.label && isLabelPattern(connector.label) ? connector.label : undefined;
+  let formed = false;
   const { values, quality, reasons } = await resolveBindings(
     { label: connector.label, style: { ...connector.style } },
     connector.bindings,
@@ -182,14 +184,20 @@ export async function resolveConnector(connector: Connector, adapters: readonly 
     (path, value) => {
       if (path === 'label') return typeof value === 'string' || typeof value === 'number' ? (pattern ? fillLabel(pattern, value) : String(value)) : undefined;
       if (path === 'style.strokeWidth') return typeof value === 'number' && value > 0 ? value : undefined;
-      if (path === 'style.dash') return STROKE_DASHES.includes(value as StrokeDash) ? value : undefined;
+      if (path === 'style.dash') {
+        if (!STROKE_DASHES.includes(value as StrokeDash)) return undefined;
+        formed = true;
+        return value;
+      }
+      if (path === 'style.flows') return typeof value === 'boolean' ? value : undefined;
       if (path === 'style.arrow') return CONNECTOR_ARROWS.includes(value as ConnectorArrow) ? value : undefined;
       if (path === 'style.stroke') return typeof value === 'string' ? value : undefined;
       return undefined;
     }
   );
-  const { style } = values as Pick<Connector, 'label' | 'style'>;
+  const { flows, ...drawn } = (values as Pick<Connector, 'style'>).style ?? {};
+  const style: ConnectorStyle = { ...drawn, ...(flows === true && !formed && { dash: 'flowing' as const }) };
   // A pattern whose value did not come keeps its text around a dash, never its `{{value}}`.
   const label = pattern && (values as Pick<Connector, 'label'>).label === pattern ? fillLabel(pattern, undefined) : (values as Pick<Connector, 'label'>).label;
-  return { ...connector, ...(label !== undefined && { label }), ...(style && Object.keys(style).length > 0 && { style }), quality, ...(Object.keys(reasons).length > 0 && { reasons }) };
+  return { ...connector, ...(label !== undefined && { label }), ...(Object.keys(style).length > 0 && { style }), quality, ...(Object.keys(reasons).length > 0 && { reasons }) };
 }

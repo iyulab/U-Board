@@ -1431,7 +1431,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
     // One with a fill, a flow or a state is drawn by the state element — with nothing bound where it reads nothing.
     if ((shape.fill !== undefined && shape.show === undefined) || rule !== undefined || shape.flow) {
       const form = shape.flow === true ? 'flowing' : '';
-      const props = { tone: shape.tone ?? 'idle', fill: shape.fill ?? 'none', hatch: shape.fill === 'hatch' ? 'true' : '', form };
+      const props = { tone: shape.tone ?? 'idle', fill: shape.fill ?? 'none', hatch: shape.fill === 'hatch' ? 'true' : '', form, ...(typeof shape.flow === 'string' ? { flows: '' } : {}) };
       const bindings: Record<string, Binding> = {};
       const binding = (field: string, map: ValueMap): Binding => ({ ...readFor(at!.query, at!.item, field, path!), map });
       if (rule !== undefined) {
@@ -1441,7 +1441,7 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         // The outline takes the status's emphasis as a link does: `hatch` dashed, `blink` dots that travel along it, `invert` thick.
         if (maps.emphasis) bindings.form = binding(shape.show!, emphasisMap(maps.emphasis, e => (e === 'hatch' ? 'dashed' : e === 'blink' ? 'flowing' : e === 'invert' ? 'thick' : form)));
       }
-      if (typeof shape.flow === 'string' && at !== undefined) bindings.form = binding(shape.flow, { values: { true: 'flowing' }, otherwise: '' } as ValueMap);
+      if (typeof shape.flow === 'string' && at !== undefined) bindings.flows = binding(shape.flow, { values: { true: 'true' }, otherwise: '' } as ValueMap);
       return {
         id, x, y, ...box, anchored: true,
         widget: { type: builtin(name, stateLineElement(d, box, { width, dash: shape.dash === true })), props, ...(Object.keys(bindings).length > 0 ? { bindings } : {}) },
@@ -1468,12 +1468,13 @@ export function toViewDocument(input: Board, options: PictureOptions = {}): View
         bindings['style.stroke'] = binding(link.show!, maps.tone);
         if (maps.emphasis) {
           const form = (to: (e: string) => unknown) => emphasisMap(maps.emphasis!, to);
-          bindings['style.dash'] = binding(link.show!, form(e => (e === 'hatch' ? 'dashed' : e === 'blink' ? 'flowing' : still)));
+          // Where a field says whether it flows, a status with no form of its own leaves the line to that field.
+          bindings['style.dash'] = binding(link.show!, form(e => (e === 'hatch' ? 'dashed' : e === 'blink' ? 'flowing' : typeof link.flow === 'string' ? '' : still)));
           bindings['style.strokeWidth'] = binding(link.show!, form(e => (e === 'invert' ? width * 2 : width)));
         }
       }
-      // A field that says whether it flows sets the dash itself, as an amount sets the width.
-      if (typeof link.flow === 'string') bindings['style.dash'] = binding(link.flow, { values: { true: 'flowing' }, otherwise: still } as ValueMap);
+      // Beside the status's form, not in its place: a cut line stays dashed while nothing travels along it.
+      if (typeof link.flow === 'string') bindings['style.flows'] = binding(link.flow, { values: { true: true }, otherwise: false } as ValueMap);
       // An amount sets the width itself — over a status's form, which then keeps only its colour and dash.
       if (link.weight !== undefined) bindings['style.strokeWidth'] = binding(link.weight.field, weightMap(link.weight));
       // A direction that reverses: the arrowheads read from a field, `none` until it answers.
