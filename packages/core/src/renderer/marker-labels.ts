@@ -15,6 +15,9 @@ type Say = 'all' | 'line' | 'name' | 'none';
 
 /** What the drawing of a marker gives its words (`MARKER`): the height of a line, and how far from the point's middle they begin. */
 const LINE = 15;
+/** The sizes its name and status, and its note, are written in. */
+const NAME = 12;
+const NOTE = 10;
 const OFFSET = 14;
 const POINT = 7;
 const SPACE = 6;
@@ -123,9 +126,9 @@ export function placeMarkerLabels<N extends PlacedNode>(
     linked.set(to.id, [...(linked.get(to.id) ?? []), centreOf(from)]);
   }
 
-  const width = (text: string, bold = false) => (text === '' ? 0 : measure(text, 12, bold));
+  const width = (text: string, size: number, bold = false) => (text === '' ? 0 : measure(text, size, bold));
   const wordsOf = (node: N) => {
-    const [name, status, note] = [width(said(node, 'name'), true), width(said(node, 'status'), true), width(said(node, 'note'))];
+    const [name, status, note] = [width(said(node, 'name'), NAME, true), width(said(node, 'status'), NAME, true), width(said(node, 'note'), NOTE)];
     const lines = [name, status, note].filter(w => w > 0);
     const widest = Math.max(node.width, WIDEST);
     const held = (w: number) => Math.min(Math.ceil((w + 2) / STEP) * STEP, widest);

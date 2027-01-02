@@ -1,4 +1,4 @@
-import { Scene, measureTextWidth } from '@canvas-kit/core';
+import { Scene } from '@canvas-kit/core';
 import type { OverlaySummary, ViewerOverlayItem } from '@canvas-kit/viewer';
 import '@iyulab/u-widgets';
 // The chart entry (`@iyulab/u-widgets/charts`) is not loaded here: `NodeFrame` and the viewer load it when a board
@@ -13,6 +13,7 @@ import { BoardPart } from './node-frame.js';
 import { captionObjects, connectorObjects, placeOnCanvas } from './connector-drawing.js';
 import { connectorMark } from './connector-mark.js';
 import { boardTheme } from './element-template.js';
+import { textWidth } from './text-width.js';
 import { markerPoint, markerSummary } from './marker-summary.js';
 import { placeMarkerLabels, type LabelsLeft } from './marker-labels.js';
 import { frameBinding, frameQuality } from '../quality-presentation.js';
@@ -90,8 +91,9 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
   const left = new Set(doc.nodes.filter(node => node.hidden && !showHidden).map(node => node.id));
   const connectors = left.size === 0 ? doc.connectors : doc.connectors.filter(c => !left.has(c.fromNodeId) && !left.has(c.toNodeId));
 
-  const { nodes: placed, left: labelsLeft } = placeMarkerLabels(nodes, { connectors, size: doc.size }, (text, fontSize, bold) =>
-    measureTextWidth({ type: 'text', x: 0, y: 0, text, fontSize, ...(doc.skin?.font !== undefined && { fontFamily: doc.skin.font }) }) * (bold ? 1.08 : 1));
+  const theme = boardTheme(doc.appearance ?? 'light', doc.accent, doc.skin);
+  const { nodes: placed, left: labelsLeft } = placeMarkerLabels(nodes, { connectors, size: doc.size }, (text, size, bold) =>
+    textWidth(text, `${bold ? 700 : 400} ${size}px ${theme['--u-widget-font-family']}`, size));
 
   const backgroundBlocked = !!doc.background.image && !mayLoadBackground(doc.background.image.src);
   if (doc.background.image && !backgroundBlocked) {
@@ -113,7 +115,6 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
   for (const object of captionObjects(nodes, doc.appearance)) scene.add(object);
 
   const at = now ?? Date.now();
-  const theme = boardTheme(doc.appearance ?? 'light', doc.accent, doc.skin);
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
   // A marker's point stays where it is when it is all that is drawn of it.
   const pointAt = new Map(nodes.map(node => [node.id, markerPoint(node)]));

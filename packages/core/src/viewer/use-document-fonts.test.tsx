@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ViewFont } from '../view-document.js';
 import { registerFont, useDocumentFonts } from './use-document-fonts.js';
@@ -88,6 +88,16 @@ describe('useDocumentFonts', () => {
     expect(added).toHaveLength(1);
     rerender({ fonts: [{ ...font }] });
     expect(added).toHaveLength(1);
+  });
+
+  it('says when they have loaded, so that what was placed by the width of its words is placed again', async () => {
+    const fonts = fresh('Late');
+    let load = () => {};
+    Object.assign(document.fonts, { ready: new Promise<void>(done => { load = done; }) });
+    const { result } = renderHook(() => useDocumentFonts([fonts]));
+    const before = result.current;
+    load();
+    await waitFor(() => expect(result.current).not.toBe(before));
   });
 
   it('registers what a board adds, and nothing for a board without fonts', () => {

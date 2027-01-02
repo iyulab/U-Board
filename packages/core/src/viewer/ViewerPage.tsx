@@ -173,7 +173,7 @@ export function ViewerPage({
   // before the first reading is back, so a chart is not first drawn as «module not loaded».
   useEffect(() => needChartEntry(placedIn(document).map(placed => placed.widget.type)), [document]);
   // The board's web fonts, registered with the page before its text is drawn in a family they name.
-  useDocumentFonts(document.fonts);
+  const fontsLoaded = useDocumentFonts(document.fonts);
   const { resolved: received, soFar, resolvedAt, stalled } = useResolvedDocument(document, adapters, { pollIntervalMs, clock, inParts: true });
   // A view that is not updating cannot vouch that any value is current, so none reads as `live`.
   const resolved = useMemo(() => (received && stalled ? asLastKnown(received) : received), [received, stalled]);
@@ -225,7 +225,7 @@ export function ViewerPage({
         : { kind: 'grid', doc: shown, now }
     );
     if (!waiting) reportState(boardStateOf(shown, { now }));
-  }, [shown, waiting, notUpdating, labels, activatable, rowActivatable, activate, elementEvent, tellInput]);
+  }, [shown, waiting, notUpdating, labels, activatable, rowActivatable, activate, elementEvent, tellInput, fontsLoaded]);
 
   useEffect(() => {
     const node = pendingFocus.current;

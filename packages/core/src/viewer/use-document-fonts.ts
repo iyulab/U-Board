@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { FONT_FAMILY, FONT_SRC } from '../board/fonts.js';
 import type { ViewFont } from '../view-document.js';
 
@@ -25,11 +25,17 @@ export function registerFont(font: ViewFont): boolean {
   return true;
 }
 
-/** Makes a board's web fonts available to everything it draws — widgets and elements read them by family name in the skin's stacks and their own CSS. */
-export function useDocumentFonts(fonts: readonly ViewFont[] | undefined): void {
+/** Makes a board's web fonts available to everything it draws — widgets and elements read them by family name in the skin's stacks and their own CSS.
+ *  What it returns changes once they have loaded: what was placed by the width of its words is placed again. */
+export function useDocumentFonts(fonts: readonly ViewFont[] | undefined): string {
+  const [loaded, setLoaded] = useState('');
   const wanted = fonts === undefined || fonts.length === 0 ? '' : JSON.stringify(fonts);
   useEffect(() => {
     if (wanted === '') return;
     for (const font of JSON.parse(wanted) as ViewFont[]) registerFont(font);
+    let current = true;
+    void document.fonts?.ready?.then(() => { if (current) setLoaded(wanted); });
+    return () => { current = false; };
   }, [wanted]);
+  return loaded;
 }
