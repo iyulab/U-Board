@@ -6,6 +6,8 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.65.0] - 2027-01-02
+
 ### Added
 
 - `@iyulab/u-board/element`: `<u-board-view>`, `BoardView` as a custom element for a page without React — its props are properties, its callbacks events

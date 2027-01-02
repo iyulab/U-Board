@@ -6,6 +6,12 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.50.0] - 2027-01-02
+
+### Changed
+
+- Requires `@iyulab/u-board` `^0.65.0`.
+
 ### Added
 
 - `look` says how many markers have no room for a name and show a point alone.
