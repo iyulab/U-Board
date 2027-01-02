@@ -64,10 +64,29 @@ the two can't quietly diverge from each other either.
 | `@iyulab/u-board/picture` | The picture a board is drawn as: `ViewDocument` and its parts, `resolveDocument`, `boardStateOf`, the trigger decisions, the HTTP connector's reference, element frames, `lintViewDocument` — what a server or an assistant reads off a drawn board | No — and no package at runtime |
 | `@iyulab/u-board/check` | `checkBoard`, `emptyBoard`, `sourceAdvice`, `boardRulebook` — the board check an author or an assistant reads, and the rulebook it writes by | No — and no package reached at run time |
 | `@iyulab/u-board/viewer` | `BoardView`, `ViewerPage` (a picture drawn as given), the labels, `serverClock`, `setMediaOrigins` | Yes |
+| `@iyulab/u-board/element` | `<u-board-view>`: `BoardView` as a custom element, for a page without React (below) | No — inside |
 | `@iyulab/u-board` | Everything in `domain` and `viewer` | Yes |
 | `@iyulab/u-board-designer` | `BoardAuthoring`, the authoring tool (a package that builds on this one) | Yes |
 
 A board is what is written, stored and sent; the picture is what the renderer makes of it, and nobody writes one.
+
+### `<u-board-view>`
+
+Importing `@iyulab/u-board/element` defines it. It takes what `BoardView` takes, as properties — `board`, `base`, `adapters`, `variables`, `pollIntervalMs`, `labels`,
+`clock`, `pointAt`, `linkOrigins`, `elementOrigins`, `elementFrames`, `boardId`, `attribution`, `contextMenu`, `zoomButtons`, `cullParts`, `summarizeParts` — and `board-id`,
+`poll-interval-ms` and `aria-label` (the view's name) as attributes too. As with `BoardView`, pass the same object until it changes.
+
+| Event | `detail` | `BoardView`'s |
+|---|---|---|
+| `u-board-trigger` | `BoardEvent` | `onTrigger` |
+| `u-board-navigate` | `BoardTarget` | `onNavigate` |
+| `u-board-variable` | `VariableChoice` | `onVariable` |
+| `u-board-input` | `BoardInput` | `onInput` |
+| `u-board-state` | `BoardState` | `onBoardState` |
+
+The events do not bubble: listen on the element. It fills its parent, as `BoardView` does, unless a rule of the page gives it a size, and it draws in the page's own tree, not in a
+shadow root, so `styles.css` has to be where the element stands — in the shadow root, when it stands in one. Moved within the page it keeps its drawing; taken out, it lets go of it.
+The widget library stays an import of the file, so a page that uses it too has one copy; the licenses of what is inside are in `THIRD-PARTY-NOTICES.md` beside it.
 
 ## The board
 
@@ -386,6 +405,10 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
   the group's `of` unless they name their own and addressed `<group>/<part>`; `element` — a drawing of the board's
   `elements` (`element`, fixed `props`, and `bind` from a prop to a field — `"<field>"`, its status `"<field>.status"`
   or tone `"<field>.tone"`).
+  With `labelAt: "auto"` the words of each marker go below, right, above or left of it, whichever none of its links leaves and is clear of
+  the other points and words and of the parts beside it (a part that markers stand on is read over). Where there is not room for all, a marker in `alarm`, then `warn`, then
+  one in `watch` or whose value is not current, says everything first; the rest say their names, and more where room is left. A point with no room for a
+  name says it when pointed at, and a line under the board counts them (`ub-labels-left`).
 
 ### `layout` — where
 
@@ -405,10 +428,6 @@ type GridItem =
   | string                                                  // a part
   | [string, number]                                        // [part, span]
   | { id?: string; span?: number; height?: number; grow?: boolean; canvas?: Omit<CanvasLayout, 'kind'>; grid?: GridItem[];
-  With `labelAt: "auto"` the words of each marker go below, right, above or left of it, whichever none of its links leaves and is clear of
-  the other points and words and of the parts beside it (a part that markers stand on is read over). Where there is not room for all, a marker in `alarm`, then `warn`, then
-  one in `watch` or whose value is not current, says everything first; the rest say their names, and more where room is left. A point with no room for a
-  name says it when pointed at, and a line under the board counts them (`ub-labels-left`).
       scroll?: 'y' | 'x'; fixed?: number };                 // with a canvas and a height
 ```
 

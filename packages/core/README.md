@@ -25,6 +25,7 @@ not `require`) and needs Node 22.12 or later.
 | `@iyulab/u-board/domain` | The board language — its types, JSON Schema (`boardSchema`), `validateBoard`, the part kinds — drawing a board's picture (`pictureOf`, `readerOf`), JSON Patch, and the adapter contract | No |
 | `@iyulab/u-board/picture` | The picture a board is drawn as — `ViewDocument`, `resolveDocument`, `boardStateOf`, the trigger decisions, the HTTP connector's reference (`readHttpRef`), element frames, `lintViewDocument` | No |
 | `@iyulab/u-board/viewer` | `BoardView`, and `ViewerPage` for a picture made elsewhere (a server's) | Yes |
+| `@iyulab/u-board/element` | `<u-board-view>`: `BoardView` as a custom element, for a page without React | No — inside |
 | `@iyulab/u-board/toolkit` | The renderer's building blocks for a tool that edits a board and draws it the way the viewer does (`ViewerPage`, `GridBoard`, `resolveDocument`, …) | Yes |
 | `@iyulab/u-board/examples` | Sample boards and a fixture adapter, for a demo or a test | No |
 | `@iyulab/u-board` | Everything in `domain` and `viewer` | Yes |
@@ -139,6 +140,23 @@ const clock = serverClock();
 <BoardView board={board} adapters={adapters} pollIntervalMs={30_000} clock={clock.now} />;
 ```
 
+### In a page without React
+
+`@iyulab/u-board/element` defines `<u-board-view>`, the same view as a custom element, for a page written with Lit, Vue, Svelte or nothing at all:
+
+```ts
+import '@iyulab/u-board/element';
+
+const view = document.querySelector('u-board-view')!;   // <u-board-view aria-label="Plant"></u-board-view>, in a parent with a height
+view.adapters = adapters;
+view.board = board;
+view.addEventListener('u-board-navigate', event => open(event.detail.board));
+```
+
+The props of `BoardView` are its properties, and its callbacks are events: `u-board-trigger`, `u-board-navigate`, `u-board-variable`,
+`u-board-input` and `u-board-state`, each with what the callback is given as `detail`. React is inside the file, so the page neither lists nor imports it (a package
+manager may still install it, as a peer of this package, and nothing loads it). An application written in React uses `BoardView`: with the element it would load React twice.
+
 ### Elements
 
 Beside the built-ins, a board can define its own elements — markup and CSS drawn with the part's props, in an isolated
@@ -239,6 +257,7 @@ class, loaded after the sheet, overrides them. The class names are stable hooks:
 | `ub-grid`, `ub-grid__items`, `ub-grid__item` | A grid view in the viewer (it carries `data-appearance`), the grid of its items, and one item's cell (`data-item-id`) |
 | `ub-grid__canvas` | A grid cell's canvas — its viewer and zoom buttons, sized to the cell |
 | `ub-grid__canvas-controls` | The zoom buttons of a grid cell's canvas — the part a picture of the board leaves out |
+| `ub-labels-left` | Under a canvas: how many of its markers have no room for a name, or show theirs alone (`data-points`, `data-names`) — drawn only where some do |
 | `ub-viewer__attribution` | The line under a board naming where its data comes from (`Adapter.attribution`) — in the viewer |
 | `ub-viewer__example` | In that line, first: that the board shows example data — it binds to an adapter whose values are (`Adapter.sample`) |
 | `ub-view-controls` | The zoom out / zoom in / fit buttons (with `zoomButtons`, or on a screen that cannot hover) |
@@ -257,7 +276,6 @@ tables) frames on its least current value. The headline fields of the widgets a 
 
 A field's `format` is a word (`number:1`, `percent`, `time` …). So is a plain spreadsheet number code (`"0.0%"`, `"#,##0.0"`). A code
 with colours, sections or literals is read only when the app installs `@iyulab/components` and imports `@iyulab/u-widgets/components` once; without it the value is shown as the source wrote it.
-| `ub-labels-left` | Under a canvas: how many of its markers have no room for a name, or show theirs alone (`data-points`, `data-names`) — drawn only where some do |
 
 | `type` | Starting `props` | Headline field |
 |---|---|---|

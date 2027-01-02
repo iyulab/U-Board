@@ -53,6 +53,7 @@ An adapter resolves a reference in your system to a value and its quality. The
 | `@iyulab/u-board/picture` | The model a renderer, a server or an assistant reads off a board. No React. |
 | `@iyulab/u-board/check` | The check a board meets before it is stored, and the rulebook an assistant writes boards by. No React. |
 | `@iyulab/u-board/viewer` | `BoardView`, the React viewer. |
+| `@iyulab/u-board/element` | `<u-board-view>`, the viewer as a custom element for a page without React. |
 | `@iyulab/u-board/toolkit` | The renderer's building blocks, for tools that edit boards. |
 
 To let an assistant read and draw boards, use [`@iyulab/u-board-mcp`](packages/mcp) (MIT, in this repository): an MCP server

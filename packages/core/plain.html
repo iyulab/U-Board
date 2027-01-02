@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>U-Board in a page without React</title>
+  </head>
+  <body>
+    <h1>A board in a page without React</h1>
+    <p><button id="line-2">Line 2</button> <button id="move">Move</button> <button id="take-out">Take out</button></p>
+    <div id="one" style="height: 360px; max-width: 900px"><u-board-view aria-label="Plant" board-id="plain"></u-board-view></div>
+    <div id="two" style="height: 360px; max-width: 900px"></div>
+    <p role="status" id="heard">nothing yet</p>
+    <script type="module" src="/src/plain-page.ts"></script>
+  </body>
+</html>

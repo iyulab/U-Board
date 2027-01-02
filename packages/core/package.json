@@ -41,6 +41,10 @@
       "types": "./dist/lib/viewer-entry.d.ts",
       "import": "./dist/lib/viewer-entry.js"
     },
+    "./element": {
+      "types": "./dist/lib/element-entry.d.ts",
+      "import": "./dist/lib/element/element.js"
+    },
     "./domain": {
       "types": "./dist/lib/domain-entry.d.ts",
       "import": "./dist/lib/domain-entry.js"
@@ -72,7 +76,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "build:lib": "tsc -p tsconfig.build.json && node scripts/build-check-bundle.mjs",
+    "build:lib": "tsc -p tsconfig.build.json && node scripts/build-check-bundle.mjs && node scripts/build-element.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",

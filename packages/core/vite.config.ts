@@ -7,5 +7,7 @@ export default defineConfig({
   // `vite build`'s emptyOutDir would otherwise wipe the library build (and vice versa).
   build: {
     outDir: 'dist/app',
+    // The harness, and a page without React for `<u-board-view>`.
+    rolldownOptions: { input: ['index.html', 'plain.html'] },
   },
 });

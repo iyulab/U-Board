@@ -8,6 +8,8 @@ All notable changes to this package are documented here. The format follows
 
 ### Added
 
+- `@iyulab/u-board/element`: `<u-board-view>`, `BoardView` as a custom element for a page without React — its props are properties, its callbacks events
+  (`u-board-trigger`, `u-board-navigate`, …), and React is inside the file.
 - Markers with `labelAt: "auto"` make room for each other's words: none is written over another, over a point or outside the canvas. Where a plan is
   too crowded for all, those in an alarm or a warning, or whose value is not current, say everything and the rest their names; a point with no room for its name
   gives it on hover, and a line under the board says how many there are (`ub-labels-left`, labels `labelsLeftOut` and `labelsNameOnly`).
