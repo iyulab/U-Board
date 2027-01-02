@@ -904,18 +904,11 @@ describe('the picture model of a v2 board', () => {
     expect(joint()).toBeUndefined();
   });
 
-  it('puts the words of an auto marker on the side its links leave free', () => {
-    const sides = (positions: Record<string, [number, number, number, number]>) => {
-      const doc = view(board(
-        { m: { as: 'marker', each: 'pumps', show: 'state', labelAt: 'auto' } },
-        { kind: 'canvas', size: [400, 400], place: { m: positions }, links: { l: { from: 'm/P1', to: 'm/P2' } } },
-      ));
-      if (doc.kind !== 'canvas') throw new Error('a canvas');
-      return ['m/P1', 'm/P2'].map(id => (drawn(nodeOf(doc, id).widget) as { labelAt: string }).labelAt);
-    };
-    // on a horizontal line each names itself below; on a vertical one the upper takes its right, the lower its below
-    expect(sides({ P1: [10, 10, 100, 100], P2: [250, 10, 100, 100] })).toEqual(['below', 'below']);
-    expect(sides({ P1: [10, 10, 100, 100], P2: [10, 250, 100, 100] })).toEqual(['right', 'below']);
+  it('leaves the side of an auto marker to the drawing, which knows what it says — a link meets its point all the same', () => {
+    const doc = view(board({ m: { as: 'marker', each: 'pumps', show: 'state', labelAt: 'auto' } }, { kind: 'canvas', size: [400, 400], place: { m: { P1: [10, 10, 100, 100] } } }));
+    if (doc.kind !== 'canvas') throw new Error('a canvas');
+    expect(nodeOf(doc, 'm/P1').joint).toBe(14);
+    expect(drawn(nodeOf(doc, 'm/P1').widget)).toMatchObject({ labelAt: 'auto' });
   });
 
   it("draws markers, labels, a legend and lines with U-Board's own elements", () => {

@@ -6,6 +6,14 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `look` says how many markers have no room for a name and show a point alone.
+
+### Fixed
+
+- `look` no longer counts words kept for a screen reader as cut short.
+
 ## [0.49.0] - 2026-12-31
 
 ### Changed

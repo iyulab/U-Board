@@ -6,6 +6,17 @@ All notable changes to this package are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Markers with `labelAt: "auto"` make room for each other's words: none is written over another, over a point or outside the canvas. Where a plan is
+  too crowded for all, those in an alarm or a warning, or whose value is not current, say everything and the rest their names; a point with no room for its name
+  gives it on hover, and a line under the board says how many there are (`ub-labels-left`, labels `labelsLeftOut` and `labelsNameOnly`).
+
+### Fixed
+
+- A marker drawn as a point, once more parts are in view than are kept as page content, stays where it is and as wide as it was. It was drawn at the middle of the
+  part's box and as wide as the box is high, though a marker with no `labelAt` has its point at the left.
+
 ## [0.64.0] - 2026-12-31
 
 ### Added

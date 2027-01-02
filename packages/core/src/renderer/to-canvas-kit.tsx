@@ -1,5 +1,5 @@
-import { Scene } from '@canvas-kit/core';
-import type { ViewerOverlayItem } from '@canvas-kit/viewer';
+import { Scene, measureTextWidth } from '@canvas-kit/core';
+import type { OverlaySummary, ViewerOverlayItem } from '@canvas-kit/viewer';
 import '@iyulab/u-widgets';
 // The chart entry (`@iyulab/u-widgets/charts`) is not loaded here: `NodeFrame` and the viewer load it when a board
 // names a `chart.*` widget (`chart-entry.ts`), so a board without a chart does not fetch the chart engine.
@@ -13,7 +13,8 @@ import { BoardPart } from './node-frame.js';
 import { captionObjects, connectorObjects, placeOnCanvas } from './connector-drawing.js';
 import { connectorMark } from './connector-mark.js';
 import { boardTheme } from './element-template.js';
-import { markerSummary } from './marker-summary.js';
+import { markerPoint, markerSummary } from './marker-summary.js';
+import { placeMarkerLabels, type LabelsLeft } from './marker-labels.js';
 import { frameBinding, frameQuality } from '../quality-presentation.js';
 import { elementListeners, type ElementPress } from '../triggers.js';
 import { elementNameOf } from '../elements/element-type.js';
@@ -29,6 +30,8 @@ export interface CanvasKitRenderOutput {
   /** The board's background picture was left out: its address is outside the origins the host allowed
    * (`setMediaOrigins`). The board is drawn on an empty background. */
   backgroundBlocked?: boolean;
+  /** The markers whose words there was no room for (`labelAt: "auto"`). */
+  labelsLeft: LabelsLeft;
 }
 
 export interface ToCanvasKitOptions {
@@ -55,7 +58,7 @@ export interface ToCanvasKitOptions {
 }
 
 /** A node's summary for the viewer's `summarizeOverlays` — a marker's; none for another part, which stays page content. */
-function summaryOf(node: ResolvedCanvasView['nodes'][number], theme: Readonly<Record<string, string>>): Pick<ViewerOverlayItem, 'summary'> {
+function summaryOf(node: ResolvedCanvasView['nodes'][number], theme: Readonly<Record<string, string>>, at: OverlaySummary['at']): Pick<ViewerOverlayItem, 'summary'> {
   const key = frameBinding(node.widget.quality, node.widget.type);
   const summary = markerSummary(
     node.widget,
@@ -64,7 +67,7 @@ function summaryOf(node: ResolvedCanvasView['nodes'][number], theme: Readonly<Re
     frameQuality(node.widget.quality, node.widget.type),
     key === undefined ? undefined : node.widget.reasons?.[key]
   );
-  return summary ? { summary } : {};
+  return summary ? { summary: { ...summary, at } } : {};
 }
 
 /** Whether a node's widget is a script element — a frame that keeps its own state. */
@@ -86,6 +89,9 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
   // A link to a part that is not drawn would end in nothing.
   const left = new Set(doc.nodes.filter(node => node.hidden && !showHidden).map(node => node.id));
   const connectors = left.size === 0 ? doc.connectors : doc.connectors.filter(c => !left.has(c.fromNodeId) && !left.has(c.toNodeId));
+
+  const { nodes: placed, left: labelsLeft } = placeMarkerLabels(nodes, { connectors, size: doc.size }, (text, fontSize, bold) =>
+    measureTextWidth({ type: 'text', x: 0, y: 0, text, fontSize, ...(doc.skin?.font !== undefined && { fontFamily: doc.skin.font }) }) * (bold ? 1.08 : 1));
 
   const backgroundBlocked = !!doc.background.image && !mayLoadBackground(doc.background.image.src);
   if (doc.background.image && !backgroundBlocked) {
@@ -109,7 +115,9 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
   const at = now ?? Date.now();
   const theme = boardTheme(doc.appearance ?? 'light', doc.accent, doc.skin);
   const listened = onElementEvent ? elementListeners(doc.triggers) : undefined;
-  const overlays: ViewerOverlayItem[] = nodes.map(node => ({
+  // A marker's point stays where it is when it is all that is drawn of it.
+  const pointAt = new Map(nodes.map(node => [node.id, markerPoint(node)]));
+  const overlays: ViewerOverlayItem[] = placed.map(node => ({
     id: node.id,
     x: node.x,
     y: node.y,
@@ -118,11 +126,11 @@ export function toCanvasKit(doc: ResolvedCanvasView, { qualityText = DEFAULT_QUA
     // A script element holds a frame with state of its own: it is not torn down when the view moves away from it.
     ...(holdsState(node.widget.type, doc.elements) && { cull: false }),
     // What it is drawn as, once too many are in view to keep each as page content (`summarizeParts`): a marker's point.
-    ...summaryOf(node, theme),
+    ...summaryOf(node, theme, pointAt.get(node.id)),
     // A widget takes its node's box exactly — the box the author drew is the layout.
     content: <BoardPart widget={node.widget} appearance={doc.appearance} accent={doc.accent} skin={doc.skin} symbols={doc.symbols} qualityText={qualityText} notUpdating={notUpdating} now={at} locale={locale} elements={doc.elements} nodeId={node.id} state={node.state} looks={node.states?.looks} highlighted={node.highlighted} chosen={node.chosen} choosesItem={node.choosesItem} dimmed={node.dimmed} onActivate={onNodeActivate && activatable?.has(node.id) ? () => onNodeActivate(node.id) : undefined} onRowActivate={onNodeActivate && rowActivatable?.has(node.id) ? row => onNodeActivate(node.id, row) : undefined} onElementEvent={onElementEvent && ((name, press) => onElementEvent(node.id, name, press))} onInput={onInput && (input => onInput(node.id, input))} elementEvents={listened?.get(node.id)} name={node.caption} />,
   }));
-  for (const placed of placeOnCanvas(nodes, connectors)) overlays.push(connectorMark(placed, qualityText, at));
+  for (const mark of placeOnCanvas(nodes, connectors)) overlays.push(connectorMark(mark, qualityText, at));
 
-  return { scene, overlays, ...(backgroundBlocked && { backgroundBlocked }) };
+  return { scene, overlays, labelsLeft, ...(backgroundBlocked && { backgroundBlocked }) };
 }

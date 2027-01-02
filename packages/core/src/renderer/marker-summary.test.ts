@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { markerSummary } from './marker-summary';
+import { markerPoint, markerSummary } from './marker-summary';
 import { boardTheme } from './element-template';
 import { THEME_PALETTE } from '../theme-colors';
 import { TONES } from '../tones';
@@ -87,5 +87,13 @@ describe('markerSummary', () => {
     for (const type of ['uw-status', 'chart.line', 'element:u-board-label', 'element:u-board-marker-symbol', 'element:gate']) {
       expect(markerSummary({ type, props: { tone: 'ok' } }, light)).toBeUndefined();
     }
+  });
+});
+
+describe('markerPoint', () => {
+  it('is where the element draws the point: the middle of the box with the words on a side of it, else at its left', () => {
+    const box = { x: 100, y: 40, width: 120, height: 30 };
+    expect(markerPoint({ ...box, widget: marker({ labelAt: 'auto' }) })).toEqual({ x: 160, y: 55, size: 14 });
+    expect(markerPoint({ ...box, widget: marker({ labelAt: '' }) })).toEqual({ x: 107, y: 55, size: 14 });
   });
 });

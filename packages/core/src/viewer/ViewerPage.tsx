@@ -9,6 +9,7 @@ import { useViewMenu } from './ViewMenu.js';
 import { toCanvasKit } from '../renderer/to-canvas-kit.js';
 import type { CanvasKitRenderOutput } from '../renderer/to-canvas-kit.js';
 import { GridBoard } from '../renderer/grid-board.js';
+import { LabelsLeftLine } from '../renderer/labels-left.js';
 import type { Adapter, ResolvedWidget } from '../adapter.js';
 import { isCanvasItem, placedIn, type ViewDocument } from '../view-document.js';
 import { needChartEntry } from '../renderer/chart-entry.js';
@@ -313,6 +314,7 @@ export function ViewerPage({
         ) : (
           <p className="ub-viewer__status">{labels.resolving}</p>
         )}
+        {drawn?.kind === 'canvas' && <LabelsLeftLine left={drawn.preview.labelsLeft} labels={labels} />}
         {drawn && <AttributionLine attributions={attributions} example={example} labels={labels} />}
       </div>
     </ElementHost>

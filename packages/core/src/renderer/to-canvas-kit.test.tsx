@@ -736,7 +736,7 @@ describe('toCanvasKit', () => {
 
     it('gives a marker its point: the shape, and the colour of its status on this board', () => {
       const { overlays } = toCanvasKit(doc({ appearance: 'dark', nodes: [markerNode('m1', { tone: 'alarm', shape: 'ring' })] }));
-      expect(overlays[0].summary).toEqual({ shape: 'ring', color: THEME_PALETTE.dark.alarm });
+      expect(overlays[0].summary).toMatchObject({ shape: 'ring', color: THEME_PALETTE.dark.alarm });
     });
 
     it('rings a marker whose state blinks or has an outline', () => {
@@ -763,7 +763,7 @@ describe('toCanvasKit', () => {
 
     it('gives a part its state hides a point of no colour', () => {
       const { overlays } = toCanvasKit(doc({ nodes: [markerNode('m1', { tone: 'ok' }, { state: 'gone', states: { looks: { gone: { hidden: true } } } })] }));
-      expect(overlays[0].summary).toEqual({ shape: 'dot', color: 'transparent' });
+      expect(overlays[0].summary).toMatchObject({ shape: 'dot', color: 'transparent' });
     });
 
     it('gives no summary to any other part — it stays page content', () => {

@@ -55,7 +55,7 @@ export function findProblems(
     let cut = 0;
     for (const part of root.querySelectorAll('*')) {
       if (part instanceof HTMLStyleElement) continue;
-      if (getComputedStyle(part).textOverflow === 'ellipsis' && part.scrollWidth > part.clientWidth + 1) cut += 1;
+      if (part.clientWidth > 2 && getComputedStyle(part).textOverflow === 'ellipsis' && part.scrollWidth > part.clientWidth + 1) cut += 1;
       if (part.shadowRoot) cut += cutShortIn(part.shadowRoot);
     }
     return cut;

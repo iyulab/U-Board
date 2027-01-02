@@ -608,6 +608,21 @@ export const demoCrowd: Board = {
   layout: { kind: 'canvas', size: [720, 360], place: { crowd: { at: ['lon', 'lat'], frame: [-180, 90, 180, -90], size: [16, 16] } } },
 };
 
+/** A plan crowded with assets, each named where there is room (`labelAt: "auto"`): two in a state that asks for attention, and a click on one. */
+export const demoPlan: Board = {
+  board: { title: 'Plan' },
+  statuses: { trip: { tone: 'alarm', label: 'Tripped' }, high: { tone: 'warn', label: 'High' }, run: { tone: 'ok', label: 'Running' } },
+  data: {
+    assets: {
+      from: 'fixture', path: '/assets', list: '/assets', key: 'id',
+      fields: { x: { at: '/x' }, y: { at: '/y' }, load: { at: '/load' }, status: { at: '/status', state: { trip: 'trip', high: 'high', run: 'run' } } },
+    },
+  },
+  parts: { asset: { as: 'marker', each: 'assets', title: '{{key}}', show: 'status', note: '{{load}} bar', labelAt: 'auto' } },
+  layout: { kind: 'canvas', size: [1000, 480], place: { asset: { at: ['x', 'y'], frame: [0, 0, 1000, 480], size: [20, 20] } } },
+  triggers: [{ on: { event: 'click', part: 'asset' }, do: [{ action: 'emit', name: 'asset' }] }],
+};
+
 /** Events placed by their own fields on an equirectangular world — each opens its own page when clicked. */
 export const demoQuakes: Board = {
   board: { title: 'Earthquakes' },

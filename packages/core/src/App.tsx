@@ -5,11 +5,11 @@ import type { Pointing } from './renderer/pointing.js';
 import type { BoardInput } from './board-input.js';
 import type { CanvasView } from './view-document.js';
 import { FixtureAdapter } from './fixture-adapter.js';
-import { demoBoard, demoCrowd, demoFill, demoGrid, demoLong, demoMixed, demoQuakes, demoRows, demoSources, demoStyled, elementsDemo } from './examples/demo-boards.js';
+import { demoBoard, demoCrowd, demoFill, demoGrid, demoLong, demoMixed, demoPlan, demoQuakes, demoRows, demoSources, demoStyled, elementsDemo } from './examples/demo-boards.js';
 
 // The package's development harness: the demo boards drawn the way a host that only views them draws them — no
 // editor, no designer, no server. The browser tests in e2e/ run against it.
-type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'point' | 'point-grid' | 'input' | 'rows' | 'long' | 'styled' | 'sources' | 'sources-closed';
+type Mode = 'view' | 'grid' | 'fill' | 'mixed' | 'elements' | 'quakes' | 'crowd' | 'plan' | 'point' | 'point-grid' | 'input' | 'rows' | 'long' | 'styled' | 'sources' | 'sources-closed';
 const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['view', 'View'],
   ['grid', 'Grid'],
@@ -18,6 +18,7 @@ const MODES: ReadonlyArray<readonly [Mode, string]> = [
   ['elements', 'Elements'],
   ['quakes', 'Quakes'],
   ['crowd', 'Crowd'],
+  ['plan', 'Plan'],
   ['point', 'Point'],
   ['point-grid', 'Point in a grid'],
   ['input', 'Input'],
@@ -51,7 +52,7 @@ export function App() {
 
   return (
     <div style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'fill' ? 'a grid that fills its view' : mode === 'long' ? 'a list longer than its cell' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'point' || mode === 'point-grid' ? 'parts pointed at' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
+      <h1 style={{ fontSize: 18 }}>U-Board — {mode === 'view' ? 'viewer' : mode === 'grid' ? 'grid view' : mode === 'fill' ? 'a grid that fills its view' : mode === 'long' ? 'a list longer than its cell' : mode === 'elements' ? 'elements' : mode === 'mixed' ? 'mixed board' : mode === 'crowd' ? 'a crowd of parts' : mode === 'plan' ? 'a crowded plan' : mode === 'point' || mode === 'point-grid' ? 'parts pointed at' : mode === 'input' ? 'input' : mode === 'sources' || mode === 'sources-closed' ? 'addresses in the data' : mode === 'rows' ? 'a list and its detail' : 'placed by fields'}</h1>
       <div style={{ marginBottom: 12 }}>
         {MODES.map(([value, label]) => (
           <span key={value}>
@@ -137,6 +138,18 @@ export function App() {
           <div style={{ height: 520, maxWidth: 900 }}>
             <BoardView board={demoCrowd} adapters={adapters} boardId="crowd" />
           </div>
+        </>
+      ) : mode === 'plan' ? (
+        <>
+          <p style={{ color: '#64748b', maxWidth: 640 }}>
+            More assets than there is room to name in full: those in a state that asks for attention are said first, the rest by name.
+          </p>
+          <div style={{ height: 560, maxWidth: 1040 }}>
+            <BoardView board={demoPlan} adapters={adapters} boardId="plan" onTrigger={event => setBoardEvent(`${event.name} (${event.node})`)} />
+          </div>
+          <p role="status" style={{ color: '#64748b' }}>
+            Board event: {boardEvent ?? 'none yet — click an asset'}
+          </p>
         </>
       ) : mode === 'rows' ? (
         <>

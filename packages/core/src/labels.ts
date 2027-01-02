@@ -36,6 +36,10 @@ export interface UBoardLabels {
   /** Said to a screen reader while a canvas shows its markers as points on the canvas (`summarizeParts`); `{count}` is replaced
    * by how many. */
   partsSummarized: string;
+  /** Under a canvas where some markers have no room for their words (`labelAt: "auto"`): those drawn as a point alone, and those
+   * drawn with their name only. `{count}` is replaced by how many. */
+  labelsLeftOut: string;
+  labelsNameOnly: string;
   /** A polling `ViewerPage`'s "last updated" line; `{time}` is replaced by the time of day. */
   lastUpdated: string;
   /** Shown instead, prominently, while a polling `ViewerPage` is not updating; `{time}` as above. */
@@ -71,6 +75,8 @@ export const DEFAULT_LABELS: UBoardLabels = {
   resolving: 'Resolving…',
   backgroundBlocked: 'Background image not shown — its address is not an allowed origin',
   partsSummarized: '{count} parts are shown as a summary — zoom in to read them',
+  labelsLeftOut: '{count} points have no room for their names — point at one to read it',
+  labelsNameOnly: '{count} show their name only',
   lastUpdated: 'Updated {time}',
   notUpdating: 'Not updating — last updated {time}',
   time: timeText('en'),

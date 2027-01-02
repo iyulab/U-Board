@@ -220,6 +220,10 @@ export function findDesignNotes(args: { placed: Array<{ id: string; name: string
   }
   if (over.length > 0) notes.push(`one text is drawn over another: ${over.join('; ')} — a taller box, a smaller figure, or a line height of 1 or more`);
 
+  // The markers that show a point alone, as the board counts them (`labelAt: "auto"`): the drawing looks tidy, and says nothing of them.
+  const unsaid = [...document.querySelectorAll('.ub-labels-left')].reduce((sum, line) => sum + Number(line.getAttribute('data-points') ?? 0), 0);
+  if (unsaid > 0) notes.push(`${unsaid} ${unsaid === 1 ? 'marker has' : 'markers have'} no room for a name and show${unsaid === 1 ? 's' : ''} a point alone — set them farther apart, split the plan over two boards, or read only those that matter ("where")`);
+
   // ── what leads ──
   // A large drawing of the board's own leads as a figure does.
   // One that other words stand on is a ground, not what leads.

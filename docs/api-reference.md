@@ -378,7 +378,7 @@ The kinds come from three places, listed with their options as `PART_KINDS` (`pa
   stays with its value whatever the order. `showLabel: "total"` writes a stacked `chart.bar`'s sum at the end of each bar. A chart always
   carries a table of its values for a screen reader; `viewAsTable: true` adds a button that shows it in place of the drawing. The axis is written one way, so `y` fields that do not agree on one leave it plain, and the check advises it.
 - **The board's own**: `marker` — a point on a canvas in its status, with a label (`shape`, or `symbol` naming one of
-  the board's symbols; `labelAt`: `right` · `left` · `above` · `below` — or `auto`, the first of below, right, above, left that none of its links leaves — puts the point at the middle of the part's box and
+  the board's symbols; `labelAt`: `right` · `left` · `above` · `below` — or `auto`, where there is room (below) — puts the point at the middle of the part's box and
   its words on that side of it, so a link to the part meets the point — without it the point is at the box's left, the
   words beside it); `label` — a text, fixed or from a field (`scale` as a heading's; `ink`: `text` · `muted` · `accent`; `face`: `plain` · `pill` — a faint
   rounded surface under the text; a status colours the text over `ink`); `legend` — the statuses in use; `group` — several
@@ -405,6 +405,10 @@ type GridItem =
   | string                                                  // a part
   | [string, number]                                        // [part, span]
   | { id?: string; span?: number; height?: number; grow?: boolean; canvas?: Omit<CanvasLayout, 'kind'>; grid?: GridItem[];
+  With `labelAt: "auto"` the words of each marker go below, right, above or left of it, whichever none of its links leaves and is clear of
+  the other points and words and of the parts beside it (a part that markers stand on is read over). Where there is not room for all, a marker in `alarm`, then `warn`, then
+  one in `watch` or whose value is not current, says everything first; the rest say their names, and more where room is left. A point with no room for a
+  name says it when pointed at, and a line under the board counts them (`ub-labels-left`).
       scroll?: 'y' | 'x'; fixed?: number };                 // with a canvas and a height
 ```
 

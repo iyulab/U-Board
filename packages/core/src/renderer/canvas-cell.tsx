@@ -8,6 +8,7 @@ import { ViewControls } from '../viewer/ViewControls.js';
 import { useViewMenu } from '../viewer/ViewMenu.js';
 import { DEFAULT_LABELS, type UBoardLabels } from '../labels.js';
 import { VIEW_SCALE } from './pointing.js';
+import { LabelsLeftLine } from './labels-left.js';
 import { ScrolledCanvas } from './scrolled-canvas.js';
 import { toCanvasKit } from './to-canvas-kit.js';
 import type { PartInput } from '../board-input.js';
@@ -29,6 +30,8 @@ export function cellAspectRatio(view: ResolvedCanvasView): number {
 }
 
 const CONTROLS_STYLE: CSSProperties = { position: 'absolute', top: 4, right: 4, zIndex: 1 };
+// Over the foot of the cell: the canvas fills it, and a line of its own would change the cell's height with the values.
+const LEFT_STYLE: CSSProperties = { position: 'absolute', left: 0, bottom: 0, pointerEvents: 'none' };
 const CELL_STYLE: CSSProperties = { position: 'relative', height: '100%' };
 // The cell is its frame: the viewer's own border would draw a second one inside it.
 const VIEWER_STYLE = { position: 'absolute', inset: 0, '--ck-viewer-border': 'none' } as CSSProperties;
@@ -40,7 +43,7 @@ export interface CanvasCellProps {
   notUpdating?: boolean;
   now: number;
   locale?: string;
-  labels?: Pick<UBoardLabels, 'zoomIn' | 'zoomOut' | 'fitToView' | 'viewMenu' | 'canvasCell' | 'wheelZoomHint'>;
+  labels?: Pick<UBoardLabels, 'zoomIn' | 'zoomOut' | 'fitToView' | 'viewMenu' | 'canvasCell' | 'wheelZoomHint' | 'labelsLeftOut' | 'labelsNameOnly'>;
   activatable?: ReadonlySet<string>;
   rowActivatable?: ReadonlySet<string>;
   onNodeActivate?: (node: string, row?: Readonly<Record<string, unknown>>) => void;
@@ -79,6 +82,7 @@ export function CanvasCell({ doc, item, qualityText, notUpdating, now, locale, l
     return (
       <div className="ub-grid__canvas" style={CELL_STYLE}>
         <ScrolledCanvas view={view} drawn={drawn} scroll={item.scroll} ariaLabel={labels.canvasCell} />
+        <LabelsLeftLine left={drawn.labelsLeft} labels={labels} style={LEFT_STYLE} />
       </div>
     );
   }
@@ -105,6 +109,7 @@ export function CanvasCell({ doc, item, qualityText, notUpdating, now, locale, l
           wheelHint={labels.wheelZoomHint}
         />
       </div>
+      <LabelsLeftLine left={drawn.labelsLeft} labels={labels} style={LEFT_STYLE} />
       {viewMenu.menu}
     </div>
   );

@@ -50,6 +50,12 @@ describe('findDesignNotes', () => {
     expect(await notes(bed(`article.tile{${base}}.tile.busy{background:#111;color:#fff}`), ...rest)).toEqual([]);
   });
 
+  it('says how many markers have no room for a name, as the board counts them — and nothing when names stand alone', async () => {
+    const counted = (points: number) => notes(...wall(card(words(180, '94.2 %') + words(24, 'Orders of the day, by the hour and by the line').repeat(3))), `<p class="ub-labels-left" data-points="${points}" data-names="7"></p>`);
+    expect(await counted(4)).toEqual([expect.stringMatching(/^4 markers have no room for a name and show a point alone/)]);
+    expect(await counted(0)).toEqual([]);
+  });
+
   it('says when no figure and no drawing leads', async () => {
     expect(await notes(...wall(fill()))).toEqual([expect.stringMatching(/^nothing leads: the largest type is 18 px/)]);
     expect(await notes(...wall('<svg viewBox="0 0 10 10" style="width:100%;height:100%"><circle cx="5" cy="5" r="4"/></svg>'))).toEqual([]);

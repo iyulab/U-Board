@@ -257,6 +257,7 @@ tables) frames on its least current value. The headline fields of the widgets a 
 
 A field's `format` is a word (`number:1`, `percent`, `time` …). So is a plain spreadsheet number code (`"0.0%"`, `"#,##0.0"`). A code
 with colours, sections or literals is read only when the app installs `@iyulab/components` and imports `@iyulab/u-widgets/components` once; without it the value is shown as the source wrote it.
+| `ub-labels-left` | Under a canvas: how many of its markers have no room for a name, or show theirs alone (`data-points`, `data-names`) — drawn only where some do |
 
 | `type` | Starting `props` | Headline field |
 |---|---|---|

@@ -49,12 +49,13 @@ describe('findProblems', () => {
     ]);
   });
 
-  it('reports a text an element cuts short with an ellipsis — nothing spills, the reader sees "Ex…" — and none that fits', async () => {
+  it('reports a text an element cuts short with an ellipsis — nothing spills, the reader sees "Ex…" — and none that fits or is kept for a screen reader', async () => {
     const line = (width: number) => `<template shadowrootmode="open"><div style="width:${width}px;display:grid"><b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Excavator A</b></div></template>`;
     await show(`
       <div data-node-id="a"><div data-element style="position:relative;width:40px;height:20px">${line(40)}</div></div>
-      <div data-node-id="b"><div data-element style="position:relative;width:200px;height:20px">${line(200)}</div></div>`);
-    expect(await page.evaluate(findProblems, [node('a'), node('b')])).toEqual([
+      <div data-node-id="b"><div data-element style="position:relative;width:200px;height:20px">${line(200)}</div></div>
+      <div data-node-id="c"><div data-element style="position:relative;width:200px;height:20px"><template shadowrootmode="open"><small style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);text-overflow:ellipsis;white-space:nowrap">read, not seen</small></template></div></div>`);
+    expect(await page.evaluate(findProblems, [node('a'), node('b'), node('c')])).toEqual([
       { path: '/nodes/a', message: 'its element cuts a text short with "…" — the box is too narrow for it; give the node more width (its size) rather than a shorter text' },
     ]);
   });

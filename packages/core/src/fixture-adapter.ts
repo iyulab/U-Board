@@ -23,6 +23,10 @@ export class FixtureAdapter implements Adapter {
         geometry: { coordinates: [-175 + (i % 40) * (350 / 39), 82 - Math.floor(i / 40) * (164 / 19), 0] },
       })),
     },
+    // Ninety-six assets in rows too close for all of each to be said.
+    '/assets': {
+      assets: Array.from({ length: 96 }, (_, i) => ({ id: `PUMP-${100 + i}`, x: 80 + (i % 12) * 76, y: 60 + Math.floor(i / 12) * 42, load: 40 + (i % 7), status: i === 41 ? 'trip' : i === 67 ? 'high' : 'run' })),
+    },
     '/pump-a/load': { value: [{ t: '09:00', load: 61 }, { t: '10:00', load: 68 }, { t: '11:00', load: 73 }, { t: '12:00', load: 70 }] },
     // Events with a position, as a GeoJSON feed gives them — one with none, one outside any map.
     '/quakes': {

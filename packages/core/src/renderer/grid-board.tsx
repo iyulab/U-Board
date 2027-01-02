@@ -176,7 +176,7 @@ export interface GridBoardProps {
   /** The language the widgets speak (BCP 47). */
   locale?: string;
   /** Words for a canvas cell's zoom buttons, its name and the line its wheel shows (English by default). */
-  labels?: Pick<UBoardLabels, 'zoomIn' | 'zoomOut' | 'fitToView' | 'viewMenu' | 'canvasCell' | 'wheelZoomHint'>;
+  labels?: Pick<UBoardLabels, 'zoomIn' | 'zoomOut' | 'fitToView' | 'viewMenu' | 'canvasCell' | 'wheelZoomHint' | 'labelsLeftOut' | 'labelsNameOnly'>;
   /** What each cell holds, given the item and its frame — the frame by default. The editor wraps it to make the item
    *  selectable; a viewer has no reason to. */
   renderCell?: (item: ResolvedGridItem, frame: ReactNode, index: number) => ReactNode;

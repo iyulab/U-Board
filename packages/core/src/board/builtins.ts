@@ -25,9 +25,9 @@ export const MARKER_JOINT = 14;
 /** A point on a canvas, in its status, with its name, its status's words and a note. */
 export const MARKER: ElementDefinition = {
   render: 'template',
-  props: { type: 'object', properties: { name: text, tone: text, status: text, emphasis: text, glyph: text, note: text, shape: { enum: ['dot', 'pin', 'ring'] }, labelAt: { enum: ['', 'right', 'left', 'above', 'below'] } } },
+  props: { type: 'object', properties: { name: text, tone: text, status: text, emphasis: text, glyph: text, note: text, shape: { enum: ['dot', 'pin', 'ring'] }, labelAt: { enum: ['', 'right', 'left', 'above', 'below'] }, side: { enum: ['', 'right', 'left', 'above', 'below'] }, say: { enum: ['', 'all', 'line', 'name', 'none'] }, words: text } },
   template:
-    '<div class="mk {{shape}} at-{{labelAt}}" data-tone="{{tone}}" data-emphasis="{{emphasis}}"><i><b class="gl">{{glyph}}</b></i><span class="txt"><b>{{name}}</b><span class="st">{{status}}</span><small>{{note}}</small></span></div>',
+    '<div class="mk {{shape}} at-{{labelAt}} to-{{side}} say-{{say}}" title="{{words}}" data-tone="{{tone}}" data-emphasis="{{emphasis}}"><i><b class="gl">{{glyph}}</b></i><span class="txt"><b>{{name}}</b><span class="st">{{status}}</span><small>{{note}}</small></span></div>',
   style:
     `.mk{--c:var(--u-widget-tone-idle);display:flex;align-items:center;gap:6px;height:100%;font:12px var(--u-widget-font-family);color:var(--u-widget-text)}${TONE_RULES}` +
     '.mk i{flex:none;width:14px;height:14px;border-radius:50%;background:var(--c)}.mk.ring i{background:none;border:3px solid var(--c)}' +
@@ -39,6 +39,11 @@ export const MARKER: ElementDefinition = {
     '.mk[class*=" at-"]:not(.at-) .txt{position:absolute}.at-right .txt{left:calc(50% + 14px);top:50%;transform:translateY(-50%)}' +
     '.at-left .txt{right:calc(50% + 14px);top:50%;transform:translateY(-50%);text-align:right}' +
     '.at-below .txt{left:0;right:0;top:calc(50% + 14px);text-align:center}.at-above .txt{left:0;right:0;bottom:calc(50% + 14px);text-align:center}' +
+    // Words placed where there is room (`labelAt: "auto"`, settled as it is drawn — `placeMarkerLabels` gives the box that holds the point and them):
+    // on a side of the point, under each other, on one line, the name alone, or none. What is not drawn is still read by a screen reader.
+    '.to-below,.to-above{flex-direction:column;gap:5px;text-align:center}.to-above{flex-direction:column-reverse}.to-right,.to-left{gap:7px}.to-left{flex-direction:row-reverse;text-align:right}' +
+    '.mk:is(.to-below,.to-above,.to-right,.to-left){position:relative}.mk:is(.to-below,.to-above,.to-right,.to-left) .txt{max-width:100%}.say-line .txt{display:flex;gap:6px}' +
+    '.say-none{justify-content:center}.say-name :is(.st,small),.say-none .txt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}' +
     // A status's emphasis, the second channel besides colour, as the widgets draw it: the point inverted (a dot hollow, a ring filled), hatched,
     // or blinking — outlined instead for a reader who asks for less motion — and the status's words as a stamp.
     '.mk[data-emphasis="invert"] i{background:var(--u-widget-bg,#fff);box-shadow:inset 0 0 0 3px var(--c)}.mk.ring[data-emphasis="invert"] i{background:var(--c);box-shadow:none}' +

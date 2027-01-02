@@ -4,6 +4,7 @@
 
 import type { OverlaySummary } from '@canvas-kit/viewer';
 import type { ConnectionQuality, QualityReason } from '../adapter.js';
+import { MARKER_JOINT } from '../board/builtins.js';
 import { elementNameOf } from '../elements/element-type.js';
 import { qualityEdge } from '../quality-presentation.js';
 import { TONES } from '../tones.js';
@@ -43,6 +44,13 @@ export function markerSummary(
     ...(halo && { halo }),
     ...(edge && { edge: { dash: edge.dash, color: resolved(theme[edge.token], theme) ?? edge.fallback } }),
   };
+}
+
+/** Where a marker's element draws its point in the box the board gives it, and how wide: in the middle when its words are on a side of it
+ *  (`labelAt`), else at the left, with the words beside it. */
+export function markerPoint({ x, y, width, height, widget }: { x: number; y: number; width: number; height: number; widget: { props?: Record<string, unknown> } }): { x: number; y: number; size: number } {
+  const sided = typeof widget.props?.labelAt === 'string' && widget.props.labelAt !== '';
+  return { x: x + (sided ? width / 2 : MARKER_JOINT / 2), y: y + height / 2, size: MARKER_JOINT };
 }
 
 /** The colour of a tone in the board's tokens — `accent` follows the board's primary — `idle` for a name that is none. */
